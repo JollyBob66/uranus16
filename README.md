@@ -26,17 +26,35 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Stereo chorus**, BBD style, modes I, II and I+II.
 - **Arpeggiator**: UP, DOWN, U&D and RANDOM over 1–4 octaves, with HOLD.
 - **Step sequencer**: 16 steps recorded from the keys, with rests, ties, gate, swing and transposing from the keys.
-- **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 11–88, with its own octave.
+- **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 1–256, with its own octave.
 - **Two sequencer tracks**: track 1 plays like the keys (through the split), track 2 always plays the LOWER sound. REC records track 1, REC again track 2.
 - **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). MIDI channel 10 plays the drums.
-- **64 sound slots (11–88)**: 47 factory sounds plus INIT on 11–68, and 16 slots of your own on 71–88. Numbered as on the original: bank 1–8, then slot 1–8.
+- **256 sound slots, numbered 1–256**: 155 factory sounds in groups by type plus INIT on 156, and 100 slots of your own on 157–256 (see *The sounds* below). Turn PRESETS fast to jump.
 - **Smooth knobs**: cutoff, resonance, PW, mixer, level and more glide over about 30 ms instead of stepping, from the panel and over MIDI.
 - **Aftertouch**: a hard press gives a gentle vibrato of its own (5.5 Hz, up to 20 cents). Normal playing leaves the pitch alone.
 - **LIGHTS** (GLO four times): screen brightness in 8 steps, button lights OFF / GLOW / FULL, key LEDs OFF / PLAYED / ALL, and dimming after 1, 5 or 15 minutes.
 
+## The sounds
+
+Every factory sound is an original patch made for URANUS 16.
+
+| Slots | Group | Sounds |
+| --- | --- | --- |
+| 1–20 | Brass & stabs | BRASS 1985, ARENA BRASS, BRASS SECT, SYNC BRASS, FAT POLY, WARM POLY, TWIN SAW, SOFT HORNS, BRIGHT BRASS, FANFARE, SAW STAB, STAB 12DB, OCTAVE STAB, FIFTH STAB, PWM BRASS, SLOW BRASS, BRASS SWELL, RESO BRASS, POWER STAB, VELO BRASS |
+| 21–42 | Strings & pads | STRINGS 88, SPACE STRING, STRING ENS, OCTAVE STRGS, LOW STRINGS, SLOW STRINGS, PWM STRINGS, POLY PWM PAD, SOFT PAD 80S, POLY SWEEP, SWEEP PAD, WARM PAD, MINOR PAD, CHOIR PAD, VOX HUMANA, SLOW BLOOM, BOWED GLASS, GLASS PAD, HOLLOW PAD, NIGHT PAD, AIR PAD, RESO SWEEP |
+| 43–64 | Leads | SYNC LEAD, UNISON LEAD, SQUARE LEAD, PWM LEAD, HEAVY UNISON, SAW LEAD, SOFT LEAD, FAT LEAD, SYNC SCREAM, GLIDE LEAD, RESO LEAD, PULSE LEAD, OCTAVE LEAD, FIFTH LEAD, SUPER UNISON, XMOD LEAD, BRASS LEAD, MONO HORN, SINE LEAD, WHISTLE, FLUTE, SOLO BELL |
+| 65–86 | Bass | BASS EIGHT, OCTAVE BASS, SUB BASS, PWM BASS, SEQ BASS, ACID URANUS, ZAP BASS, SAW BASS, SQUARE BASS, PLUCK BASS, RUBBER BASS, FUNK BASS, DEEP BASS, RESO BASS, SYNC BASS, UNISON BASS, SOFT BASS, SEQ BASS 2, BOUNCE BASS, DIRTY BASS, PWM SUB, GLIDE BASS |
+| 87–108 | Keys, plucks & bells | E-PIANO, SOFT EP, BELL EP, BRIGHT KEYS, POLY KEYS, CLAV 81, HARPSI, TREM ORGAN, ORGAN 8+4, PERC ORGAN, HARP SAW, SYNTH HARP, RESO PLUCK, PLUCK POLY, KALIMBA, MARIMBA, MALLET, GLASS BELLS, CROSS BELL, TUBE BELL, MUSIC BOX, DIGI BELL |
+| 109–124 | Arpeggio & sequence | ARP PLUCK, ARP SAW, ARP SQUARE, ARP BLIP, ARP RESO, ARP GLASS, ARP SYNC, ARP WOOD, ARP STRING, SEQ PULSE, SEQ OCTAVE, SEQ ACID, SEQ HOLLOW, SEQ PERC, SEQ ZAP, RANDOM BLIPS |
+| 125–140 | Atmosphere & soundtrack | SOLAR WIND, DARK DRONE, DEEP SPACE, OCEAN, THUNDER, ICE CAVE, DARK CHOIR, TENSION, ALIEN RADIO, SLOW MOTION, WINDY PEAK, FROZEN TIME, MACHINE HUM, LOST SIGNAL, HORIZON, MOVIE TITLES |
+| 141–144 | Effects | COSMIC ZAP, SYNTH TOM, LASER, SIREN |
+| 145–155 | 80s classics | HERO BRASS, NEON CHORDS, ITALO BASS, HI-NRG SEQ, NIGHT DRIVE, DREAM PAD 84, POP BELL, FUTURE HORN, CITY LIGHTS, CYBER PULSE, ARCADE LEAD |
+| 156 | Init | INIT PATCH |
+| 157–256 | USER | your own (start as INIT) |
+
 ## MIDI
 
-- **In**: notes, pitch bend, mod wheel (CC 1), aftertouch, sustain (CC 64), program change, and a CC for every sound parameter (see the table). Channel 10 plays the drum machine.
+- **In**: notes, pitch bend, mod wheel (CC 1), aftertouch, sustain (CC 64), program change with bank select (CC 0: 0 for 1–128, 1 for 129–256), and a CC for every sound parameter (see the table). Channel 10 plays the drum machine.
 - **Out**: the keys as notes, and every turn of a sound parameter as its CC, so a DAW can record your knob moves.
 - **MIDI clock** (USB and Bluetooth): arpeggiator, sequencer and drum machine follow it, swing included. Start, Stop and Continue run PLAY. TEMPO then shows `EXT` and the measured tempo. Half a second without clock and it returns to its own tempo. (fm1-dock does not pass clock through from the DIN socket.)
 
@@ -64,7 +82,7 @@ The CC value 0–127 is scaled to the knob's range, so CC 14, for example, choos
 | KNOB 1–4 | the page's four controls |
 | SELECT | next page (19 pages) |
 | ALGORITHM | the filter cutoff, on every page |
-| PRESETS | sounds 11–88 |
+| PRESETS | sounds 1–256 (turn fast to jump) |
 | EDIT | VCO-1 › VCO-2 › VCO MOD › MIXER |
 | SEL | VCF › VCF MOD › VCA/KEY |
 | ENV | ENV-1 / ENV-2 |

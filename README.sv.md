@@ -26,17 +26,35 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
 - **Arpeggiator**: UP, DOWN, U&D och RANDOM över 1–4 oktaver, med HOLD.
 - **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
-- **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 11–88, med egen oktav.
+- **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
 - **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **64 ljudplatser (11–88)**: 47 fabriksljud plus INIT på 11–68 och 16 egna platser på 71–88.
+- **256 ljudplatser, numrerade 1–256**: 155 fabriksljud i grupper efter typ plus INIT på 156, och 100 egna platser på 157–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
 - **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
 - **LIGHTS** (GLO fyra gånger): skärmens ljusstyrka i 8 steg, knappbelysning OFF / GLOW / FULL, tangent-LED:er OFF / PLAYED / ALL och dimning efter 1, 5 eller 15 minuter.
 
+## Ljuden
+
+Alla fabriksljud är egna patchar gjorda för URANUS 16.
+
+| Platser | Grupp | Ljud |
+| --- | --- | --- |
+| 1–20 | Brass och stabs | BRASS 1985, ARENA BRASS, BRASS SECT, SYNC BRASS, FAT POLY, WARM POLY, TWIN SAW, SOFT HORNS, BRIGHT BRASS, FANFARE, SAW STAB, STAB 12DB, OCTAVE STAB, FIFTH STAB, PWM BRASS, SLOW BRASS, BRASS SWELL, RESO BRASS, POWER STAB, VELO BRASS |
+| 21–42 | Stråkar och pads | STRINGS 88, SPACE STRING, STRING ENS, OCTAVE STRGS, LOW STRINGS, SLOW STRINGS, PWM STRINGS, POLY PWM PAD, SOFT PAD 80S, POLY SWEEP, SWEEP PAD, WARM PAD, MINOR PAD, CHOIR PAD, VOX HUMANA, SLOW BLOOM, BOWED GLASS, GLASS PAD, HOLLOW PAD, NIGHT PAD, AIR PAD, RESO SWEEP |
+| 43–64 | Leads | SYNC LEAD, UNISON LEAD, SQUARE LEAD, PWM LEAD, HEAVY UNISON, SAW LEAD, SOFT LEAD, FAT LEAD, SYNC SCREAM, GLIDE LEAD, RESO LEAD, PULSE LEAD, OCTAVE LEAD, FIFTH LEAD, SUPER UNISON, XMOD LEAD, BRASS LEAD, MONO HORN, SINE LEAD, WHISTLE, FLUTE, SOLO BELL |
+| 65–86 | Bas | BASS EIGHT, OCTAVE BASS, SUB BASS, PWM BASS, SEQ BASS, ACID URANUS, ZAP BASS, SAW BASS, SQUARE BASS, PLUCK BASS, RUBBER BASS, FUNK BASS, DEEP BASS, RESO BASS, SYNC BASS, UNISON BASS, SOFT BASS, SEQ BASS 2, BOUNCE BASS, DIRTY BASS, PWM SUB, GLIDE BASS |
+| 87–108 | Keys, plock och klockor | E-PIANO, SOFT EP, BELL EP, BRIGHT KEYS, POLY KEYS, CLAV 81, HARPSI, TREM ORGAN, ORGAN 8+4, PERC ORGAN, HARP SAW, SYNTH HARP, RESO PLUCK, PLUCK POLY, KALIMBA, MARIMBA, MALLET, GLASS BELLS, CROSS BELL, TUBE BELL, MUSIC BOX, DIGI BELL |
+| 109–124 | Arpeggio och sekvens | ARP PLUCK, ARP SAW, ARP SQUARE, ARP BLIP, ARP RESO, ARP GLASS, ARP SYNC, ARP WOOD, ARP STRING, SEQ PULSE, SEQ OCTAVE, SEQ ACID, SEQ HOLLOW, SEQ PERC, SEQ ZAP, RANDOM BLIPS |
+| 125–140 | Atmosfär och soundtrack | SOLAR WIND, DARK DRONE, DEEP SPACE, OCEAN, THUNDER, ICE CAVE, DARK CHOIR, TENSION, ALIEN RADIO, SLOW MOTION, WINDY PEAK, FROZEN TIME, MACHINE HUM, LOST SIGNAL, HORIZON, MOVIE TITLES |
+| 141–144 | Effekter | COSMIC ZAP, SYNTH TOM, LASER, SIREN |
+| 145–155 | 80-talsklassiker | HERO BRASS, NEON CHORDS, ITALO BASS, HI-NRG SEQ, NIGHT DRIVE, DREAM PAD 84, POP BELL, FUTURE HORN, CITY LIGHTS, CYBER PULSE, ARCADE LEAD |
+| 156 | Init | INIT PATCH |
+| 157–256 | USER | dina egna (börjar som INIT) |
+
 ## MIDI
 
-- **In**: noter, pitch bend, modhjul (CC 1), eftertryck, sustain (CC 64), programbyte och en CC för varje ljudparameter (se tabellen). Kanal 10 spelar trummaskinen.
+- **In**: noter, pitch bend, modhjul (CC 1), eftertryck, sustain (CC 64), programbyte med bank select (CC 0: 0 för 1–128, 1 för 129–256) och en CC för varje ljudparameter (se tabellen). Kanal 10 spelar trummaskinen.
 - **Ut**: tangenterna som noter och varje vridning på en ljudparameter som dess CC, så att en DAW kan spela in rattrörelserna.
 - **MIDI-klocka** (USB och Bluetooth): arpeggiator, sekvenser och trummaskin följer klockan, med swing. Start, Stop och Continue styr PLAY. TEMPO visar då `EXT` och det uppmätta tempot. Utan klocka i en halv sekund går den tillbaka till sitt eget tempo. (fm1-dock släpper inte igenom klockan från DIN-uttaget.)
 
@@ -64,7 +82,7 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 | KNOB 1–4 | sidans fyra reglage |
 | SELECT | byter sida (19 sidor) |
 | ALGORITHM | filtrets cutoff, på alla sidor |
-| PRESETS | ljud 11–88 |
+| PRESETS | ljud 1–256 (vrid snabbt för att hoppa) |
 | EDIT | VCO-1 › VCO-2 › VCO MOD › MIXER |
 | SEL | VCF › VCF MOD › VCA/KEY |
 | ENV | ENV-1 / ENV-2 |
