@@ -27,15 +27,40 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med fyra röster per ljud. LOWER är ett sparat ljud, 11–88, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
 - **808-trummaskin**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **64 ljudplatser (11–88)**: 32 fabriksljud på 11–48 och 32 egna platser på 51–88.
-- **MIDI in**: noter, pitch bend, modhjul och eftertryck (vibrato), sustain och programbyte. CC 74, 71, 73, 72 och 5 styr cutoff, reso, attack, release och portamento.
+- **64 ljudplatser (11–88)**: 47 fabriksljud plus INIT på 11–68 och 16 egna platser på 71–88. Har du redan sparat egna ljud ligger de kvar: de nya ljuden på 51–68 hamnar bara på platser som fortfarande är orörda.
+- **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
+- **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
+- **LIGHTS** (GLO fyra gånger): skärmens ljusstyrka i 8 steg, knappbelysning OFF / GLOW / FULL, tangent-LED:er OFF / PLAYED / ALL och dimning efter 1, 5 eller 15 minuter.
+
+## MIDI
+
+- **In**: noter, pitch bend, modhjul (CC 1), eftertryck, sustain (CC 64), programbyte och en CC för varje ljudparameter (se tabellen). Kanal 10 spelar trummaskinen.
+- **Ut**: tangenterna som noter och varje vridning på en ljudparameter som dess CC, så att en DAW kan spela in rattrörelserna.
+- **MIDI-klocka** (USB och Bluetooth): arpeggiator, sekvenser och trummaskin följer klockan, med swing. Start, Stop och Continue styr PLAY. TEMPO visar då `EXT` och det uppmätta tempot. Utan klocka i en halv sekund går den tillbaka till sitt eget tempo. (fm1-dock släpper inte igenom klockan från DIN-uttaget.)
+
+| Sida | Reglage 1 | Reglage 2 | Reglage 3 | Reglage 4 |
+| --- | --- | --- | --- | --- |
+| VCO-1 | 14 vågform | 15 läge | 16 cross mod | 17 PW |
+| VCO-2 | 18 vågform | 19 läge | 20 fin | 21 sync |
+| VCO MOD | 22 LFO | 23 ENV-1 | 24 mål | 25 PWM-källa |
+| MIXER | 26 VCO-1 | 27 VCO-2 | 28 HPF | 29 nivå |
+| VCF | 74 cutoff | 71 resonans | 30 lutning | 31 env mod |
+| VCF MOD | 85 env | 86 LFO | 87 key follow | 88 anslag |
+| ENV-1 | 102 A | 103 D | 104 S | 105 R |
+| ENV-2 | 73 A | 75 D | 79 S | 72 R |
+| LFO | 76 takt | 78 fördröjning | 89 vågform | 90 tremolo |
+| CHORUS | 106 läge | 107 djup | 108 takt | 93 mix |
+| VCA / KEY | 109 anslag | 110 env key follow | 5 portamento | 111 analog |
+| KEY ASSIGN | 112 läge | 113 voice depth | 114 bend | 115 hjul |
+
+CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 väljer mellan de fyra vågformerna.
 
 ## Panelen
 
 | | |
 | --- | --- |
 | KNOB 1–4 | sidans fyra reglage |
-| SELECT | byter sida (18 sidor) |
+| SELECT | byter sida (19 sidor) |
 | ALGORITHM | filtrets cutoff, på alla sidor |
 | PRESETS | ljud 11–88 |
 | EDIT | VCO-1 › VCO-2 › VCO MOD › MIXER |
@@ -43,14 +68,14 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 | ENV | ENV-1 / ENV-2 |
 | LFO | LFO |
 | FX | CHORUS (tryck igen för att byta läge) |
-| GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) |
+| GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
 | PLAY | startar/stoppar trummaskinen och sekvensern (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
 | REC | stegsinspelning av spår 1, REC igen spår 2, REC igen sparar: tangenterna skriver steg, SEL ger en paus och EDIT en bindning |
 | SAVE | tryck SAVE, välj plats med PRESETS och tryck SAVE igen. Andra knappar avbryter. |
 | OCT− / OCT+ | oktav |
-| HOME (håll) | fm1-dock:s väljare |
+| HOME | tillbaka till första sidan (VCO-1). Håll in för fm1-docks meny. |
 
 Säkerhetsnät från fm1-dock:
 - Håll **OCT−** när du slår på FM-1 för att starta USB-räddningen, där du kan installera vilken firmware som helst.
