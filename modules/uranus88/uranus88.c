@@ -12,7 +12,7 @@
  *   ARP          the arpeggiator on / off           SEQ        the sequencer's page
  *   PLAY         the sequencer runs / stops         REC        step entry: keys write steps, SEL a rest, EDIT a tie
  *   SAVE         SAVE, turn PRESETS to the slot, SAVE again (any other button: cancel)
- *   SEQ          SEQUENCER > DRUM MACHINE > DRUM KIT. On the two drum pages the keys are the 808's: the 16 white
+ *   SEQ          SEQUENCER > DRUM MACHINE > DRUM KIT. On the two drum pages the keys are a step sequencer's: the 16 white
  *                keys the steps of the instrument chosen, the black keys choose it (BD SD LT CP RS CB CH OH AC)
  *   OCT- / OCT+  the keys' octave                   HOME       the first page (held: fm1-dock's menu)
  *   GLO          ASSIGN > GLOBAL > KEY MODE > LIGHTS (the screen's brightness, the buttons' glow, the keys' LEDs,
@@ -723,7 +723,7 @@ static void draw_bottom(void)
     D_cv_rect(0, 0, 240, 1, C_PANEL);
     if (msg && H->ms() < msg_until) {
         D_cv_text(120 - H->text_w(0, msg) / 2, 9, 0, msg, C_AMBER);
-    } else if (DRUM_PAGE && !jp_seq_rec) {      /* the row's 16 steps, in the 808's four colours */
+    } else if (DRUM_PAGE && !jp_seq_rec) {      /* the row's 16 steps, in four colours of four */
         uint32_t row = jp_g[G_DRINST] < DR_ROWS ? jp_g[G_DRINST] : 0u, bits = jp_pat[jp_g[G_PATTERN] % DR_PATTERNS][row];
         for (i = 0; i < 16u; i++) {
             int32_t x = 6 + (int32_t)i * 14;
