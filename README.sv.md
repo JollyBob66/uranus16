@@ -29,7 +29,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
 - **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **256 ljudplatser, numrerade 1–256**: 155 fabriksljud i grupper efter typ plus INIT på 156, och 100 egna platser på 157–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
+- **256 ljudplatser, numrerade 1–256**: 155 fabriksljud i grupper efter typ plus INIT på 156, 15 synthpopljud på 157–171 och 85 egna platser på 172–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
 - **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
 - **LIGHTS** (GLO fyra gånger): skärmens ljusstyrka i 8 steg, knappbelysning OFF / GLOW / FULL, tangent-LED:er OFF / PLAYED / ALL och dimning efter 1, 5 eller 15 minuter.
@@ -50,7 +50,8 @@ Alla fabriksljud är egna patchar gjorda för URANUS 16.
 | 141–144 | Effekter | COSMIC ZAP, SYNTH TOM, LASER, SIREN |
 | 145–155 | 80-talsklassiker | HERO BRASS, NEON CHORDS, ITALO BASS, HI-NRG SEQ, NIGHT DRIVE, DREAM PAD 84, POP BELL, FUTURE HORN, CITY LIGHTS, CYBER PULSE, ARCADE LEAD |
 | 156 | Init | INIT PATCH |
-| 157–256 | USER | dina egna (börjar som INIT) |
+| 157–171 | Synthpop | MONO PUNCH, STUDIO ARP, POP SAW LEAD, BRIGHT INTRO, ANVIL HIT, FACTORY BELL, IRON PAD, NEW ROMANTIC, ROMANTIC STB, STADIUM PAD, CRYSTAL LEAD, SYNTHPOP STR, GLASS ORGAN, DARK POP KEY, SUNSET LEAD |
+| 172–256 | USER | dina egna (börjar som INIT) |
 
 ## MIDI
 
