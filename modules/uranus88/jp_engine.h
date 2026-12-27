@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 88: the sound engine. Eight voices of two VCOs (cross mod, sync, PWM), a non-resonant HPF, a resonant
+/* URANUS 16: the sound engine. Sixteen voices of two VCOs (cross mod, sync, PWM), a non-resonant HPF, a resonant
  * 4-pole low-pass with a 12 dB tap, two ADSRs, one LFO with a per-voice delay, a little analog drift per voice,
  * POLY1 / POLY2 / UNISON / SOLO key assign with portamento, an arpeggiator, a 16-step sequencer and a stereo
  * BBD-style chorus.
