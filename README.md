@@ -1,8 +1,8 @@
-# URANUS 88
+# URANUS 16
 
-En firmware för **M-VAVE FM-1** som gör om den till en åttastämmig analog polysynt i samma anda som 1981 års stora flaggskepp. Den bygger på [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) och [Dinghy](https://github.com/zvenson/dinghy) (zvenson). Firmwaren går att installera på två sätt:
+En firmware för **M-VAVE FM-1** som gör om den till en sextonstämmig analog polysynt i samma anda som 1981 års stora flaggskepp. Den bygger på [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) och [Dinghy](https://github.com/zvenson/dinghy) (zvenson). Firmwaren går att installera på två sätt:
 
-- som en **egen firmware** (`uranus88.fwsc`), där hela FM-1 blir en URANUS 88, eller
+- som en **egen firmware** (`uranus16.fwsc`), där hela FM-1 blir en URANUS 16, eller
 - som en **modul** (`uranus88.dock`) i fm1-dock, bredvid de andra syntarna där.
 
 GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du installerar firmware på egen risk.
@@ -86,13 +86,13 @@ Säkerhetsnät från fm1-dock:
 Kompilatorn för chippet (JieLi:s clang) finns bara för Linux x86-64. GitHub bygger firmwaren:
 
 1. Workflowen `.github/workflows/build.yml` bygger vid varje push med Firmware Hubbens delade workflow ([zvenson/fm1-build](https://github.com/zvenson/fm1-build)). fm1-dock hämtas på en fast commit.
-2. Ladda ner artefakten **packages** från körningen under fliken Actions. Där ligger `uranus88.fwsc`. En tagg `v1.0` publicerar den också som release, med en build attestation.
+2. Ladda ner artefakten **packages** från körningen under fliken Actions. Där ligger `uranus16.fwsc`. En tagg `v1.0` publicerar den också som release, med en build attestation.
 
 ## Installera
 
-1. **Prova först i webbläsaren.** Öppna [fm1-emu](https://joakimeriksson.github.io/fm1-emu) och välj `uranus88.fwsc`. Emulatorn kör paketet oförändrat.
+1. **Prova först i webbläsaren.** Öppna [fm1-emu](https://joakimeriksson.github.io/fm1-emu) och välj `uranus16.fwsc`. Emulatorn kör paketet oförändrat.
 2. **Gör en backup och ha vägen tillbaka redo.** Ladda ner M-VAVE:s V15 från m-vave.com/download.
-3. **Installera.** Kör `pip3 install mido python-rtmidi` och sedan `python3 tools/fm1_install.py uranus88.fwsc` från en fm1-dock-checkout. Skriptet frågar innan det skriver något. Du kan också installera fm1-dock från [dess sida](https://joakimeriksson.github.io/fm1-dock/#install) och släppa `uranus88.dock` på konsolen där.
+3. **Installera.** Kör `pip3 install mido python-rtmidi` och sedan `python3 tools/fm1_install.py uranus16.fwsc` från en fm1-dock-checkout. Skriptet frågar innan det skriver något. Du kan också installera fm1-dock från [dess sida](https://joakimeriksson.github.io/fm1-dock/#install) och släppa `uranus88.dock` på konsolen där.
 
 ## Status
 
