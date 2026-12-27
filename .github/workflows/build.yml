@@ -18,7 +18,7 @@ jobs:
       build: |
         set -e
         git clone https://github.com/joakimeriksson/fm1-dock.git fm1-dock
-        git -C fm1-dock checkout 497449b45f89a3124fca2ed47f1040aae2c50ac8
+        git -C fm1-dock checkout 5e50cf1d87f6d42a42bea1ba9407806e8cf415e6
         if [ "$GITHUB_REF_TYPE" = tag ]; then set -- --release "${GITHUB_REF_NAME#v}"; else set --; fi
         (cd fm1-dock && ./build.sh --modules "$GITHUB_WORKSPACE/modules/uranus88" --name uranus16 \
             --app-name "URANUS 16" --identity FM-1_916 "$@")
