@@ -1,106 +1,108 @@
 # URANUS 16
 
-En firmware för **M-VAVE FM-1** som gör om den till en sextonstämmig analog polysynt i samma anda som 1981 års stora flaggskepp. Den bygger på [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) och [Dinghy](https://github.com/zvenson/dinghy) (zvenson). Firmwaren går att installera på två sätt:
+*English · [Svenska](README.sv.md)*
 
-- som en **egen firmware** (`uranus16.fwsc`), där hela FM-1 blir en URANUS 16, eller
-- som en **modul** (`uranus88.dock`) i fm1-dock, bredvid de andra syntarna där.
+A firmware for the **M-VAVE FM-1** that turns it into a sixteen-voice analog-style polysynth in the spirit of the great 1981 flagship. It is built on [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) and [Dinghy](https://github.com/zvenson/dinghy) (zvenson). It installs in two ways:
 
-GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du installerar firmware på egen risk.
+- as a **firmware of its own** (`uranus16.fwsc`): the whole FM-1 becomes a URANUS 16, or
+- as a **module** (`uranus88.dock`) in fm1-dock, beside its other synths.
 
-## Ljudet
+GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You install firmware at your own risk.
 
-- **16 röster**: 8 på varje CPU-kärna. VOICES (på GLOBAL-sidan) väljer 8, 12 eller 16, eller **AUTO**, där antalet röster minskar av sig självt om processorn inte hinner med. SPLIT och DUAL får 8 + 8.
-- **VCO-1**: triangel, såg, puls och fyrkant. Har cross mod från VCO-2.
-- **VCO-2**: sinus, såg, puls och brus. Har sync till VCO-1 och fininställning.
-- **Lägen**: 64'–2' för båda VCO:erna.
-- **VCO-modulator**: LFO och ENV-1 styr tonhöjden för VCO-1, VCO-2 eller båda. PWM styrs manuellt, av LFO eller av ENV-1.
-- **Filter**: ett icke-resonant HPF följt av ett resonant 4-poligt lågpassfilter (24 dB, eller ett uttag på 12 dB) med mjuk mättning. Filtret självsvänger på högsta resonans.
-- **Filtermodulation**: ENV-1 eller ENV-2, LFO, key follow och anslag.
-- **Två ADSR**, med key follow på tiderna. ENV-2 styr VCA:n.
-- **LFO**: triangel, såg, fyrkant och slump, med fördröjning per röst och VCA-modulation (tremolo).
-- **ANALOG**: låter tonhöjd och filter glida lite olika i varje röst.
-- **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento.
-- **VOICE DEPTH** som på en prologue: DUO i POLY (en andra, förstämd röst per tangent, och med 12 röster eller fler en tredje över 60 %: TRIO), sub-oscillatorer i SOLO (−1 och −2 oktaver), detune upp till 50 cent i UNISON och ackordtyp i CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
-- **Stereochorus** i BBD-stil med lägena I, II och I+II.
-- **Arpeggiator**: UP, DOWN, U&D och RANDOM över 1–4 oktaver, med HOLD.
-- **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
-- **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med fyra röster per ljud. LOWER är ett sparat ljud, 11–88, med egen oktav.
-- **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
-- **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **64 ljudplatser (11–88)**: 47 fabriksljud plus INIT på 11–68 och 16 egna platser på 71–88. Har du redan sparat egna ljud ligger de kvar: de nya ljuden på 51–68 hamnar bara på platser som fortfarande är orörda.
-- **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
-- **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
-- **LIGHTS** (GLO fyra gånger): skärmens ljusstyrka i 8 steg, knappbelysning OFF / GLOW / FULL, tangent-LED:er OFF / PLAYED / ALL och dimning efter 1, 5 eller 15 minuter.
+## The sound
+
+- **16 voices**: 8 on each CPU core. VOICES (on the GLOBAL page) chooses 8, 12 or 16, or **AUTO**, which drops voices by itself when the processor can't keep up. SPLIT and DUAL get 8 + 8.
+- **VCO-1**: triangle, saw, pulse and square, with cross mod from VCO-2.
+- **VCO-2**: sine, saw, pulse and noise, with sync to VCO-1 and fine tune.
+- **Ranges**: 64'–2' for both VCOs.
+- **VCO modulator**: LFO and ENV-1 bend VCO-1, VCO-2 or both. PWM by hand, by the LFO or by ENV-1.
+- **Filter**: a non-resonant HPF, then a resonant 4-pole low-pass (24 dB, or a 12 dB tap) with soft saturation. It self-oscillates at full resonance.
+- **Filter modulation**: ENV-1 or ENV-2, LFO, key follow and velocity.
+- **Two ADSRs**, with key follow on the times. ENV-2 drives the VCA.
+- **LFO**: triangle, saw, square and random, with a per-voice delay and VCA modulation (tremolo).
+- **ANALOG**: pitch and filter drift a little differently in every voice.
+- **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento.
+- **VOICE DEPTH**, as on a prologue: DUO in POLY (a second, detuned voice per key, and with 12 voices or more a third past 60 %: TRIO), sub oscillators in SOLO (−1 and −2 octaves), detune up to 50 cents in UNISON, and the chord type in CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
+- **Stereo chorus**, BBD style, modes I, II and I+II.
+- **Arpeggiator**: UP, DOWN, U&D and RANDOM over 1–4 octaves, with HOLD.
+- **Step sequencer**: 16 steps recorded from the keys, with rests, ties, gate, swing and transposing from the keys.
+- **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 11–88, with its own octave.
+- **Two sequencer tracks**: track 1 plays like the keys (through the split), track 2 always plays the LOWER sound. REC records track 1, REC again track 2.
+- **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). MIDI channel 10 plays the drums.
+- **64 sound slots (11–88)**: 47 factory sounds plus INIT on 11–68, and 16 slots of your own on 71–88. Numbered as on the original: bank 1–8, then slot 1–8.
+- **Smooth knobs**: cutoff, resonance, PW, mixer, level and more glide over about 30 ms instead of stepping, from the panel and over MIDI.
+- **Aftertouch**: a hard press gives a gentle vibrato of its own (5.5 Hz, up to 20 cents). Normal playing leaves the pitch alone.
+- **LIGHTS** (GLO four times): screen brightness in 8 steps, button lights OFF / GLOW / FULL, key LEDs OFF / PLAYED / ALL, and dimming after 1, 5 or 15 minutes.
 
 ## MIDI
 
-- **In**: noter, pitch bend, modhjul (CC 1), eftertryck, sustain (CC 64), programbyte och en CC för varje ljudparameter (se tabellen). Kanal 10 spelar trummaskinen.
-- **Ut**: tangenterna som noter och varje vridning på en ljudparameter som dess CC, så att en DAW kan spela in rattrörelserna.
-- **MIDI-klocka** (USB och Bluetooth): arpeggiator, sekvenser och trummaskin följer klockan, med swing. Start, Stop och Continue styr PLAY. TEMPO visar då `EXT` och det uppmätta tempot. Utan klocka i en halv sekund går den tillbaka till sitt eget tempo. (fm1-dock släpper inte igenom klockan från DIN-uttaget.)
+- **In**: notes, pitch bend, mod wheel (CC 1), aftertouch, sustain (CC 64), program change, and a CC for every sound parameter (see the table). Channel 10 plays the drum machine.
+- **Out**: the keys as notes, and every turn of a sound parameter as its CC, so a DAW can record your knob moves.
+- **MIDI clock** (USB and Bluetooth): arpeggiator, sequencer and drum machine follow it, swing included. Start, Stop and Continue run PLAY. TEMPO then shows `EXT` and the measured tempo. Half a second without clock and it returns to its own tempo. (fm1-dock does not pass clock through from the DIN socket.)
 
-| Sida | Reglage 1 | Reglage 2 | Reglage 3 | Reglage 4 |
+| Page | Knob 1 | Knob 2 | Knob 3 | Knob 4 |
 | --- | --- | --- | --- | --- |
-| VCO-1 | 14 vågform | 15 läge | 16 cross mod | 17 PW |
-| VCO-2 | 18 vågform | 19 läge | 20 fin | 21 sync |
-| VCO MOD | 22 LFO | 23 ENV-1 | 24 mål | 25 PWM-källa |
-| MIXER | 26 VCO-1 | 27 VCO-2 | 28 HPF | 29 nivå |
-| VCF | 74 cutoff | 71 resonans | 30 lutning | 31 env mod |
-| VCF MOD | 85 env | 86 LFO | 87 key follow | 88 anslag |
+| VCO-1 | 14 wave | 15 range | 16 cross mod | 17 PW |
+| VCO-2 | 18 wave | 19 range | 20 fine | 21 sync |
+| VCO MOD | 22 LFO | 23 ENV-1 | 24 destination | 25 PWM source |
+| MIXER | 26 VCO-1 | 27 VCO-2 | 28 HPF | 29 level |
+| VCF | 74 cutoff | 71 resonance | 30 slope | 31 env mod |
+| VCF MOD | 85 env | 86 LFO | 87 key follow | 88 velocity |
 | ENV-1 | 102 A | 103 D | 104 S | 105 R |
 | ENV-2 | 73 A | 75 D | 79 S | 72 R |
-| LFO | 76 takt | 78 fördröjning | 89 vågform | 90 tremolo |
-| CHORUS | 106 läge | 107 djup | 108 takt | 93 mix |
-| VCA / KEY | 109 anslag | 110 env key follow | 5 portamento | 111 analog |
-| KEY ASSIGN | 112 läge | 113 voice depth | 114 bend | 115 hjul |
+| LFO | 76 rate | 78 delay | 89 wave | 90 tremolo |
+| CHORUS | 106 mode | 107 depth | 108 rate | 93 mix |
+| VCA / KEY | 109 velocity | 110 env key follow | 5 portamento | 111 analog |
+| KEY ASSIGN | 112 mode | 113 voice depth | 114 bend | 115 wheel |
 
-CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 väljer mellan de fyra vågformerna.
+The CC value 0–127 is scaled to the knob's range, so CC 14, for example, chooses among the four waveforms.
 
-## Panelen
+## The panel
 
 | | |
 | --- | --- |
-| KNOB 1–4 | sidans fyra reglage |
-| SELECT | byter sida (19 sidor) |
-| ALGORITHM | filtrets cutoff, på alla sidor |
-| PRESETS | ljud 11–88 |
+| KNOB 1–4 | the page's four controls |
+| SELECT | next page (19 pages) |
+| ALGORITHM | the filter cutoff, on every page |
+| PRESETS | sounds 11–88 |
 | EDIT | VCO-1 › VCO-2 › VCO MOD › MIXER |
 | SEL | VCF › VCF MOD › VCA/KEY |
 | ENV | ENV-1 / ENV-2 |
 | LFO | LFO |
-| FX | CHORUS (tryck igen för att byta läge) |
-| GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
-| ARP | arpeggiatorn på/av |
-| SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
-| PLAY | startar/stoppar trummaskinen och sekvensern (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
-| REC | stegsinspelning av spår 1, REC igen spår 2, REC igen sparar: tangenterna skriver steg, SEL ger en paus och EDIT en bindning |
-| SAVE | tryck SAVE, välj plats med PRESETS och tryck SAVE igen. Andra knappar avbryter. |
-| OCT− / OCT+ | oktav |
-| HOME | tillbaka till första sidan (VCO-1). Håll in för fm1-docks meny. |
+| FX | CHORUS (press again to change the mode) |
+| GLO | KEY ASSIGN › GLOBAL (voices, tuning, the sequencer's key mode, stereo width) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER sound, split point, octave) › LIGHTS (screen, buttons, keys, dimming) |
+| ARP | arpeggiator on/off |
+| SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. On the drum pages the 16 white keys are steps and the black keys choose the instrument (BD SD LT CP RS CB CH OH AC). |
+| PLAY | starts/stops the drum machine and sequencer (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
+| REC | step recording of track 1, REC again track 2, REC again stores: the keys write steps, SEL a rest, EDIT a tie |
+| SAVE | press SAVE, choose a slot with PRESETS, press SAVE again. Any other button cancels. |
+| OCT− / OCT+ | octave |
+| HOME | back to the first page (VCO-1). Hold for fm1-dock's menu. |
 
-Säkerhetsnät från fm1-dock:
-- Håll **OCT−** när du slår på FM-1 för att starta USB-räddningen, där du kan installera vilken firmware som helst.
-- [FM-1 Firmware Hub](https://fm1.designburgapps.com) tar dig tillbaka till originalfirmwaren.
+Safety nets from fm1-dock:
+- Hold **OCT−** while switching the FM-1 on to start the USB rescue, where any firmware can be installed.
+- The [FM-1 Firmware Hub](https://fm1.designburgapps.com) takes you back to the original firmware.
 
-## Bygga
+## Building
 
-Kompilatorn för chippet (JieLi:s clang) finns bara för Linux x86-64. GitHub bygger firmwaren:
+The chip's compiler (JieLi's clang) exists only for Linux x86-64. GitHub builds the firmware:
 
-1. Workflowen `.github/workflows/build.yml` bygger vid varje push med Firmware Hubbens delade workflow ([zvenson/fm1-build](https://github.com/zvenson/fm1-build)). fm1-dock hämtas på en fast commit.
-2. Ladda ner artefakten **packages** från körningen under fliken Actions. Där ligger `uranus16.fwsc`. En tagg `v1.0` publicerar den också som release, med en build attestation.
+1. The workflow `.github/workflows/build.yml` builds on every push with the Firmware Hub's shared workflow ([zvenson/fm1-build](https://github.com/zvenson/fm1-build)). fm1-dock is fetched at a fixed commit.
+2. Download the **packages** artifact from the run under the Actions tab: it holds `uranus16.fwsc`. A tag `v1.0` also publishes it as a release, with a build attestation.
 
-## Installera
+## Installing
 
-1. **Prova först i webbläsaren.** Öppna [fm1-emu](https://joakimeriksson.github.io/fm1-emu) och välj `uranus16.fwsc`. Emulatorn kör paketet oförändrat.
-2. **Gör en backup och ha vägen tillbaka redo.** Ladda ner M-VAVE:s V15 från m-vave.com/download.
-3. **Installera.** Kör `pip3 install mido python-rtmidi` och sedan `python3 tools/fm1_install.py uranus16.fwsc` från en fm1-dock-checkout. Skriptet frågar innan det skriver något. Du kan också installera fm1-dock från [dess sida](https://joakimeriksson.github.io/fm1-dock/#install) och släppa `uranus88.dock` på konsolen där.
+1. **Try it in the browser first.** Open [fm1-emu](https://joakimeriksson.github.io/fm1-emu) and choose `uranus16.fwsc`. The emulator runs the package unchanged.
+2. **Make a backup and have the way back ready.** Download M-VAVE's V15 from m-vave.com/download.
+3. **Install** with M-Flasher (choose `uranus16.fwsc` with CHOOSE FILE), or run `pip3 install mido python-rtmidi` and then `python3 tools/fm1_install.py uranus16.fwsc` from an fm1-dock checkout. The script asks before it writes anything. You can also install fm1-dock from [its page](https://joakimeriksson.github.io/fm1-dock/#install) and drop `uranus88.dock` on its console.
 
 ## Status
 
-Ljudmotorn, skärmen och panelen är testade på en dator: som inbyggd kod med AddressSanitizer och UBSan, och som WebAssembly. Den har ännu inte körts på en riktig FM-1. Mät därför CPU-lasten där. Den syns på skärmens nedersta rad, och med VOICES AUTO tar firmwaren bort röster om den inte hinner med.
+Tested on a real FM-1: all 16 voices with chorus on a big pad run at about 40 % CPU (shown on the screen's bottom line). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. So far tried only on FM-1 units with the older flash chip.
 
-## Tack
+## Thanks
 
-- **fm1-dock** (värden och modulgränssnittet): Joakim Eriksson.
+- **fm1-dock** (the host and module interface): Joakim Eriksson.
 - **Dinghy**: zvenson.
 - **Felucca**: Leo Kuroshita / Hügelton Instruments.
 - **SLOOP**: isod89.
