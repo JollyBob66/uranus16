@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 88: an early-80s analog-style drum machine, beside the synth. Eight analog-style voices (bass drum, snare, low
+/* URANUS 16: an early-80s analog-style drum machine, beside the synth. Eight analog-style voices (bass drum, snare, low
  * tom, clap, rim shot, cowbell, closed and open hi-hat), each with TUNE, DECAY and LEVEL; eight patterns of 16
  * steps with an accent row, played by the same clock as the arpeggiator and the sequencer. Everything here runs
  * in the render, on core 0; included by jp_engine.h. */

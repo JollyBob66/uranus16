@@ -4,7 +4,7 @@
  * Roland or M-VAVE.
  *
  *   KNOB1..4     the page's four values             SELECT     the page
- *   ALGORITHM    the cutoff, on any page            PRESETS    the patch, 11..88
+ *   ALGORITHM    the cutoff, on any page            PRESETS    the patch, 1..256
  *   EDIT         VCO-1 > VCO-2 > VCO MOD > MIXER    SEL        VCF > VCF MOD > VCA/KEY
  *   ENV          ENV-1 / ENV-2                      LFO        LFO
  *   FX           CHORUS (again: its mode)           GLO        ASSIGN > GLOBAL > KEY MODE
@@ -115,7 +115,7 @@ static const jp_page_t PAGES[NPAGES] = {
                                  {1, G_DRLEVEL, 127, K_10, "LEVEL", 0}, {1, G_ACCENT, 127, K_10, "ACCENT", 0}}},
     {"DRUM KIT", CO_ORANGE, {{1, G_DRINST, 8, K_ENUM, "INST", N_DRI}, {2, 0, 127, K_10, "TUNE", 0},
                              {2, 1, 127, K_10, "DECAY", 0}, {2, 2, 127, K_10, "LEVEL", 0}}},
-    {"KEY MODE", CO_WHITE, {{1, G_KEYMODE, 2, K_ENUM, "MODE", N_KM}, {1, G_LOWER, 63, K_PATCH, "LOWER", 0},
+    {"KEY MODE", CO_WHITE, {{1, G_KEYMODE, 2, K_ENUM, "MODE", N_KM}, {1, G_LOWER, JP_PATCHES - 1, K_PATCH, "LOWER", 0},
                             {1, G_SPLIT, 127, K_NOTE, "SPLIT", 0}, {1, G_LOWOCT, 3, K_OCT, "LOW OCT", 0}}},
     {"LIGHTS", CO_GREY, {{1, G_SCREEN, 7, K_INT1, "SCREEN", 0}, {1, G_BTNLT, 2, K_ENUM, "BUTTONS", N_BTNLT},
                          {1, G_KEYLT, 2, K_ENUM, "KEYS", N_KEYLT}, {1, G_DIM, 3, K_ENUM, "DIM", N_DIM}}},
@@ -138,7 +138,8 @@ static const char *msg;
 #define SET_MAGIC_V2 0x4A50383Bu                /* "JP8;": the same record, from before BUTTONS FULL */
 #define SET_MAGIC_V1 0x4A50383Au                /* "JP8:": the drum machine, two tracks, split (no LIGHTS) */
 #define NG_V1 (NG - 4u)
-#define LIB_MAGIC 0x4A50424Bu
+#define LIB_MAGIC 0x4A50424Cu                   /* "JPBL": a bank of 128 patches (two of them: 1..128, 129..256) */
+#define LIB_BANK 128u
 typedef struct {
     uint32_t magic;
     uint8_t g[NG];
@@ -156,7 +157,9 @@ typedef struct {                                /* the record as the version bef
     uint16_t pat[DR_PATTERNS][DR_ROWS];
     uint8_t dk[3][DR_N];
 } jp_settings_v1_t;
-static struct { uint32_t magic; jp_patch_t p[JP_PATCHES]; } libfile;
+static struct { uint32_t magic; jp_patch_t p[LIB_BANK]; } libbank;   /* 7684 B: one flash bank */
+static int lib_save(uint32_t b);
+static uint8_t pc_bank;                         /* MIDI bank select (CC 0 / 32): program change 0..127 in 1..128 or 129..256 */
 
 static uint8_t valget(const jp_knob_t *k)
 {
@@ -347,12 +350,10 @@ static void button(uint32_t id)
             uint32_t j;
             for (j = 0; j < NP; j++) lib[save_to].p[j] = jp_p[j];
             if (save_to != cur) for (j = 0; j < JP_NAME; j++) lib[save_to].name[j] = lib[cur].name[j];
-            libfile.magic = LIB_MAGIC;
-            for (j = 0; j < JP_PATCHES; j++) libfile.p[j] = lib[j];
             save_mode = 0;
             cur = save_to;
             edited = 0;
-            if (HB_HOST_HAS(H, bank_save) && H->bank_save(&libfile, sizeof libfile) == 0) say("SAVED", 1200);
+            if (lib_save(cur / LIB_BANK)) say("SAVED", 1200);
             else say("SAVE FAILED", 2000);
             settings_due = H->ms() + 500u;
         }
@@ -434,7 +435,8 @@ static void ui(uint32_t ev, int32_t arg)
         else if (id == HB_ENC_SELECT) page_go((uint32_t)((int32_t)page + NPAGES * 4 + arg));
         else if (id == HB_ENC_ALGORITHM) knob(&PAGES[PG_VCF].k[0], arg);
         else if (id == HB_ENC_PRESETS) {
-            int32_t t = ((save_mode ? save_to : cur) + JP_PATCHES * 4 + arg) % JP_PATCHES;
+            int32_t a = arg < 0 ? -arg : arg, step = a >= 3 ? arg * 8 : a == 2 ? arg * 3 : arg;   /* fast: further */
+            int32_t t = ((save_mode ? save_to : cur) + JP_PATCHES * 4 + step) % JP_PATCHES;
             if (save_mode) save_to = (uint8_t)t;
             else patch_load((uint32_t)t);
         }
@@ -495,11 +497,12 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     case 0x90u: key_push(d2 ? KE_ON : KE_OFF, (uint8_t)d1, (uint8_t)d2); break;
     case 0x80u: key_push(KE_OFF, (uint8_t)d1, 0); break;
     case 0xE0u: key_push(KE_BEND, (uint8_t)d2, (uint8_t)d1); break;
-    case 0xC0u: patch_load(d1); break;
+    case 0xC0u: patch_load(d1 + (uint32_t)pc_bank * LIB_BANK); break;
     case 0xD0u: key_push(KE_AFTER, (uint8_t)d1, 0); break;
     case 0xB0u:
         switch (d1) {
         case 1: cc1 = (uint8_t)d2; key_push(KE_WHEEL, (uint8_t)d2, 0); break;
+        case 0: case 32: pc_bank = (uint8_t)(d2 ? 1u : 0u); break;   /* bank select: 0 = 1..128, 1 = 129..256 */
         case 64: key_push(KE_SUSTAIN, d2 >= 64u ? 1u : 0u, 0); break;
         case 120: case 123: key_push(KE_PANIC, 0, 0); break;
         default: cc_in(d1, d2); break;
@@ -582,7 +585,7 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
         break;
     case K_INT1: put_u(b, v + 1u); break;
     case K_INT0: put_u(b, v); break;
-    case K_PATCH: b[0] = (char)('1' + v / 8u); b[1] = (char)('1' + v % 8u); b[2] = 0; break;
+    case K_PATCH: put_u(b, v + 1u); break;
     case K_NOTE: {
         static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         b = put(b, NN[v % 12u]);
@@ -632,15 +635,17 @@ static void draw_patch(void)
     char b[24], *e;
     const char *as = N_AS[jp_p[P_ASSIGN] <= AS_CHORD ? jp_p[P_ASSIGN] : 0u];
     uint32_t show = save_mode ? save_to : cur;
-    seg_digit(16, 31, show / 8u + 1u);
-    seg_digit(42, 31, show % 8u + 1u);
-    D_fill(66, 70, 4, 4, edited && !save_mode ? C_LED : C_WIN);   /* the edit dot */
-    D_cv_begin(152, 42, C_WIN);
+    show++;                                     /* 1..256 on three LED digits, the leading zeros dark */
+    seg_digit(12, 31, show >= 100u ? show / 100u : 10u);
+    seg_digit(35, 31, show >= 10u ? show / 10u % 10u : 10u);
+    seg_digit(58, 31, show % 10u);
+    D_fill(82, 70, 3, 3, edited && !save_mode ? C_LED : C_WIN);   /* the edit dot */
+    D_cv_begin(142, 42, C_WIN);
     if (save_mode) D_cv_text(0, 2, 0, "SAVE TO ?  PRESETS", C_LED);
     else D_cv_text(0, 2, 0, lib[cur].name, C_AMBER);
     if (jp_g[G_KEYMODE] == KM_SPLIT || jp_g[G_KEYMODE] == KM_DUAL) {   /* the LOWER patch beside */
-        char n[3];
-        n[0] = (char)('1' + jp_g[G_LOWER] / 8u); n[1] = (char)('1' + jp_g[G_LOWER] % 8u); n[2] = 0;
+        char n[4];
+        put_u(n, (uint32_t)jp_g[G_LOWER] + 1u);
         e = put(b, jp_g[G_KEYMODE] == KM_SPLIT ? "SPLIT " : "DUAL ");
         e = put(e, n);
     } else e = put(b, as);
@@ -648,7 +653,7 @@ static void draw_patch(void)
     if (jp_seq_play) e = put(e, " SEQ");
     if (jp_seq_rec) e = put(e, " REC");
     D_cv_text(0, 23, 0, b, C_TEXT);
-    H->cv_blit(76, 31);
+    H->cv_blit(88, 31);
 }
 
 static void draw_page(void)
@@ -838,19 +843,27 @@ static void user_patch(jp_patch_t *d, uint32_t i)   /* an empty slot: INIT, name
     uint32_t j;
     *d = INIT_PATCH;
     for (j = 0; j < JP_NAME; j++) d->name[j] = 0;
-    put(d->name, "USER ");
-    d->name[5] = (char)('0' + i / 8u + 1u);
-    d->name[6] = (char)('0' + i % 8u + 1u);
+    put_u(put(d->name, "USER "), i + 1u);
 }
 
-static int user_untouched(const jp_patch_t *p, uint32_t i)
+/* the library in flash: bank 0 (the module's first bank) 1..128, bank 1 129..256; a save writes only its bank */
+static int lib_save(uint32_t b)                 /* 1: saved */
 {
-    jp_patch_t d;
-    const uint8_t *a = (const uint8_t *)p, *b = (const uint8_t *)&d;
     uint32_t j;
-    user_patch(&d, i);
-    for (j = 0; j < sizeof d; j++) if (a[j] != b[j]) return 0;
-    return 1;
+    libbank.magic = LIB_MAGIC;
+    for (j = 0; j < LIB_BANK; j++) libbank.p[j] = lib[b * LIB_BANK + j];
+    if (b == 0u) return HB_HOST_HAS(H, bank_save) && H->bank_save(&libbank, sizeof libbank) == 0;
+    return HB_HOST_HAS(H, bank_save_n) && H->bank_save_n(1u, &libbank, sizeof libbank) >= 0;
+}
+static void lib_load(void)
+{
+    uint32_t b, j;
+    for (b = 0; b < JP_PATCHES / LIB_BANK; b++) {
+        int ok = b == 0u ? HB_HOST_HAS(H, bank_load) && H->bank_load(&libbank, sizeof libbank) == 0
+                         : HB_HOST_HAS(H, bank_load_n) && H->bank_load_n(1u, &libbank, sizeof libbank) == (int)sizeof libbank;
+        if (ok && libbank.magic == LIB_MAGIC)
+            for (j = 0; j < LIB_BANK; j++) lib[b * LIB_BANK + j] = libbank.p[j];
+    }
 }
 
 static void library_defaults(void)
@@ -870,10 +883,7 @@ static int init(const hb_host_t *h)
     eng_init();
     defaults();
     library_defaults();
-    if (HB_HOST_HAS(H, bank_load) && H->bank_load(&libfile, sizeof libfile) == 0 && libfile.magic == LIB_MAGIC)
-        for (i = 0; i < JP_PATCHES; i++)       /* banks 5-6 came after: where the saved slot is still its */
-            if (i < JP_FACTORY_V1 || i >= JP_FACTORY || !user_untouched(&libfile.p[i], i))   /* untouched */
-                lib[i] = libfile.p[i];         /* USER patch, the new factory sound stays */
+    lib_load();
     cur = 0;
     s.magic = 0;
     if (H->load(&s, sizeof s) == 0 && s.magic == SET_MAGIC_V2) { s.magic = SET_MAGIC; s.g[G_BTNLT] = 2; }  /* to FULL, once */

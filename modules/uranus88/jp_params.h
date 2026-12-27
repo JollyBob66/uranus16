@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 88: the parameters. A patch is 48 values (0..max each) and a name; the global values (arpeggiator,
+/* URANUS 16: the parameters. A patch is 48 values (0..max each) and a name; the global values (arpeggiator,
  * sequencer, voices) are kept apart, in the settings record. Each page shows four of them on KNOB1..4. */
 #ifndef JP_PARAMS_H
 #define JP_PARAMS_H
@@ -54,7 +54,7 @@ typedef struct {
     char name[JP_NAME];
 } jp_patch_t;                                   /* 60 bytes */
 
-#define JP_PATCHES 64                           /* 11..88: eight banks of eight, as on the original */
+#define JP_PATCHES 256                          /* 1..256, kept in flash as two banks of 128 */
 #define JP_STEPS 16
 #define SEQ_REST 0xFFu
 #define SEQ_TIE  0xFEu
