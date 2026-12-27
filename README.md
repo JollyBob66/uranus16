@@ -9,7 +9,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 
 ## Ljudet
 
-- **8 röster**: 4 på varje CPU-kärna. Med **AUTO** minskar antalet röster av sig självt om processorn inte hinner med.
+- **16 röster**: 8 på varje CPU-kärna. VOICES (på GLOBAL-sidan) väljer 8, 12 eller 16, eller **AUTO**, där antalet röster minskar av sig självt om processorn inte hinner med. SPLIT och DUAL får 8 + 8.
 - **VCO-1**: triangel, såg, puls och fyrkant. Har cross mod från VCO-2.
 - **VCO-2**: sinus, såg, puls och brus. Har sync till VCO-1 och fininställning.
 - **Lägen**: 64'–2' för båda VCO:erna.
@@ -20,7 +20,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **LFO**: triangel, såg, fyrkant och slump, med fördröjning per röst och VCA-modulation (tremolo).
 - **ANALOG**: låter tonhöjd och filter glida lite olika i varje röst.
 - **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento.
-- **VOICE DEPTH** som på en prologue: DUO i POLY (en andra, förstämd röst per tangent), sub-oscillatorer i SOLO (−1 och −2 oktaver), detune upp till 50 cent i UNISON och ackordtyp i CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
+- **VOICE DEPTH** som på en prologue: DUO i POLY (en andra, förstämd röst per tangent, och med 12 röster eller fler en tredje över 60 %: TRIO), sub-oscillatorer i SOLO (−1 och −2 oktaver), detune upp till 50 cent i UNISON och ackordtyp i CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
 - **Arpeggiator**: UP, DOWN, U&D och RANDOM över 1–4 oktaver, med HOLD.
 - **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
