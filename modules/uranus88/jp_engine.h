@@ -554,7 +554,7 @@ static void as_sustain_set(uint8_t on, uint8_t sb)
 #define KQ 64u
 static volatile struct { uint8_t type, a, b; } kq[KQ];
 static volatile uint32_t kq_w, kq_r;
-enum { KE_ON = 1, KE_OFF, KE_SUSTAIN, KE_PANIC, KE_BEND, KE_WHEEL, KE_DRUM, KE_AFTER };
+enum { KE_ON = 1, KE_OFF, KE_SUSTAIN, KE_PANIC, KE_BEND, KE_WHEEL, KE_DRUM, KE_AFTER, KE_TICK, KE_START };
 
 static void key_push(uint8_t type, uint8_t a, uint8_t b)    /* main loop only */
 {
@@ -578,6 +578,13 @@ static uint8_t ar_list[16], ar_n, ar_phys, ar_note = 255, ar_pos, ar_vel = 100, 
 static uint8_t sq_n[2] = {255, 255}, sq_tie[2], sq_step, sq_was;
 static float ck_pos, ck_len = 1.0f, ck_gate = 1.0f;
 static uint8_t ck_gated, ck_restart;
+/* MIDI clock (USB / BLE): 24 ticks a quarter, six a sixteenth. While it comes (jp_ext, the main loop's), the steps
+ * follow the ticks and not TEMPO; the gate's length, from the ticks' measured spacing. */
+static volatile uint8_t jp_ext;
+static volatile float jp_ext_bpm = 120.0f;
+static uint32_t ext_pending, ext_frames, ext_last;
+static float ext_per = 918.75f;                 /* frames a tick (120 BPM) */
+static uint8_t ext_cnt, ext_need = 6u, ext_wait;
 static float bend_v, wheel_v, after_v;          /* after_v: aftertouch past its dead zone, 0..1 */
 
 static void ar_add(uint8_t note)
@@ -661,6 +668,11 @@ static void clock_step(uint8_t sb)
         if (ar_note != 255u) { as_on(ar_note, ar_vel, sb); ck_gated = 0; }
     }
     ck_len = base * ((ck_step & 1u) ? 1.0f - sw : 1.0f + sw);   /* the swing: long, short */
+    if (jp_ext) {                               /* the swing in whole ticks: 6, or 7/5 .. 8/4 */
+        int32_t d = (int32_t)(sw * 6.0f + 0.5f);
+        ext_need = (uint8_t)((ck_step & 1u) ? 6 - d : 6 + d);
+        ck_len = ext_per * (float)ext_need;
+    }
     ck_step++;
 }
 
@@ -724,52 +736,67 @@ static uint8_t eng_nv = 8;
 static volatile uint8_t jp_nv_now = 8, jp_cpu = 0, jp_active = 0, jp_cores = 1;
 static uint32_t eng_under;
 
+/* The knobs' values glide (~30 ms) where a jump would step audibly: cutoff, resonance, PW, the mix, ... A patch
+ * change glides the same way, which is no click either. */
+static float sm[2][NP];
+static uint8_t sm_ok[2];
+static const uint8_t SMOOTH[] = {P_XMOD, P_PW, P_V2FINE, P_MIX1, P_MIX2, P_HPF, P_LEVEL, P_CUTOFF, P_RES, P_ENVMOD,
+                                 P_VCFLFO, P_KEYFLW, P_VCFVEL, P_LFOVCO, P_ENVVCO, P_TREM, P_S1, P_S2};
+
 static void derive(uint32_t L, uint32_t nsb)
 {
     const volatile uint8_t *p = lay_p(L);
     jp_ctl_t *c = &jcl[L];
     static const float RANGE[6] = {-36.0f, -24.0f, -12.0f, 0.0f, 12.0f, 24.0f};
-    float lr, x, inc;
+    float lr, x, inc, *q = sm[L];
     uint32_t i;
+    {
+        float dt = (float)nsb * JP_SUBT, k = dt / (0.03f + dt);
+        for (i = 0; i < sizeof SMOOTH; i++) {
+            float t = (float)p[SMOOTH[i]];
+            q[SMOOTH[i]] = sm_ok[L] ? q[SMOOTH[i]] + (t - q[SMOOTH[i]]) * k : t;
+        }
+        sm_ok[L] = 1;
+    }
     c->tune = ((float)jp_g[G_TUNE] - 64.0f) * (1.0f / 64.0f) * 0.5f;
     c->bend = bend_v * (float)p[P_BEND];
     c->wheel = wheel_v * (float)p[P_WHEEL] * (1.5f / 127.0f);
-    x = (float)p[P_LFOVCO] * (1.0f / 127.0f); c->lfo_vco = x * x * x * 12.0f;   /* fine at the bottom: 26 ~ 10 cent */
-    x = (float)p[P_ENVVCO] * (1.0f / 127.0f); c->env_vco = x * x * 36.0f;
-    x = (float)p[P_XMOD] * (1.0f / 127.0f); c->xmod = x * x * 4.0f;
+    x = q[P_LFOVCO] * (1.0f / 127.0f); c->lfo_vco = x * x * x * 12.0f;   /* fine at the bottom: 26 ~ 10 cent */
+    x = q[P_ENVVCO] * (1.0f / 127.0f); c->env_vco = x * x * 36.0f;
+    x = q[P_XMOD] * (1.0f / 127.0f); c->xmod = x * x * 4.0f;
     c->w1 = p[P_V1WAVE] & 3u; c->w2 = p[P_V2WAVE] & 3u;
     c->dest = p[P_MODDEST] > 2u ? 1u : p[P_MODDEST];
     c->sync = p[P_SYNC] ? 1u : 0u;
     c->slope = p[P_SLOPE] ? 1u : 0u;
     c->vcfenv = p[P_VCFENV] ? 1u : 0u;
-    x = (float)p[P_PW] * (0.46f / 127.0f);
+    x = q[P_PW] * (0.46f / 127.0f);
     c->pwm_man = p[P_PWMSRC] == PWM_MAN ? x : 0.0f;
     c->pwm_lfo = p[P_PWMSRC] == PWM_LFO ? x : 0.0f;
     c->pwm_env = p[P_PWMSRC] == PWM_ENV1 ? x : 0.0f;
     c->r1 = RANGE[p[P_V1RANGE] > 5u ? 5u : p[P_V1RANGE]];
     c->r2 = RANGE[p[P_V2RANGE] > 5u ? 5u : p[P_V2RANGE]];
-    c->fine = ((float)p[P_V2FINE] - 64.0f) * (1.0f / 64.0f);
-    c->m1 = (float)p[P_MIX1] * (0.8f / 127.0f);
-    c->m2 = (float)p[P_MIX2] * (0.8f / 127.0f);
-    c->hp_k = p[P_HPF] ? 1.0f - jp_exp2(-1.442695f * 6.2831853f * 15.0f * jp_exp2((float)p[P_HPF] * (6.5f / 127.0f)) / JP_SR) : 0.0f;
-    x = (float)p[P_LEVEL] * (1.0f / 127.0f); c->level = x * x * 0.42f;
+    c->fine = (q[P_V2FINE] - 64.0f) * (1.0f / 64.0f);
+    c->m1 = q[P_MIX1] * (0.8f / 127.0f);
+    c->m2 = q[P_MIX2] * (0.8f / 127.0f);
+    c->hp_k = q[P_HPF] > 0.5f ? 1.0f - jp_exp2(-1.442695f * 6.2831853f * 15.0f * jp_exp2(q[P_HPF] * (6.5f / 127.0f)) / JP_SR) : 0.0f;
+    x = q[P_LEVEL] * (1.0f / 127.0f); c->level = x * x * 0.42f;
     if (p[P_ASSIGN] == AS_SOLO) c->level *= 2.0f;        /* one voice as loud as a chord */
     else if (p[P_ASSIGN] == AS_UNISON) c->level *= 0.9f;
-    c->cut = (float)p[P_CUTOFF] * (10.0f / 127.0f);
-    x = (float)p[P_RES] * (1.0f / 127.0f); c->res_k = 4.15f * x * (0.45f + 0.55f * x);
+    c->cut = q[P_CUTOFF] * (10.0f / 127.0f);
+    x = q[P_RES] * (1.0f / 127.0f); c->res_k = 4.15f * x * (0.45f + 0.55f * x);
     c->comp = 0.35f;
-    c->envmod = (float)p[P_ENVMOD] * (9.0f / 127.0f);
-    c->vcflfo = (float)p[P_VCFLFO] * (3.0f / 127.0f);
-    c->keyflw = (float)p[P_KEYFLW] * (1.0f / 127.0f);
-    c->vcfvel = (float)p[P_VCFVEL] * (3.0f / 127.0f);
+    c->envmod = q[P_ENVMOD] * (9.0f / 127.0f);
+    c->vcflfo = q[P_VCFLFO] * (3.0f / 127.0f);
+    c->keyflw = q[P_KEYFLW] * (1.0f / 127.0f);
+    c->vcfvel = q[P_VCFVEL] * (3.0f / 127.0f);
     c->a1t = par_time(p[P_A1]); c->d1t = par_time(p[P_D1]); c->r1t = par_time(p[P_R1]);
     c->a2t = par_time(p[P_A2]); c->d2t = par_time(p[P_D2]); c->r2t = par_time(p[P_R2]);
-    c->s1 = (float)p[P_S1] * (1.0f / 127.0f);
-    c->s2 = (float)p[P_S2] * (1.0f / 127.0f);
+    c->s1 = q[P_S1] * (1.0f / 127.0f);
+    c->s2 = q[P_S2] * (1.0f / 127.0f);
     c->envkf = (float)p[P_ENVKF] * (1.0f / 127.0f);
     c->ka1 = env_k(c->a1t, 1.466f); c->kd1 = env_k(c->d1t, 4.6f); c->kr1 = env_k(c->r1t, 4.6f);
     c->ka2 = env_k(c->a2t, 1.466f); c->kd2 = env_k(c->d2t, 4.6f); c->kr2 = env_k(c->r2t, 4.6f);
-    c->trem = (float)p[P_TREM] * (0.9f / 127.0f);
+    c->trem = q[P_TREM] * (0.9f / 127.0f);
     c->vcavel = (float)p[P_VCAVEL] * (1.0f / 127.0f);
     c->glide_k = p[P_PORTA] ? env_k(0.004f * jp_exp2((float)p[P_PORTA] * (9.5f / 127.0f)), 2.3f) : 1.0f;
     c->analog = (float)p[P_ANALOG] * (1.0f / 127.0f);
@@ -891,6 +918,8 @@ static uint32_t eng_prologue(uint32_t n)
         case KE_SUSTAIN: as_sustain_set(a, 0); break;
         case KE_BEND: bend_v = ((float)((int32_t)a << 7 | b) - 8192.0f) * (1.0f / 8192.0f); break;
         case KE_WHEEL: wheel_v = (float)a * (1.0f / 127.0f); break;
+        case KE_TICK: ext_pending++; break;
+        case KE_START: ext_wait = 1; ext_pending = 0; break;
         case KE_AFTER: after_v = a > 72u ? (float)(a - 72u) * (1.0f / 55.0f) : 0.0f; break;   /* only a hard press */
         case KE_DRUM: dr_trigger(a, (float)b * (1.0f / 127.0f), 0); break;
         case KE_PANIC:
@@ -923,7 +952,27 @@ static uint32_t eng_prologue(uint32_t n)
     }
     if (jp_arp_on && !eng_seq_on && !ar_n && ar_note != 255u) { as_off(ar_note, 0); ar_note = 255; }
 
-    if (jp_seq_play || (jp_arp_on && ar_n)) {
+    if (jp_ext) {                               /* MIDI clock: a step on every sixth tick (at the block's start) */
+        uint32_t run = jp_seq_play || (jp_arp_on && ar_n);
+        while (ext_pending) {
+            uint32_t dt = ext_frames - ext_last;
+            ext_pending--;
+            ext_last = ext_frames;
+            if (dt > 0u && dt < 22050u) { ext_per += ((float)dt - ext_per) * 0.08f; jp_ext_bpm = JP_SR * 2.5f / ext_per; }
+            if (!run) continue;
+            if (ck_restart || ext_wait) {       /* START, the transport, the arp's first note: on this tick */
+                ck_restart = ext_wait = 0; ck_pos = 0.0f; ar_pos = 0; ext_cnt = 0;
+                clock_set(); clock_step(0);
+            } else if (++ext_cnt >= ext_need) { ext_cnt = 0; ck_pos = 0.0f; clock_set(); clock_step(0); }
+        }
+        if (run)
+            for (sb = 0; sb < nsb; sb++) {
+                ck_pos += (float)JP_SUB;
+                if (!ck_gated && ck_pos >= ck_len * ck_gate) { ck_gated = 1; clock_gate_off((uint8_t)sb); }
+            }
+        ext_frames += nsb * JP_SUB;
+    } else if (jp_seq_play || (jp_arp_on && ar_n)) {
+        ext_frames += nsb * JP_SUB;
         if (ck_restart) { ck_restart = 0; ck_pos = 0.0f; ar_pos = 0; clock_set(); clock_step(0); }
         else clock_set();
         for (sb = 0; sb < nsb; sb++) {
