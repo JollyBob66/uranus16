@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 88: a drum machine after the 808, beside the synth. Eight analog-style voices (bass drum, snare, low
+/* URANUS 88: an early-80s analog-style drum machine, beside the synth. Eight analog-style voices (bass drum, snare, low
  * tom, clap, rim shot, cowbell, closed and open hi-hat), each with TUNE, DECAY and LEVEL; eight patterns of 16
  * steps with an accent row, played by the same clock as the arpeggiator and the sequencer. Everything here runs
  * in the render, on core 0; included by jp_engine.h. */
@@ -64,7 +64,7 @@ static void dr_start(uint32_t i)
     case DR_BD:
         d->inc = (38.0f + t * 42.0f) / JP_SR;
         d->ph = 0.0f;
-        d->k = dr_k(0.07f * jp_exp2(dc * 4.6f));   /* 70 ms .. 1.7 s: long ones are the 808 bass */
+        d->k = dr_k(0.07f * jp_exp2(dc * 4.6f));   /* 70 ms .. 1.7 s: long ones are the booming bass */
         d->drop = 1.0f; d->kdrop = dr_k(0.006f);
         d->k2 = dr_k(0.0012f);
         break;
