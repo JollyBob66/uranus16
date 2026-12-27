@@ -189,9 +189,12 @@ static void patch_load(uint32_t i)
     settings_due = H->ms() + 2000u;
 }
 
-static void settings_save(void)
+/* The settings go to flash only in a pause, and only when they changed: a flash write stops the chip for a moment
+ * (a click, and the button lights blink), so never while anything plays. */
+static jp_settings_t set_now, set_last;        /* static: their padding stays zero, so whole records compare */
+static void settings_build(jp_settings_t *ps)
 {
-    jp_settings_t s;
+    jp_settings_t s = *ps;
     uint32_t i;
     s.magic = SET_MAGIC;
     for (i = 0; i < NG; i++) s.g[i] = jp_g[i];
@@ -199,7 +202,26 @@ static void settings_save(void)
     s.cur = cur; s.octave = octave; s.page = page; s.pad = 0;
     for (i = 0; i < DR_PATTERNS * DR_ROWS; i++) s.pat[i / DR_ROWS][i % DR_ROWS] = jp_pat[i / DR_ROWS][i % DR_ROWS];
     for (i = 0; i < 3u * DR_N; i++) s.dk[i / DR_N][i % DR_N] = jp_dk[i / DR_N][i % DR_N];
-    H->save(&s, sizeof s);
+    *ps = s;
+}
+
+static int settings_save(void)                 /* 1: written */
+{
+    const uint8_t *a = (const uint8_t *)&set_now, *b = (const uint8_t *)&set_last;
+    uint32_t i;
+    settings_build(&set_now);
+    for (i = 0; i < sizeof set_now; i++) if (a[i] != b[i]) break;
+    if (i == sizeof set_now) return 0;          /* as stored: nothing to write */
+    H->save(&set_now, sizeof set_now);
+    set_last = set_now;
+    return 1;
+}
+
+static int quiet(uint32_t now)                  /* a pause: no key down, nothing running, nothing sounding, 3 s */
+{
+    uint32_t k;
+    for (k = 0; k < 27u; k++) if (key_note[k]) return 0;
+    return !jp_seq_play && !(jp_arp_on && ar_n) && !jp_active && now - touched > 3000u;
 }
 
 static void say(const char *s, uint32_t ms) { msg = s; msg_until = H->ms() + ms; }
@@ -795,7 +817,7 @@ static void draw(uint32_t full)
     }
     if (sig != sh_bottom || (page == PG_SEQ && (now & 0x3FFu) < 20u)) { sh_bottom = sig; draw_bottom(); }
     key_leds();
-    if (settings_due && (int32_t)(now - settings_due) >= 0) { settings_due = 0; settings_save(); }
+    if (settings_due && (int32_t)(now - settings_due) >= 0 && quiet(now)) { settings_due = 0; settings_save(); }
 }
 
 /* ------------------------------------------------------------------------------------------------ start */
@@ -878,6 +900,7 @@ static int init(const hb_host_t *h)
     }
     patch_load(cur);
     settings_due = 0;
+    settings_build(&set_last);                  /* what is stored now (or the defaults): no write until it changes */
     touched = H->ms();
     two_cores = HB_HOST_HAS(H, c1_wait) ? 1u : 0u;
     H->log("uranus88: ready");
