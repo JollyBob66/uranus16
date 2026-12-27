@@ -69,7 +69,7 @@ static const char *const N_AS[] = {"POLY1", "POLY2", "UNISON", "SOLO", "CHORD"};
 static const char *const N_CHORD[14] = {"5TH", "SUS2", "M", "MAJ", "SUS4", "M7", "7", "7SUS4", "MAJ7", "AUG", "DIM",
                                         "M7B5", "MMAJ7", "MAJ7B5"};
 static const char *const N_AR[] = {"UP", "DOWN", "U&D", "RAND"};
-static const char *const N_VO[] = {"AUTO", "4", "6", "8"};
+static const char *const N_VO[] = {"AUTO", "8", "12", "16"};
 static const char *const N_SK[] = {"PLAY", "TRANSP"};
 static const char *const N_PM[] = {"BOTH", "DRUMS", "SEQ"};
 static const char *const N_KM[] = {"WHOLE", "SPLIT", "DUAL"};
@@ -597,7 +597,7 @@ static void draw_header(void)
     uint32_t i;
     D_fill(0, 0, 240, 240, C_BG);
     D_text(8, 2, 110, 0, "URANUS 88", C_TEXT, 0);
-    D_text(138, 2, 96, 0, "EIGHT VOICES", C_DIM, 0);
+    D_text(138, 2, 96, 0, "16 VOICES", C_DIM, 0);
     for (i = 0; i < 5u; i++) D_fill((int32_t)i * 48, 20, 48, 3, SEC[i]);
     D_fill(6, 27, 228, 50, C_LINE);            /* the window's bezel */
     D_fill(8, 29, 224, 46, C_WIN);
@@ -785,7 +785,7 @@ static void draw(uint32_t full)
     if (page != sh_page) { sh_page = page; sh_vals = ~0u; draw_page(); leds(); }
     sig = vals_sig();
     if (sig != sh_vals) { sh_vals = sig; draw_knobs(); }
-    sig = (uint32_t)jp_active | (uint32_t)jp_nv_now << 4 | (uint32_t)(jp_cpu / 4u) << 8
+    sig = (((uint32_t)jp_active | (uint32_t)jp_nv_now << 5) ^ (uint32_t)(jp_cpu / 4u) << 10)
         | (uint32_t)(page == PG_SEQ || jp_seq_rec) << 16 | (uint32_t)jp_seq_pos_shown << 17
         | (uint32_t)rec_pos << 25 | (uint32_t)octave << 29 | (msg && now < msg_until ? 1u << 31 : 0u);
     if (DRUM_PAGE && !jp_seq_rec) {
