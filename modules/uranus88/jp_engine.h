@@ -17,7 +17,7 @@
 #define JP_SR      44100.0f
 #define JP_SUB     32u                          /* frames per control step (0.7 ms) */
 #define JP_SUBT    (32.0f / 44100.0f)           /* its length in seconds */
-#define JP_NV      8u
+#define JP_NV      16u
 #define JP_MAXN    512u                         /* the longest render() block handled in one go */
 #define JP_MAXSB   (JP_MAXN / JP_SUB)
 
@@ -332,9 +332,9 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
 
 /* ------------------------------------------------------------------------------------------------ key assign */
 /* Two layers, as the original's panel had them: UPPER (the patch on the panel) and LOWER (G_LOWER). WHOLE gives
- * every voice to UPPER; SPLIT and DUAL give half the voices to each (UPPER on core 0, LOWER on core 1). A layer
+ * every voice to UPPER; SPLIT and DUAL give half the voices to each (UPPER on core 0, LOWER on core 1: 8 + 8). A layer
  * assigns its own voices by its own patch's KEY ASSIGN. */
-static const uint8_t ORDER[JP_NV] = {0, 4, 1, 5, 2, 6, 3, 7};   /* alternating cores */
+static const uint8_t ORDER[JP_NV] = {0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15};   /* alternating cores */
 typedef struct {
     uint32_t rr;
     uint8_t stack[16], nstack, last, mode, nv;
@@ -391,10 +391,13 @@ static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel)
         return;
     }
     nv = a->nv;
-    for (i = 0; i < nv; i++) {                  /* UNISON: every voice, spread up to +-50 cents */
-        jp_voice_t *v = &jv[a->vl[i]];
-        float u = nv > 1u ? d * 0.5f * ((float)i - 0.5f * (float)(nv - 1u)) / (0.5f * (float)(nv - 1u)) : 0.0f;
-        vev2(v, L, sb, v->lgate ? EV_LEGATO : EV_ON, note, vel, note, u, 1.0f);
+    {                                           /* UNISON: every voice, spread up to +-50 cents; past 8 voices each */
+        float lv = nv > 8u ? 0.5f + 4.0f / (float)nv : 1.0f;   /* a little softer (~1/sqrt): as loud as 8 */
+        for (i = 0; i < nv; i++) {
+            jp_voice_t *v = &jv[a->vl[i]];
+            float u = nv > 1u ? d * 0.5f * ((float)i - 0.5f * (float)(nv - 1u)) / (0.5f * (float)(nv - 1u)) : 0.0f;
+            vev2(v, L, sb, v->lgate ? EV_LEGATO : EV_ON, note, vel, note, u, lv);
+        }
     }
 }
 
@@ -454,6 +457,8 @@ static void la_on(uint32_t L, uint8_t note, uint8_t vel, uint8_t sb)
         vev2(&jv[la_pick(L)], L, sb, EV_ON, note, vel, note, 0.0f, 1.0f);
         if (d > 0.0f && nv > 1u)                /* DUO: a second voice, detuned up to 25 cents, louder as it turns */
             vev2(&jv[la_pick(L)], L, sb, EV_ON, note, vel, note, 0.04f + d * 0.21f, 0.35f + d * 0.65f);
+        if (d > 0.6f && nv >= 12u)              /* TRIO (12 voices or more): past 60 %, a third, detuned the other way */
+            vev2(&jv[la_pick(L)], L, sb, EV_ON, note, vel, note, -(0.04f + d * 0.21f), (d - 0.6f) * 2.5f);
     }
     a->last = note;
 }
@@ -732,8 +737,8 @@ static void chorus(float *L, float *R, uint32_t n)
 
 /* ------------------------------------------------------------------------------------------------ the block */
 static float lf_ph[2], lf_val[2], lf_rnd[2], vb_ph[2], vb_amt[2];
-static uint8_t eng_nv = 8;
-static volatile uint8_t jp_nv_now = 8, jp_cpu = 0, jp_active = 0, jp_cores = 1;
+static uint8_t eng_nv = JP_NV;
+static volatile uint8_t jp_nv_now = JP_NV, jp_cpu = 0, jp_active = 0, jp_cores = 1;
 static uint32_t eng_under;
 
 /* The knobs' values glide (~30 ms) where a jump would step audibly: cutoff, resonance, PW, the mix, ... A patch
@@ -832,7 +837,7 @@ static void voices_core(uint32_t half, uint32_t n)
     uint32_t v, i;
     float *L = bufL[half], *R = bufR[half];
     for (i = 0; i < n; i++) L[i] = R[i] = 0.0f;
-    for (v = half * 4u; v < half * 4u + 4u; v++)
+    for (v = half * (JP_NV / 2u); v < (half + 1u) * (JP_NV / 2u); v++)
         voice_render(&jv[v], L, R, n);
 }
 
@@ -858,9 +863,9 @@ static uint32_t eng_prologue(uint32_t n)
 
     /* the voices allowed: the setting, or (AUTO) what the load allows */
     switch (jp_g[G_VOICES]) {
-    case VO_4: nv = 4; break;
-    case VO_6: nv = 6; break;
     case VO_8: nv = 8; break;
+    case VO_12: nv = 12; break;
+    case VO_16: nv = 16; break;
     default: nv = eng_nv; break;
     }
     jp_nv_now = nv;
@@ -992,10 +997,10 @@ static void eng_load(uint32_t busy)
     jp_active = (uint8_t)act;
     jp_cpu = (uint8_t)(busy * 100u >> 8 > 255u ? 255u : busy * 100u >> 8);
     if (busy > 230u) {                          /* over 90 %: one voice less, now */
-        if (eng_nv > 4u) eng_nv--;
+        if (eng_nv > 6u) eng_nv--;
         eng_under = 0;
     } else if (busy < 140u && act >= eng_nv) {  /* under 55 % with all of them playing: one more, after a while */
-        if (++eng_under > 400u && eng_nv < 8u) { eng_nv++; eng_under = 0; }
+        if (++eng_under > 400u && eng_nv < JP_NV) { eng_nv++; eng_under = 0; }
     }
 }
 
