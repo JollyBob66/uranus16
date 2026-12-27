@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 88: an eight-voice analog-style polysynth for the M-VAVE FM-1 after the great 1981 flagship, as a
+/* URANUS 16: a sixteen-voice analog-style polysynth for the M-VAVE FM-1 after the great 1981 flagship, as a
  * fm1-dock module (built alone as its own firmware with tools/build.py --modules ... --name). Not affiliated with
  * Roland or M-VAVE.
  *
@@ -596,7 +596,7 @@ static void draw_header(void)
 {
     uint32_t i;
     D_fill(0, 0, 240, 240, C_BG);
-    D_text(8, 2, 110, 0, "URANUS 88", C_TEXT, 0);
+    D_text(8, 2, 110, 0, "URANUS 16", C_TEXT, 0);
     D_text(138, 2, 96, 0, "16 VOICES", C_DIM, 0);
     for (i = 0; i < 5u; i++) D_fill((int32_t)i * 48, 20, 48, 3, SEC[i]);
     D_fill(6, 27, 228, 50, C_LINE);            /* the window's bezel */
@@ -899,4 +899,4 @@ static void release(void)
     after_v = 0.0f;
 }
 
-HB_DESC = {HB_ABI, "URANUS 88", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL, midi};
+HB_DESC = {HB_ABI, "URANUS 16", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL, midi};
