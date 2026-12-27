@@ -26,7 +26,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med fyra röster per ljud. LOWER är ett sparat ljud, 11–88, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
-- **808-trummaskin**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
+- **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
 - **64 ljudplatser (11–88)**: 47 fabriksljud plus INIT på 11–68 och 16 egna platser på 71–88. Har du redan sparat egna ljud ligger de kvar: de nya ljuden på 51–68 hamnar bara på platser som fortfarande är orörda.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
 - **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
