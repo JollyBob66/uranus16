@@ -74,7 +74,7 @@ static const char *const N_SK[] = {"PLAY", "TRANSP"};
 static const char *const N_PM[] = {"BOTH", "DRUMS", "SEQ"};
 static const char *const N_KM[] = {"WHOLE", "SPLIT", "DUAL"};
 static const char *const N_DRI[] = {"BD", "SD", "LT", "CP", "RS", "CB", "CH", "OH", "AC"};
-static const char *const N_BTNLT[] = {"OFF", "GLOW"};
+static const char *const N_BTNLT[] = {"OFF", "GLOW", "FULL"};
 static const char *const N_KEYLT[] = {"OFF", "PLAYED", "ALL"};
 static const char *const N_DIM[] = {"NEVER", "1 MIN", "5 MIN", "15 MIN"};
 
@@ -117,7 +117,7 @@ static const jp_page_t PAGES[NPAGES] = {
                              {2, 1, 127, K_10, "DECAY", 0}, {2, 2, 127, K_10, "LEVEL", 0}}},
     {"KEY MODE", CO_WHITE, {{1, G_KEYMODE, 2, K_ENUM, "MODE", N_KM}, {1, G_LOWER, 63, K_PATCH, "LOWER", 0},
                             {1, G_SPLIT, 127, K_NOTE, "SPLIT", 0}, {1, G_LOWOCT, 3, K_OCT, "LOW OCT", 0}}},
-    {"LIGHTS", CO_GREY, {{1, G_SCREEN, 7, K_INT1, "SCREEN", 0}, {1, G_BTNLT, 1, K_ENUM, "BUTTONS", N_BTNLT},
+    {"LIGHTS", CO_GREY, {{1, G_SCREEN, 7, K_INT1, "SCREEN", 0}, {1, G_BTNLT, 2, K_ENUM, "BUTTONS", N_BTNLT},
                          {1, G_KEYLT, 2, K_ENUM, "KEYS", N_KEYLT}, {1, G_DIM, 3, K_ENUM, "DIM", N_DIM}}},
 };
 enum { PG_VCO1, PG_VCO2, PG_VCOMOD, PG_MIX, PG_VCF, PG_VCFMOD, PG_ENV1, PG_ENV2, PG_LFO, PG_CHORUS, PG_VCA,
@@ -131,10 +131,11 @@ static uint8_t save_mode, save_to;
 static uint8_t rec_pos, rec_len;
 static uint8_t key_note[27];
 static uint8_t cc1, press_max;
-static uint32_t settings_due, msg_until, touched;   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
+static uint32_t settings_due, msg_until, touched, clk_ms;   /* clk_ms: the last MIDI clock tick */   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
 static const char *msg;
 
-#define SET_MAGIC 0x4A50383Bu                   /* "JP8;": + LIGHTS */
+#define SET_MAGIC 0x4A50383Cu                   /* "JP8<": + LIGHTS, BUTTONS FULL */
+#define SET_MAGIC_V2 0x4A50383Bu                /* "JP8;": the same record, from before BUTTONS FULL */
 #define SET_MAGIC_V1 0x4A50383Au                /* "JP8:": the drum machine, two tracks, split (no LIGHTS) */
 #define NG_V1 (NG - 4u)
 #define LIB_MAGIC 0x4A50424Bu
@@ -211,7 +212,8 @@ static void leds(void)
         HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO};
     static const uint8_t BTNS[] = {HB_BTN_EDIT, HB_BTN_SEL, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_GLO,
                                    HB_BTN_SEQ};
-    uint32_t i, o = jp_g[G_BTNLT] ? 2u : 0u;   /* LIGHTS > BUTTONS GLOW: what is not lit glows, readable in the dark */
+    uint32_t i, o = jp_g[G_BTNLT] >= 2u ? 1u : jp_g[G_BTNLT] ? 2u : 0u;   /* LIGHTS > BUTTONS: OFF, GLOW (what is not
+                                                * lit glows), FULL (every button lit) */
     for (i = 0; i < sizeof BTNS; i++) H->led(BTNS[i], BTNS[i] == PAGE_BTN[page] ? 1u : o);
     H->led(HB_BTN_ARP, jp_arp_on ? 1u : PAGE_BTN[page] == HB_BTN_ARP ? 2u : o);
     H->led(HB_BTN_PLAY, jp_seq_play ? 1u : o);
@@ -352,11 +354,52 @@ static void drum_key(uint32_t k)                /* the drum pages: a white key s
         }
 }
 
+/* ------------------------------------------------------------------------------------------------ MIDI CC */
+/* Every patch value has a CC, in and out (a turn sends its CC, scaled to 0..127): the common ones where there are
+ * common ones (5 portamento, 71 resonance, 72 release, 73 attack, 74 cutoff, 75 decay, 76 LFO rate, 93 chorus). */
+static const uint8_t P_CC[NP] = {
+    14, 15, 16, 17,         /* VCO-1: wave, range, cross mod, PW */
+    18, 19, 20, 21,         /* VCO-2: wave, range, fine, sync */
+    22, 23, 24, 25,         /* VCO MOD: LFO, ENV-1, destination, PWM source */
+    26, 27, 28, 29,         /* MIX: VCO-1, VCO-2, HPF, level */
+    74, 71, 30, 31,         /* VCF: cutoff, resonance, slope, env mod */
+    85, 86, 87, 88,         /* VCF MOD: env, LFO, key follow, velocity */
+    102, 103, 104, 105,     /* ENV-1: A D S R */
+    73, 75, 79, 72,         /* ENV-2: A D S R */
+    76, 78, 89, 90,         /* LFO: rate, delay, wave, tremolo */
+    106, 107, 108, 93,      /* CHORUS: mode, depth, rate, mix */
+    109, 110, 5, 111,       /* VCA / KEY: velocity, env key follow, portamento, analog */
+    112, 113, 114, 115,     /* KEY ASSIGN: mode, voice depth, bend, wheel */
+};
+
+static const jp_knob_t *knob_of(uint32_t idx)  /* the patch value's knob, for its range */
+{
+    uint32_t pg, j;
+    for (pg = 0; pg < NPAGES; pg++)
+        for (j = 0; j < 4u; j++)
+            if (!PAGES[pg].k[j].glob && PAGES[pg].k[j].idx == idx && PAGES[pg].k[j].label) return &PAGES[pg].k[j];
+    return 0;
+}
+
+static int cc_in(uint32_t cc, uint32_t v)       /* 1: a patch value's CC */
+{
+    uint32_t i;
+    for (i = 0; i < NP; i++)
+        if (P_CC[i] == cc) {
+            const jp_knob_t *k = knob_of(i);
+            if (k) valset(k, (int32_t)((v * k->max * 2u + 127u) / 254u));
+            return 1;
+        }
+    return 0;
+}
+
 static void knob(const jp_knob_t *k, int32_t arg)
 {
     int32_t v = valget(k), step = arg;
     if (k->kind != K_ENUM && k->max > 20u && (arg > 1 || arg < -1)) step = arg * 2;   /* fast turns go further */
     valset(k, v + step);
+    if (!k->glob && k->idx < NP && k->max && valget(k) != v)
+        H->midi_send(0xB0u, P_CC[k->idx], (uint32_t)(valget(k) * 127 / k->max));
 }
 
 static void ui(uint32_t ev, int32_t arg)
@@ -409,6 +452,16 @@ static void ui(uint32_t ev, int32_t arg)
 /* ------------------------------------------------------------------------------------------------ MIDI */
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
+    if (st >= 0xF8u) {                          /* MIDI clock and transport (USB, BLE): follow them */
+        switch (st) {
+        case 0xF8u: clk_ms = H->ms(); jp_ext = 1; key_push(KE_TICK, 0, 0); break;
+        case 0xFAu: clk_ms = H->ms(); jp_ext = 1; key_push(KE_START, 0, 0); jp_seq_play = 1; leds(); break;
+        case 0xFBu: jp_seq_play = 1; leds(); break;
+        case 0xFCu: jp_seq_play = 0; leds(); break;
+        default: break;
+        }
+        return;
+    }
     if ((st & 0xF0u) == 0x90u && d2) touched = H->ms();
     if ((st & 15u) == 9u && (st & 0xF0u) == 0x90u) {   /* channel 10: the drums, General MIDI's notes */
         static const int8_t GM[24] = {DR_BD, DR_BD, DR_RS, DR_SD, DR_CP, DR_SD, DR_LT, DR_CH, DR_LT, DR_CH, DR_LT,
@@ -425,14 +478,9 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     case 0xB0u:
         switch (d1) {
         case 1: cc1 = (uint8_t)d2; key_push(KE_WHEEL, (uint8_t)d2, 0); break;
-        case 5: valset(&PAGES[PG_VCA].k[2], (int32_t)d2); break;
         case 64: key_push(KE_SUSTAIN, d2 >= 64u ? 1u : 0u, 0); break;
-        case 71: valset(&PAGES[PG_VCF].k[1], (int32_t)d2); break;
-        case 72: valset(&PAGES[PG_ENV2].k[3], (int32_t)d2); break;
-        case 73: valset(&PAGES[PG_ENV2].k[0], (int32_t)d2); break;
-        case 74: valset(&PAGES[PG_VCF].k[0], (int32_t)d2); break;
         case 120: case 123: key_push(KE_PANIC, 0, 0); break;
-        default: break;
+        default: cc_in(d1, d2); break;
         }
         break;
     default: break;
@@ -506,7 +554,10 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
 {
     switch (k->kind) {
     case K_ENUM: put(b, k->names[v > k->max ? k->max : v]); break;
-    case K_BPM: b = put_u(b, 40u + v); put(b, " BPM"); break;
+    case K_BPM:
+        if (jp_ext) { b = put(b, "EXT "); put_u(b, (uint32_t)(jp_ext_bpm + 0.5f)); }   /* MIDI clock's tempo */
+        else { b = put_u(b, 40u + v); put(b, " BPM"); }
+        break;
     case K_INT1: put_u(b, v + 1u); break;
     case K_INT0: put_u(b, v); break;
     case K_PATCH: b[0] = (char)('1' + v / 8u); b[1] = (char)('1' + v % 8u); b[2] = 0; break;
@@ -708,8 +759,8 @@ static void draw_bottom(void)
 static uint32_t vals_sig(void)
 {
     const jp_page_t *pg = &PAGES[page];
-    return (uint32_t)valget(&pg->k[0]) | (uint32_t)valget(&pg->k[1]) << 8 | (uint32_t)valget(&pg->k[2]) << 16
-         | (uint32_t)valget(&pg->k[3]) << 24;
+    return ((uint32_t)valget(&pg->k[0]) | (uint32_t)valget(&pg->k[1]) << 8 | (uint32_t)valget(&pg->k[2]) << 16
+            | (uint32_t)valget(&pg->k[3]) << 24) ^ (jp_ext ? 0x5A000000u ^ (uint32_t)(jp_ext_bpm + 0.5f) * 2654435761u : 0u);
 }
 
 static void draw(uint32_t full)
@@ -717,6 +768,7 @@ static void draw(uint32_t full)
     static uint8_t btnlt_shown = 0xFFu;
     static const uint32_t DIM_MS[4] = {0u, 60000u, 300000u, 900000u};
     uint32_t sig, now = H->ms(), j, q = ((uint32_t)(jp_g[G_SCREEN] & 7u) + 1u) * 32u;
+    if (jp_ext && now - clk_ms > 500u) jp_ext = 0;   /* the clock stopped coming: TEMPO again */
     if (jp_g[G_DIM] & 3u && now - touched > DIM_MS[jp_g[G_DIM] & 3u] && q > 32u) q = 32u;   /* idle: the lowest */
     if (q != dim_q) { dim_q = q; full = 1; }    /* every colour changes: all of it again */
     if (jp_g[G_BTNLT] != btnlt_shown) { btnlt_shown = jp_g[G_BTNLT]; leds(); }
@@ -750,7 +802,7 @@ static void draw(uint32_t full)
 static void defaults(void)
 {
     static const uint8_t G0[NG] = {AR_UP, 0, 80, 0, 15, 70, 0, 0, VO_AUTO, 64, 1, 60, 0, PM_BOTH, 100, 80, DR_BD,
-                                   KM_WHOLE, 4, 60, 1, 7, 0, 2, 0};
+                                   KM_WHOLE, 4, 60, 1, 7, 2, 2, 0};
     static const uint8_t SEQ0[JP_STEPS] = {48, 48, 60, SEQ_REST, 48, 55, 58, 60, 46, 46, 58, SEQ_REST, 46, 53,
                                            55, 58};
     uint32_t i;
@@ -759,16 +811,32 @@ static void defaults(void)
     drums_defaults();
 }
 
+static void user_patch(jp_patch_t *d, uint32_t i)   /* an empty slot: INIT, named USER and its number */
+{
+    uint32_t j;
+    *d = INIT_PATCH;
+    for (j = 0; j < JP_NAME; j++) d->name[j] = 0;
+    put(d->name, "USER ");
+    d->name[5] = (char)('0' + i / 8u + 1u);
+    d->name[6] = (char)('0' + i % 8u + 1u);
+}
+
+static int user_untouched(const jp_patch_t *p, uint32_t i)
+{
+    jp_patch_t d;
+    const uint8_t *a = (const uint8_t *)p, *b = (const uint8_t *)&d;
+    uint32_t j;
+    user_patch(&d, i);
+    for (j = 0; j < sizeof d; j++) if (a[j] != b[j]) return 0;
+    return 1;
+}
+
 static void library_defaults(void)
 {
-    uint32_t i, j;
+    uint32_t i;
     for (i = 0; i < JP_PATCHES; i++) {
-        if (i < JP_FACTORY) { lib[i] = FACTORY[i]; continue; }
-        lib[i] = INIT_PATCH;
-        for (j = 0; j < JP_NAME; j++) lib[i].name[j] = 0;
-        put(lib[i].name, "USER ");
-        lib[i].name[5] = (char)('0' + i / 8u + 1u);
-        lib[i].name[6] = (char)('0' + i % 8u + 1u);
+        if (i < JP_FACTORY) lib[i] = FACTORY[i];
+        else user_patch(&lib[i], i);
     }
 }
 
@@ -781,9 +849,13 @@ static int init(const hb_host_t *h)
     defaults();
     library_defaults();
     if (HB_HOST_HAS(H, bank_load) && H->bank_load(&libfile, sizeof libfile) == 0 && libfile.magic == LIB_MAGIC)
-        for (i = 0; i < JP_PATCHES; i++) lib[i] = libfile.p[i];
+        for (i = 0; i < JP_PATCHES; i++)       /* banks 5-6 came after: where the saved slot is still its */
+            if (i < JP_FACTORY_V1 || i >= JP_FACTORY || !user_untouched(&libfile.p[i], i))   /* untouched */
+                lib[i] = libfile.p[i];         /* USER patch, the new factory sound stays */
     cur = 0;
-    if (H->load(&s, sizeof s) != 0 || s.magic != SET_MAGIC) {   /* the old record: everything but LIGHTS */
+    s.magic = 0;
+    if (H->load(&s, sizeof s) == 0 && s.magic == SET_MAGIC_V2) { s.magic = SET_MAGIC; s.g[G_BTNLT] = 2; }  /* to FULL, once */
+    if (s.magic != SET_MAGIC) {                 /* the old record: everything but LIGHTS */
         static jp_settings_v1_t o;
         s.magic = 0;
         if (H->load(&o, sizeof o) == 0 && o.magic == SET_MAGIC_V1) {
