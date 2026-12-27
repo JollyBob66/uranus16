@@ -41,7 +41,7 @@ enum { LW_TRI, LW_SAW, LW_SQR, LW_RND };
 enum { CH_OFF, CH_I, CH_II, CH_I_II };
 enum { AS_POLY1, AS_POLY2, AS_UNISON, AS_SOLO, AS_CHORD };
 enum { AR_UP, AR_DOWN, AR_UPDOWN, AR_RANDOM };
-enum { VO_AUTO, VO_4, VO_6, VO_8 };
+enum { VO_AUTO, VO_8, VO_12, VO_16 };
 enum { PM_BOTH, PM_DRUMS, PM_SEQ };             /* what PLAY runs */
 enum { KM_WHOLE, KM_SPLIT, KM_DUAL };
 enum { DR_BD, DR_SD, DR_LT, DR_CP, DR_RS, DR_CB, DR_CH, DR_OH, DR_AC, DR_ROWS };
