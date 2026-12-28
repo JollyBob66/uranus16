@@ -23,6 +23,7 @@ jobs:
         sed -i 's/FM-1_9\\d\\d"/FM-1_9\\d{2,7}"/' fm1-dock/tools/build.py
         grep -q 'FM-1_9.d{2,7}"' fm1-dock/tools/build.py
         python3 tools/splash.py
+        python3 tools/battery.py fm1-dock
         if [ "$GITHUB_REF_TYPE" = tag ]; then set -- --release "${GITHUB_REF_NAME#v}"; else set --; fi
         (cd fm1-dock && ./build.sh --modules "$GITHUB_WORKSPACE/modules/uranus88" --name uranus16 \
             --app-name "URANUS 16" --identity FM-1_9161981 "$@")
