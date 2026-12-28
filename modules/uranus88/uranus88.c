@@ -21,6 +21,11 @@
 #include "jp_engine.h"
 #include "jp_presets.h"
 #include "jp_oldlib.h"
+#if defined(__has_include) && !defined(JP_NO_SPLASH)
+#if __has_include("jp_splash.h")
+#include "jp_splash.h"                          /* the picture at start (tools/splash.py); without it: none */
+#endif
+#endif
 
 static const hb_host_t *H;
 
@@ -883,8 +888,33 @@ static uint32_t vals_sig(void)
             | (uint32_t)valget(&pg->k[3]) << 24) ^ (jp_ext ? 0x5A000000u ^ (uint32_t)(jp_ext_bpm + 0.5f) * 2654435761u : 0u);
 }
 
+#ifdef JP_SPLASH
+#define SPLASH_MS 2200u
+static uint32_t splash_at, splash_touched;      /* the picture stays SPLASH_MS, or till a hand is on the FM-1 */
+static uint8_t splash_on;                       /* 1: to be drawn, 2: shown */
+static void splash_draw(void)
+{
+    uint32_t half, x, y;
+    dim_q = ((uint32_t)(jp_g[G_SCREEN] & 7u) + 1u) * 32u;   /* LIGHTS > SCREEN, as the pages */
+    for (half = 0; half < 2u; half++) {
+        D_cv_begin(240, 120, C_BG);
+        for (y = 0; y < 120u; y++) for (x = 0; x < 240u; x++) D_cv_pixel((int32_t)x, (int32_t)y, SPLASH_PAL[SPLASH[(half * 120u + y) * 240u + x]]);
+        H->cv_blit(0, (int32_t)half * 120);
+    }
+}
+#endif
+
 static void draw(uint32_t full)
 {
+#ifdef JP_SPLASH
+    if (splash_on) {
+        if (H->ms() - splash_at < SPLASH_MS && touched == splash_touched) {
+            if (full || splash_on == 1u) { splash_draw(); leds(); splash_on = 2; }
+            return;
+        }
+        splash_on = 0; full = 1;
+    }
+#endif
     static uint8_t btnlt_shown = 0xFFu;
     static const uint32_t DIM_MS[4] = {0u, 60000u, 300000u, 900000u};
     uint32_t sig, now = H->ms(), j, q = ((uint32_t)(jp_g[G_SCREEN] & 7u) + 1u) * 32u;
@@ -1092,6 +1122,9 @@ static int init(const hb_host_t *h)
     settings_due = 0;
     settings_build(&set_last);                  /* what is stored now (or the defaults): no write until it changes */
     touched = H->ms();
+#ifdef JP_SPLASH
+    splash_at = splash_touched = touched; splash_on = 1;
+#endif
     two_cores = HB_HOST_HAS(H, c1_wait) ? 1u : 0u;
     H->log("uranus88: ready");
     return 0;

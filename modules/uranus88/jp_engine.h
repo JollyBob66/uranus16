@@ -747,12 +747,16 @@ static void chorus(float *L, float *R, uint32_t n)
 /* ------------------------------------------------------------------------------------------------- delay */
 /* Not on the original either: an echo in time with TEMPO (or the MIDI clock), between the chorus and the reverb.
  * The sound's DELAY AMOUNT (P_DLYSEND) sends it in, so the echoes ring on when the sound changes; TIME, REPEATS and
- * MODE are global. The line runs at half the sample rate behind a gentle low-pass, as a tape's or a BBD's would be:
- * darker with every repeat. PING-PONG needs one line only: the left hears it at one TIME, the right at two. */
+ * MODE are global. The line runs at half the sample rate, so what goes in is first cut steeply above 6 kHz (else the
+ * highest overtones fold back as false tones) and what comes out is interpolated over four points; a gentle low-pass
+ * in the loop makes every repeat a little darker, as a tape's would be. PING-PONG needs one line only: the left hears it at one TIME, the right at two. */
 #define DL_LN 36000u                            /* 1.63 s at 22.05 kHz: two times 0.81 s */
 static int16_t dl_line[DL_LN];
 static uint32_t dl_w, dl_t, dl_new, dl_still = DL_LN;   /* dl_still: how long the line has taken in nothing but zeros */
-static float dl_send, dl_lp1, dl_lp2, dl_hp, dl_xf, dl_pl, dl_pr;
+static float dl_z[4];                           /* the input filter: Butterworth, 4th order, 6 kHz at 44.1 kHz */
+static const float DL_B[2] = {0.10125608f, 0.13333802f}, DL_A1[2] = {-0.77349497f, -1.01856889f}, DL_A2[2] = {0.17851927f, 0.55192098f};
+static float dl_hl[4], dl_hr[4];                /* the last four taps, for the way back to the full rate */
+static float dl_send, dl_lp1, dl_lp2, dl_hp, dl_xf;
 
 static uint32_t dl_time(void)                   /* the note value in half-rate samples; too long for the line: halved */
 {
@@ -764,6 +768,23 @@ static uint32_t dl_time(void)                   /* the note value in half-rate s
     return (uint32_t)t;
 }
 static inline float dl_tap(uint32_t back) { return (float)dl_line[dl_w >= back ? dl_w - back : dl_w + DL_LN - back] * (1.0f / 16000.0f); }
+
+static inline float dl_in(float x)              /* the input filter, a sample */
+{
+    uint32_t k;
+    for (k = 0; k < 2u; k++) {
+        float *z = &dl_z[2u * k], b = x * DL_B[k], y = b + z[0];
+        z[0] = 2.0f * b - DL_A1[k] * y + z[1];
+        z[1] = b - DL_A2[k] * y;
+        x = y;
+    }
+    return x;
+}
+static inline float dl_mid(float *h, float x)   /* takes a tap in; h[1] is the output, this the point just before it */
+{
+    h[3] = h[2]; h[2] = h[1]; h[1] = h[0]; h[0] = x;
+    return 0.5625f * (h[1] + h[2]) - 0.0625f * (h[0] + h[3]);
+}
 
 static void delay(float *L, float *R, uint32_t n)
 {
@@ -783,7 +804,8 @@ static void delay(float *L, float *R, uint32_t n)
         float a, b, l, r, x, v;
         int32_t q;
         dl_send += 2.0f * ds;
-        x = 0.25f * (L[i] + R[i] + L[i + 1u] + R[i + 1u]) * dl_send + 1e-12f;
+        dl_in(0.5f * (L[i] + R[i]) * dl_send + 1e-12f);     /* every other output is the line's */
+        x = dl_in(0.5f * (L[i + 1u] + R[i + 1u]) * dl_send + 1e-12f);
         a = dl_tap(dl_t); b = pong ? dl_tap(2u * dl_t) : a;
         if (dl_new != dl_t) {
             float a2 = dl_tap(dl_new), b2 = pong ? dl_tap(2u * dl_new) : a2;
@@ -793,16 +815,17 @@ static void delay(float *L, float *R, uint32_t n)
         }
         l = a; r = pong ? b * fb : a;
         v = x + (pong ? b : a) * fbl;
-        dl_lp1 += (v - dl_lp1) * 0.72f;         /* ~4.5 kHz, two poles */
-        dl_lp2 += (dl_lp1 - dl_lp2) * 0.72f;
+        dl_lp1 += (v - dl_lp1) * 0.85f;         /* ~6.5 kHz, two poles */
+        dl_lp2 += (dl_lp1 - dl_lp2) * 0.85f;
         dl_hp += (dl_lp2 - dl_hp) * 0.028f;     /* and ~100 Hz: the repeats never grow muddy */
-        q = (int32_t)(jp_clip(0.5f * (dl_lp2 - dl_hp)) * 32000.0f);   /* cut toward zero: the tail ends */
+        v = jp_clip(0.5f * (dl_lp2 - dl_hp)) * 32000.0f;
+        q = (int32_t)(v > 8.0f ? v + 0.5f : v < -8.0f ? v - 0.5f : v);   /* rounded; the last few steps cut toward zero: the tail ends */
         dl_line[dl_w] = (int16_t)q;
         if (++dl_w >= DL_LN) dl_w = 0;
         dl_still = q ? 0u : dl_still < DL_LN ? dl_still + 1u : dl_still;
-        L[i] += 0.5f * (dl_pl + l) * 0.9f; R[i] += 0.5f * (dl_pr + r) * 0.9f;   /* back to the full rate */
-        L[i + 1u] += l * 0.9f; R[i + 1u] += r * 0.9f;
-        dl_pl = l; dl_pr = r;
+        v = dl_mid(dl_hl, l); x = dl_mid(dl_hr, r);
+        L[i] += v * 0.9f; R[i] += x * 0.9f;     /* the point between, then the tap itself */
+        L[i + 1u] += dl_hl[1] * 0.9f; R[i + 1u] += dl_hr[1] * 0.9f;
     }
 }
 
