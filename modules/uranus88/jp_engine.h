@@ -93,6 +93,7 @@ typedef struct {
     jp_vev_t ev[6];
     /* the voice */
     uint8_t note, gate, st1, st2, layer, llayer;   /* its layer, as playing and as assigned */
+    uint8_t clean;                              /* its phases and filter were set for a clean start: take them up */
     uint8_t lkey;                               /* the key that started it (DUO, CHORD, the subs: not its note) */
     float vlev;
     float vel, pitch, target, uni;
@@ -169,6 +170,13 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
     if (v->e2 < 0.001f) {                       /* a fresh start: the oscillators where an analog voice might be */
         v->p1 = (float)(jp_rand() >> 9) * (1.0f / 8388608.0f);
         v->p2 = (float)(jp_rand() >> 9) * (1.0f / 8388608.0f);
+        if (c->a2t < 0.012f && e->uni == 0.0f && v->note < 72u) {   /* a quick low note: from where the waves cross zero, */
+            v->p1 = c->w1 == W1_TRI ? 0.75f : c->w1 == W1_SAW ? 0.5f : 0.0f;   /* rising (a pulse: its high half, so */
+            v->p2 = c->w2 == W2_PULSE ? 0.0f : 0.5f;            /* that it adds to a saw), and an empty filter: no click, */
+                                                                /* and every note starts alike */
+            v->s1 = v->s2 = v->s3 = v->s4 = v->hpz = 0.0f;
+            v->clean = 1;
+        }
     }
 }
 
@@ -189,6 +197,7 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
         uint32_t i;
         while (ei < v->nev && v->ev[ei].sb <= sb)
             voice_event(v, &v->ev[ei++]);
+        if (v->clean) { v->clean = 0; p1 = v->p1; p2 = v->p2; s1 = s2 = s3 = s4 = hpz = 0.0f; }
         c = &jcl[v->layer];
         if (!v->st2 && amp < 0.00001f) {       /* silent: skip the rest of this block's audio */
             amp = 0.0f;

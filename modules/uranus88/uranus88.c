@@ -961,14 +961,18 @@ static int bank_read(uint32_t b, void *p, uint32_t n)   /* 1: bank b held exactl
     if (b == 0u) return HB_HOST_HAS(H, bank_load) && H->bank_load(p, n) == 0;
     return HB_HOST_HAS(H, bank_load_n) && H->bank_load_n(1u, p, n) == (int)n;
 }
+static uint32_t sound_hash(const uint8_t *v, const uint8_t *name)   /* as jp_oldlib.h has them */
+{
+    uint32_t k, h = 2166136261u;
+    for (k = 0; k < NP_PREV; k++) h = (h ^ v[k]) * 16777619u;
+    for (k = 0; k < JP_NAME; k++) h = (h ^ name[k]) * 16777619u;
+    return (h ^ h >> 16) & 0xFFFFu;
+}
 /* an older version's slot i (61 bytes, or 60 from before REVERB AMOUNT: rev < 0): its factory sounds, untouched, give
  * way to the new list; the user's own stay in their slots, or move to the first free one where the list now is */
 static void old_slot(uint32_t i, const uint8_t *v, int32_t rev, const uint8_t *name)
 {
-    uint32_t k, h = 2166136261u, to = i;
-    for (k = 0; k < NP_PREV; k++) h = (h ^ v[k]) * 16777619u;
-    for (k = 0; k < JP_NAME; k++) h = (h ^ name[k]) * 16777619u;
-    h = (h ^ h >> 16) & 0xFFFFu;
+    uint32_t k, h = sound_hash(v, name), to = i;
     if (i < OLD_FACTORY && h == OLD_HASH[i] && (rev < 0 || rev == OLD_REV[i])) return;
     if (i < JP_FACTORY) for (to = JP_FACTORY; to < JP_PATCHES && !slot_free(to); to++) { }
     if (to >= JP_PATCHES) return;
@@ -1012,6 +1016,9 @@ static void lib_load(void)
                 else old_slot(i, libbank.o.p[j], -1, &libbank.o.p[j][NP_PREV]);
             }
         }
+    for (j = 0; j < sizeof FIXED / sizeof FIXED[0]; j++)     /* a factory sound saved as it first was: the corrected one */
+        if (sound_hash(lib[FIXED[j].slot].p, (const uint8_t *)lib[FIXED[j].slot].name) == FIXED[j].hash)
+            lib[FIXED[j].slot] = FACTORY[FIXED[j].slot];
 }
 
 static void library_defaults(void)
