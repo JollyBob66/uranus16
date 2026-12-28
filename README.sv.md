@@ -24,6 +24,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento.
 - **VOICE DEPTH** som på en prologue: DUO i POLY (en andra, förstämd röst per tangent, och med 12 röster eller fler en tredje över 60 %: TRIO), sub-oscillatorer i SOLO (−1 och −2 oktaver), detune upp till 50 cent i UNISON och ackordtyp i CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
+- **Reverb** (fanns inte på originalet): ROOM, HALL eller PLATE, med TIME och TONE. Hur mycket varje ljud får (AMOUNT) sparas med ljudet: inget på baserna, mer på pads och klockor.
 - **Arpeggiator**: UP, DOWN, U&D och RANDOM över 1–4 oktaver, med HOLD.
 - **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
@@ -73,6 +74,7 @@ Alla fabriksljud är egna patchar gjorda för URANUS 16.
 | CHORUS | 106 läge | 107 djup | 108 takt | 93 mix |
 | VCA / KEY | 109 anslag | 110 env key follow | 5 portamento | 111 analog |
 | KEY ASSIGN | 112 läge | 113 voice depth | 114 bend | 115 hjul |
+| REVERB | 91 mängd | | | |
 
 CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 väljer mellan de fyra vågformerna.
 
@@ -88,7 +90,7 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 | SEL | VCF › VCF MOD › VCA/KEY |
 | ENV | ENV-1 / ENV-2 |
 | LFO | LFO |
-| FX | CHORUS (tryck igen för att byta läge) |
+| FX | CHORUS, tryck igen för REVERB (chorusläget är ratt 1) |
 | GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |

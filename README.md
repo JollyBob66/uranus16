@@ -24,6 +24,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento.
 - **VOICE DEPTH**, as on a prologue: DUO in POLY (a second, detuned voice per key, and with 12 voices or more a third past 60 %: TRIO), sub oscillators in SOLO (−1 and −2 octaves), detune up to 50 cents in UNISON, and the chord type in CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
 - **Stereo chorus**, BBD style, modes I, II and I+II.
+- **Reverb** (not on the original): ROOM, HALL or PLATE, with TIME and TONE. How much each sound gets (AMOUNT) is saved with the sound: none on the basses, more on pads and bells.
 - **Arpeggiator**: UP, DOWN, U&D and RANDOM over 1–4 octaves, with HOLD.
 - **Step sequencer**: 16 steps recorded from the keys, with rests, ties, gate, swing and transposing from the keys.
 - **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 1–256, with its own octave.
@@ -73,6 +74,7 @@ Every factory sound is an original patch made for URANUS 16.
 | CHORUS | 106 mode | 107 depth | 108 rate | 93 mix |
 | VCA / KEY | 109 velocity | 110 env key follow | 5 portamento | 111 analog |
 | KEY ASSIGN | 112 mode | 113 voice depth | 114 bend | 115 wheel |
+| REVERB | 91 amount | | | |
 
 The CC value 0–127 is scaled to the knob's range, so CC 14, for example, chooses among the four waveforms.
 
@@ -88,7 +90,7 @@ The CC value 0–127 is scaled to the knob's range, so CC 14, for example, choos
 | SEL | VCF › VCF MOD › VCA/KEY |
 | ENV | ENV-1 / ENV-2 |
 | LFO | LFO |
-| FX | CHORUS (press again to change the mode) |
+| FX | CHORUS, press again for REVERB (the chorus mode is knob 1) |
 | GLO | KEY ASSIGN › GLOBAL (voices, tuning, the sequencer's key mode, stereo width) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER sound, split point, octave) › LIGHTS (screen, buttons, keys, dimming) |
 | ARP | arpeggiator on/off |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. On the drum pages the 16 white keys are steps and the black keys choose the instrument (BD SD LT CP RS CB CH OH AC). |
