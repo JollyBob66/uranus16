@@ -82,7 +82,7 @@ static const char *const N_PM[] = {"BOTH", "DRUMS", "SEQ"};
 static const char *const N_KM[] = {"WHOLE", "SPLIT", "DUAL"};
 static const char *const N_DRI[] = {"BD", "SD", "LT", "CP", "RS", "CB", "CH", "OH", "AC"};
 static const char *const N_BTNLT[] = {"OFF", "GLOW", "FULL"};
-static const char *const N_KEYLT[] = {"OFF", "PLAYED", "ALL"};
+static const char *const N_KEYLT[] = {"OFF", "PLAYED", "STEPS", "GLOW", "ALL"};
 static const char *const N_DIM[] = {"NEVER", "1 MIN", "5 MIN", "15 MIN"};
 static const char *const N_RV[] = {"OFF", "ROOM", "HALL", "PLATE"};
 static const char *const N_DLT[DL_TIMES] = {"1/32", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4"};
@@ -128,7 +128,7 @@ static const jp_page_t PAGES[NPAGES] = {
     {"KEY MODE", CO_WHITE, {{1, G_KEYMODE, 2, K_ENUM, "MODE", N_KM}, {1, G_LOWER, JP_PATCHES - 1, K_PATCH, "LOWER", 0},
                             {1, G_SPLIT, 127, K_NOTE, "SPLIT", 0}, {1, G_LOWOCT, 3, K_OCT, "LOW OCT", 0}}},
     {"LIGHTS", CO_GREY, {{1, G_SCREEN, 7, K_INT1, "SCREEN", 0}, {1, G_BTNLT, 2, K_ENUM, "BUTTONS", N_BTNLT},
-                         {1, G_KEYLT, 2, K_ENUM, "KEYS", N_KEYLT}, {1, G_DIM, 3, K_ENUM, "DIM", N_DIM}}},
+                         {1, G_KEYLT, 4, K_ENUM, "KEYS", N_KEYLT}, {1, G_DIM, 3, K_ENUM, "DIM", N_DIM}}},
     {"REVERB", CO_BLUE, {{1, G_REVTYPE, 3, K_ENUM, "TYPE", N_RV}, {1, G_REVTIME, 127, K_10, "TIME", 0},
                          {1, G_REVTONE, 127, K_10, "TONE", 0}, {0, P_REVSEND, 127, K_10, "AMOUNT", 0}}},
     {"LOW COMP", CO_BLUE, {{1, G_LOWC, 127, K_AMT, "GAIN", 0}, {1, G_LOWCDR, 1, K_ENUM, "DRUMS", N_ONOFF},
@@ -279,22 +279,30 @@ static uint32_t key_leds_shown = 0xFFFFFFFFu, key_glow_shown = 0xFFFFFFFFu;
 
 static void key_leds(void)                      /* held keys lit; on the sequencer, its steps glow on the white keys */
 {
-    uint32_t want = 0, glow = 0, k, i;
+    uint32_t want = 0, glow = 0, k, i, held, steps = 0;
     for (k = 0; k < 27u; k++) if (key_note[k]) want |= 1u << k;
+    held = want;
     if (DRUM_PAGE && !jp_seq_rec) {             /* the row's steps glow, the playhead and the instrument are lit */
+        steps = 1;
         uint32_t row = jp_g[G_DRINST] < DR_ROWS ? jp_g[G_DRINST] : 0u, bits = jp_pat[jp_g[G_PATTERN] % DR_PATTERNS][row];
         for (i = 0; i < 16u; i++) if (bits >> i & 1u) glow |= 1u << WHITE_KEY[i];
         if (jp_dr_step_shown < 16u) want |= 1u << WHITE_KEY[jp_dr_step_shown];
         want |= 1u << BLACK_KEY[row];
     } else if (page == PG_SEQ || jp_seq_rec) {
+        steps = 1;
         uint32_t len = (uint32_t)jp_g[G_SEQLEN] + 1u, at = jp_seq_rec ? rec_pos : jp_seq_pos_shown;
         for (i = 0; i < len; i++)
             if ((jp_seq_rec == 2u ? jp_seq2[i] : jp_seq[i]) < 128u || (!jp_seq_rec && jp_seq2[i] < 128u))
                 glow |= 1u << WHITE_KEY[i];
         if (at < 16u) want |= 1u << WHITE_KEY[at];
     }
-    if (jp_g[G_KEYLT] == 0u) want = glow = 0;  /* LIGHTS > KEYS: OFF, PLAYED (only the keys held), ALL */
-    else if (jp_g[G_KEYLT] == 1u) { glow = 0; for (k = 0, want = 0; k < 27u; k++) if (key_note[k]) want |= 1u << k; }
+    switch (jp_g[G_KEYLT]) {                    /* LIGHTS > KEYS */
+    case 0: want = glow = 0; break;             /* OFF */
+    case 1: want = held; glow = 0; break;       /* PLAYED: only the keys held */
+    case 3: if (!steps) glow = 0x7FFFFFFu; break;   /* GLOW: every key dim, the held ones lit */
+    case 4: if (!steps) want = 0x7FFFFFFu & ~held; break;   /* ALL: every key lit, a held one goes dark */
+    default: break;                             /* STEPS: the held ones, and a sequencer page's steps (GLOW, ALL there too) */
+    }
     if (want == key_leds_shown && glow == key_glow_shown) return;
     for (k = 0; k < 27u; k++)
         if (((want ^ key_leds_shown) | (glow ^ key_glow_shown)) >> k & 1u)
