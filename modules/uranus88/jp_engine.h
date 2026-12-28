@@ -735,6 +735,68 @@ static void chorus(float *L, float *R, uint32_t n)
     }
 }
 
+/* ------------------------------------------------------------------------------------------------- delay */
+/* Not on the original either: an echo in time with TEMPO (or the MIDI clock), between the chorus and the reverb.
+ * The sound's DELAY AMOUNT (P_DLYSEND) sends it in, so the echoes ring on when the sound changes; TIME, REPEATS and
+ * MODE are global. The line runs at half the sample rate behind a gentle low-pass, as a tape's or a BBD's would be:
+ * darker with every repeat. PING-PONG needs one line only: the left hears it at one TIME, the right at two. */
+#define DL_LN 36000u                            /* 1.63 s at 22.05 kHz: two times 0.81 s */
+static int16_t dl_line[DL_LN];
+static uint32_t dl_w, dl_t, dl_new, dl_still = DL_LN;   /* dl_still: how long the line has taken in nothing but zeros */
+static float dl_send, dl_lp1, dl_lp2, dl_hp, dl_xf, dl_pl, dl_pr;
+
+static uint32_t dl_time(void)                   /* the note value in half-rate samples; too long for the line: halved */
+{
+    static const float BEATS[DL_TIMES] = {0.125f, 0.25f, 0.3333333f, 0.375f, 0.5f, 0.6666667f, 0.75f, 1.0f};
+    float bpm = jp_ext ? jp_ext_bpm : 40.0f + (float)jp_g[G_TEMPO], t;
+    if (bpm < 20.0f) bpm = 20.0f;
+    t = JP_SR * 0.5f * 60.0f / bpm * BEATS[jp_g[G_DLYTIME] % DL_TIMES];
+    while (t > (float)(DL_LN / 2u - 1u)) t *= 0.5f;
+    return (uint32_t)t;
+}
+static inline float dl_tap(uint32_t back) { return (float)dl_line[dl_w >= back ? dl_w - back : dl_w + DL_LN - back] * (1.0f / 16000.0f); }
+
+static void delay(float *L, float *R, uint32_t n)
+{
+    float target = (float)jp_p[P_DLYSEND] * (1.0f / 127.0f), ds, fb = (float)jp_g[G_DLYFB] * (0.9f / 127.0f), fbl;
+    uint32_t i, want, pong = jp_g[G_DLYMODE] == DL_PONG;
+    target *= 0.35f + 0.65f * target;           /* AMOUNT: the reverb's curve */
+    if (target == 0.0f && dl_send < 1e-4f && dl_still >= DL_LN) { dl_send = 0.0f; return; }   /* the line is empty: no work */
+    ds = (target - dl_send) / (float)n;
+    want = dl_time();
+    if (!dl_t || dl_still >= DL_LN) { dl_t = dl_new = want; dl_xf = 0.0f; }
+    if (dl_new == dl_t) {                       /* a new TIME: over to it in 40 ms, no swoop (a MIDI clock's jitter: ignored) */
+        uint32_t d = want > dl_t ? want - dl_t : dl_t - want;
+        if (d > dl_t / 128u + 2u) { dl_new = want; dl_xf = 0.0f; }
+    }
+    fbl = pong ? fb * fb : fb;                  /* round once in two TIMEs, or in one */
+    for (i = 0; i + 1u < n; i += 2u) {
+        float a, b, l, r, x, v;
+        int32_t q;
+        dl_send += 2.0f * ds;
+        x = 0.25f * (L[i] + R[i] + L[i + 1u] + R[i + 1u]) * dl_send + 1e-12f;
+        a = dl_tap(dl_t); b = pong ? dl_tap(2u * dl_t) : a;
+        if (dl_new != dl_t) {
+            float a2 = dl_tap(dl_new), b2 = pong ? dl_tap(2u * dl_new) : a2;
+            dl_xf += 1.0f / (0.04f * 0.5f * JP_SR);
+            if (dl_xf >= 1.0f) { dl_t = dl_new; a = a2; b = b2; }
+            else { a += (a2 - a) * dl_xf; b += (b2 - b) * dl_xf; }
+        }
+        l = a; r = pong ? b * fb : a;
+        v = x + (pong ? b : a) * fbl;
+        dl_lp1 += (v - dl_lp1) * 0.72f;         /* ~4.5 kHz, two poles */
+        dl_lp2 += (dl_lp1 - dl_lp2) * 0.72f;
+        dl_hp += (dl_lp2 - dl_hp) * 0.028f;     /* and ~100 Hz: the repeats never grow muddy */
+        q = (int32_t)(jp_clip(0.5f * (dl_lp2 - dl_hp)) * 32000.0f);   /* cut toward zero: the tail ends */
+        dl_line[dl_w] = (int16_t)q;
+        if (++dl_w >= DL_LN) dl_w = 0;
+        dl_still = q ? 0u : dl_still < DL_LN ? dl_still + 1u : dl_still;
+        L[i] += 0.5f * (dl_pl + l) * 0.9f; R[i] += 0.5f * (dl_pr + r) * 0.9f;   /* back to the full rate */
+        L[i + 1u] += l * 0.9f; R[i + 1u] += r * 0.9f;
+        dl_pl = l; dl_pr = r;
+    }
+}
+
 /* ------------------------------------------------------------------------------------------------ reverb */
 /* Not on the original: a reverb after the chorus. The sound's REVERB AMOUNT (P_REVSEND) sends it in; TYPE, TIME
  * and TONE are global. A pre-delay, four allpasses that smear the attack, then four delay lines that feed each
@@ -1127,6 +1189,7 @@ static void eng_out(int32_t *out, uint32_t n, uint32_t both)
     if (both)
         for (i = 0; i < n; i++) { L[i] += bufL[1][i]; R[i] += bufR[1][i]; }
     chorus(L, R, n);
+    delay(L, R, n);
     reverb(L, R, n);
     drums_render(n);                            /* the drums: beside the chorus, not through it */
     dg = dg * dg * 0.8f;

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 16: the parameters. A patch is 49 values (0..max each) and a name; the global values (arpeggiator,
+/* URANUS 16: the parameters. A patch is 50 values (0..max each) and a name; the global values (arpeggiator,
  * sequencer, voices) are kept apart, in the settings record. Each page shows four of them on KNOB1..4. */
 #ifndef JP_PARAMS_H
 #define JP_PARAMS_H
@@ -19,6 +19,7 @@ enum {
     P_VCAVEL, P_ENVKF, P_PORTA, P_ANALOG,       /* VCA / KEY */
     P_ASSIGN, P_VDEPTH, P_BEND, P_WHEEL,        /* KEY ASSIGN (VOICE DEPTH: was the unison's detune) */
     P_REVSEND,                                  /* REVERB: how much of this sound goes into it */
+    P_DLYSEND,                                  /* DELAY: the same */
     NP
 };
 
@@ -32,6 +33,7 @@ enum {
     G_SCREEN, G_BTNLT, G_KEYLT, G_DIM,           /* LIGHTS: the screen's brightness, the buttons' glow, the keys' LEDs, dim when idle */
     G_REVTYPE, G_REVTIME, G_REVTONE,             /* REVERB: room / hall / plate, its decay, its brightness */
     G_LOWC, G_LOWCDR,                            /* LOW COMP: its gain (0: off), the drums through it too */
+    G_DLYTIME, G_DLYFB, G_DLYMODE,               /* DELAY: a note value, how much comes back, centre / ping-pong */
     NG
 };
 
@@ -44,6 +46,8 @@ enum { VE_ENV1, VE_ENV2, VE_NEG1 };             /* what moves the VCF: ENV-1, EN
 enum { LW_TRI, LW_SAW, LW_SQR, LW_RND };
 enum { CH_OFF, CH_I, CH_II, CH_I_II };
 enum { RV_OFF, RV_ROOM, RV_HALL, RV_PLATE };
+enum { DL_CENTER, DL_PONG };
+#define DL_TIMES 8
 enum { AS_POLY1, AS_POLY2, AS_UNISON, AS_SOLO, AS_CHORD };
 enum { AR_UP, AR_DOWN, AR_UPDOWN, AR_RANDOM };
 enum { VO_AUTO, VO_8, VO_12, VO_16 };
@@ -57,7 +61,7 @@ enum { DR_BD, DR_SD, DR_LT, DR_CP, DR_RS, DR_CB, DR_CH, DR_OH, DR_AC, DR_ROWS };
 typedef struct {
     uint8_t p[NP];
     char name[JP_NAME];
-} jp_patch_t;                                   /* 61 bytes */
+} jp_patch_t;                                   /* 62 bytes */
 
 #define JP_PATCHES 256                          /* 1..256, kept in flash as two banks of 128 */
 #define JP_STEPS 16
