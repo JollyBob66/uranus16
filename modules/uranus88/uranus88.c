@@ -77,9 +77,10 @@ static const char *const N_DRI[] = {"BD", "SD", "LT", "CP", "RS", "CB", "CH", "O
 static const char *const N_BTNLT[] = {"OFF", "GLOW", "FULL"};
 static const char *const N_KEYLT[] = {"OFF", "PLAYED", "ALL"};
 static const char *const N_DIM[] = {"NEVER", "1 MIN", "5 MIN", "15 MIN"};
+static const char *const N_RV[] = {"OFF", "ROOM", "HALL", "PLATE"};
 
 enum { CO_RED, CO_ORANGE, CO_YELLOW, CO_WHITE, CO_BLUE, CO_GREY };
-#define NPAGES 19u
+#define NPAGES 20u
 static const jp_page_t PAGES[NPAGES] = {
     {"VCO-1", CO_RED, {{0, P_V1WAVE, 3, K_ENUM, "WAVE", N_W1}, {0, P_V1RANGE, 5, K_ENUM, "RANGE", N_RANGE},
                        {0, P_XMOD, 127, K_10, "X-MOD", 0}, {0, P_PW, 127, K_10, "P.WIDTH", 0}}},
@@ -119,9 +120,11 @@ static const jp_page_t PAGES[NPAGES] = {
                             {1, G_SPLIT, 127, K_NOTE, "SPLIT", 0}, {1, G_LOWOCT, 3, K_OCT, "LOW OCT", 0}}},
     {"LIGHTS", CO_GREY, {{1, G_SCREEN, 7, K_INT1, "SCREEN", 0}, {1, G_BTNLT, 2, K_ENUM, "BUTTONS", N_BTNLT},
                          {1, G_KEYLT, 2, K_ENUM, "KEYS", N_KEYLT}, {1, G_DIM, 3, K_ENUM, "DIM", N_DIM}}},
+    {"REVERB", CO_BLUE, {{1, G_REVTYPE, 3, K_ENUM, "TYPE", N_RV}, {1, G_REVTIME, 127, K_10, "TIME", 0},
+                         {1, G_REVTONE, 127, K_10, "TONE", 0}, {0, P_REVSEND, 127, K_10, "AMOUNT", 0}}},
 };
 enum { PG_VCO1, PG_VCO2, PG_VCOMOD, PG_MIX, PG_VCF, PG_VCFMOD, PG_ENV1, PG_ENV2, PG_LFO, PG_CHORUS, PG_VCA,
-       PG_ASSIGN, PG_ARP, PG_SEQ, PG_GLOBAL, PG_DRUMS, PG_KIT, PG_KEYMODE, PG_LIGHTS };
+       PG_ASSIGN, PG_ARP, PG_SEQ, PG_GLOBAL, PG_DRUMS, PG_KIT, PG_KEYMODE, PG_LIGHTS, PG_REVERB };
 #define DRUM_PAGE (page == PG_DRUMS || page == PG_KIT)
 
 /* ------------------------------------------------------------------------------------------------ state */
@@ -134,11 +137,11 @@ static uint8_t cc1, press_max;
 static uint32_t settings_due, msg_until, touched, clk_ms;   /* clk_ms: the last MIDI clock tick */   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
 static const char *msg;
 
-#define SET_MAGIC 0x4A50383Cu                   /* "JP8<": + LIGHTS, BUTTONS FULL */
-#define SET_MAGIC_V2 0x4A50383Bu                /* "JP8;": the same record, from before BUTTONS FULL */
-#define SET_MAGIC_V1 0x4A50383Au                /* "JP8:": the drum machine, two tracks, split (no LIGHTS) */
-#define NG_V1 (NG - 4u)
-#define LIB_MAGIC 0x4A50424Cu                   /* "JPBL": a bank of 128 patches (two of them: 1..128, 129..256) */
+#define SET_MAGIC 0x4A50383Du                   /* "JP8=": + REVERB */
+#define SET_MAGIC_PREV 0x4A50383Cu              /* "JP8<": the record from before REVERB */
+#define NG_PREV (NG - 3u)
+#define LIB_MAGIC 0x4A50424Du                   /* "JPBM": a bank of 128 patches (two of them: 1..128, 129..256) */
+#define LIB_MAGIC_PREV 0x4A50424Cu              /* "JPBL": the same with 60-byte patches, before REVERB AMOUNT */
 #define LIB_BANK 128u
 typedef struct {
     uint32_t magic;
@@ -149,15 +152,18 @@ typedef struct {
     uint8_t dk[3][DR_N];
 } jp_settings_t;                                /* (fits the host's 240 bytes) */
 typedef char jp_settings_fits[sizeof(jp_settings_t) <= 240u ? 1 : -1];
-typedef struct {                                /* the record as the version before LIGHTS saved it */
+typedef struct {                                /* the record as the version before REVERB saved it */
     uint32_t magic;
-    uint8_t g[NG_V1];
+    uint8_t g[NG_PREV];
     uint8_t seq[JP_STEPS], seq2[JP_STEPS];
     uint8_t cur, octave, page, pad;
     uint16_t pat[DR_PATTERNS][DR_ROWS];
     uint8_t dk[3][DR_N];
-} jp_settings_v1_t;
-static struct { uint32_t magic; jp_patch_t p[LIB_BANK]; } libbank;   /* 7684 B: one flash bank */
+} jp_settings_prev_t;
+static union {
+    struct { uint32_t magic; jp_patch_t p[LIB_BANK]; } n;   /* 7812 B: one flash bank */
+    struct { uint32_t magic; uint8_t p[LIB_BANK][NP - 1u + JP_NAME]; } o;   /* 7684 B: the bank before REVERB */
+} libbank;
 static int lib_save(uint32_t b);
 static uint8_t pc_bank;                         /* MIDI bank select (CC 0 / 32): program change 0..127 in 1..128 or 129..256 */
 
@@ -234,7 +240,7 @@ static void leds(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_SEL,
         HB_BTN_SEL, HB_BTN_ENV, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_SEL, HB_BTN_GLO, HB_BTN_ARP, HB_BTN_SEQ,
-        HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO};
+        HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO, HB_BTN_FX};
     static const uint8_t BTNS[] = {HB_BTN_EDIT, HB_BTN_SEL, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_GLO,
                                    HB_BTN_SEQ};
     uint32_t i, o = jp_g[G_BTNLT] >= 2u ? 1u : jp_g[G_BTNLT] ? 2u : 0u;   /* LIGHTS > BUTTONS: OFF, GLOW (what is not
@@ -321,10 +327,7 @@ static void button(uint32_t id)
     case HB_BTN_SEL: page_go(page == PG_VCF ? PG_VCFMOD : page == PG_VCFMOD ? PG_VCA : PG_VCF); break;
     case HB_BTN_ENV: page_go(page == PG_ENV1 ? PG_ENV2 : PG_ENV1); break;
     case HB_BTN_LFO: page_go(PG_LFO); break;
-    case HB_BTN_FX:
-        if (page == PG_CHORUS) valset(&PAGES[PG_CHORUS].k[0], (jp_p[P_CHMODE] + 1) & 3);
-        page_go(PG_CHORUS);
-        break;
+    case HB_BTN_FX: page_go(page == PG_CHORUS ? PG_REVERB : PG_CHORUS); break;   /* the chorus mode: knob 1 */
     case HB_BTN_GLO:
         page_go(page == PG_ASSIGN ? PG_GLOBAL : page == PG_GLOBAL ? PG_KEYMODE : page == PG_KEYMODE ? PG_LIGHTS : PG_ASSIGN);
         break;
@@ -393,6 +396,7 @@ static const uint8_t P_CC[NP] = {
     106, 107, 108, 93,      /* CHORUS: mode, depth, rate, mix */
     109, 110, 5, 111,       /* VCA / KEY: velocity, env key follow, portamento, analog */
     112, 113, 114, 115,     /* KEY ASSIGN: mode, voice depth, bend, wheel */
+    91,                     /* REVERB: amount (the usual reverb send) */
 };
 
 static const jp_knob_t *knob_of(uint32_t idx)  /* the patch value's knob, for its range */
@@ -642,7 +646,13 @@ static void draw_patch(void)
     D_fill(82, 70, 3, 3, edited && !save_mode ? C_LED : C_WIN);   /* the edit dot */
     D_cv_begin(142, 42, C_WIN);
     if (save_mode) D_cv_text(0, 2, 0, "SAVE TO ?  PRESETS", C_LED);
-    else D_cv_text(0, 2, 0, lib[cur].name, C_AMBER);
+    else {                                      /* a 12-letter name fills the field and has no 0 after it */
+        char nm[JP_NAME + 1];
+        uint32_t j;
+        for (j = 0; j < JP_NAME; j++) nm[j] = lib[cur].name[j];
+        nm[JP_NAME] = 0;
+        D_cv_text(0, 2, 0, nm, C_AMBER);
+    }
     if (jp_g[G_KEYMODE] == KM_SPLIT || jp_g[G_KEYMODE] == KM_DUAL) {   /* the LOWER patch beside */
         char n[4];
         put_u(n, (uint32_t)jp_g[G_LOWER] + 1u);
@@ -829,7 +839,7 @@ static void draw(uint32_t full)
 static void defaults(void)
 {
     static const uint8_t G0[NG] = {AR_UP, 0, 80, 0, 15, 70, 0, 0, VO_AUTO, 64, 1, 60, 0, PM_BOTH, 100, 80, DR_BD,
-                                   KM_WHOLE, 4, 60, 1, 7, 2, 2, 0};
+                                   KM_WHOLE, 4, 60, 1, 7, 2, 2, 0, RV_HALL, 80, 80};
     static const uint8_t SEQ0[JP_STEPS] = {48, 48, 60, SEQ_REST, 48, 55, 58, 60, 46, 46, 58, SEQ_REST, 46, 53,
                                            55, 58};
     uint32_t i;
@@ -850,19 +860,37 @@ static void user_patch(jp_patch_t *d, uint32_t i)   /* an empty slot: INIT, name
 static int lib_save(uint32_t b)                 /* 1: saved */
 {
     uint32_t j;
-    libbank.magic = LIB_MAGIC;
-    for (j = 0; j < LIB_BANK; j++) libbank.p[j] = lib[b * LIB_BANK + j];
-    if (b == 0u) return HB_HOST_HAS(H, bank_save) && H->bank_save(&libbank, sizeof libbank) == 0;
-    return HB_HOST_HAS(H, bank_save_n) && H->bank_save_n(1u, &libbank, sizeof libbank) >= 0;
+    libbank.n.magic = LIB_MAGIC;
+    for (j = 0; j < LIB_BANK; j++) libbank.n.p[j] = lib[b * LIB_BANK + j];
+    if (b == 0u) return HB_HOST_HAS(H, bank_save) && H->bank_save(&libbank.n, sizeof libbank.n) == 0;
+    return HB_HOST_HAS(H, bank_save_n) && H->bank_save_n(1u, &libbank.n, sizeof libbank.n) >= 0;
+}
+static int bank_read(uint32_t b, void *p, uint32_t n)   /* 1: bank b held exactly n bytes */
+{
+    if (b == 0u) return HB_HOST_HAS(H, bank_load) && H->bank_load(p, n) == 0;
+    return HB_HOST_HAS(H, bank_load_n) && H->bank_load_n(1u, p, n) == (int)n;
 }
 static void lib_load(void)
 {
-    uint32_t b, j;
+    uint32_t b, j, k;
     for (b = 0; b < JP_PATCHES / LIB_BANK; b++) {
-        int ok = b == 0u ? HB_HOST_HAS(H, bank_load) && H->bank_load(&libbank, sizeof libbank) == 0
-                         : HB_HOST_HAS(H, bank_load_n) && H->bank_load_n(1u, &libbank, sizeof libbank) == (int)sizeof libbank;
-        if (ok && libbank.magic == LIB_MAGIC)
-            for (j = 0; j < LIB_BANK; j++) lib[b * LIB_BANK + j] = libbank.p[j];
+        if (bank_read(b, &libbank.n, sizeof libbank.n) && libbank.n.magic == LIB_MAGIC) {
+            for (j = 0; j < LIB_BANK; j++) lib[b * LIB_BANK + j] = libbank.n.p[j];
+        } else if (bank_read(b, &libbank.o, sizeof libbank.o) && libbank.o.magic == LIB_MAGIC_PREV) {
+            for (j = 0; j < LIB_BANK; j++) {     /* a sound saved before REVERB: as it was, no reverb ... */
+                jp_patch_t *d = &lib[b * LIB_BANK + j];
+                const uint8_t *o = libbank.o.p[j];
+                int same = b * LIB_BANK + j < JP_FACTORY;
+                for (k = 0; k < NP - 1u; k++) d->p[k] = o[k];
+                d->p[P_REVSEND] = 0;
+                for (k = 0; k < JP_NAME; k++) d->name[k] = (char)o[NP - 1u + k];
+                if (same)                         /* ... but an untouched factory sound: the new one, with it */
+                    for (k = 0; k < NP - 1u + JP_NAME && same; k++)
+                        same = (k < NP - 1u ? FACTORY[b * LIB_BANK + j].p[k]
+                                            : (uint8_t)FACTORY[b * LIB_BANK + j].name[k - (NP - 1u)]) == o[k];
+                if (same) *d = FACTORY[b * LIB_BANK + j];
+            }
+        }
     }
 }
 
@@ -886,13 +914,12 @@ static int init(const hb_host_t *h)
     lib_load();
     cur = 0;
     s.magic = 0;
-    if (H->load(&s, sizeof s) == 0 && s.magic == SET_MAGIC_V2) { s.magic = SET_MAGIC; s.g[G_BTNLT] = 2; }  /* to FULL, once */
-    if (s.magic != SET_MAGIC) {                 /* the old record: everything but LIGHTS */
-        static jp_settings_v1_t o;
+    if (H->load(&s, sizeof s) != 0 || s.magic != SET_MAGIC) {   /* the record from before REVERB: all but it */
+        static jp_settings_prev_t o;
         s.magic = 0;
-        if (H->load(&o, sizeof o) == 0 && o.magic == SET_MAGIC_V1) {
+        if (H->load(&o, sizeof o) == 0 && o.magic == SET_MAGIC_PREV) {
             s.magic = SET_MAGIC;
-            for (i = 0; i < NG; i++) s.g[i] = i < NG_V1 ? o.g[i] : jp_g[i];
+            for (i = 0; i < NG; i++) s.g[i] = i < NG_PREV ? o.g[i] : jp_g[i];
             for (i = 0; i < JP_STEPS; i++) { s.seq[i] = o.seq[i]; s.seq2[i] = o.seq2[i]; }
             s.cur = o.cur; s.octave = o.octave; s.page = o.page; s.pad = 0;
             for (i = 0; i < DR_PATTERNS * DR_ROWS; i++) s.pat[i / DR_ROWS][i % DR_ROWS] = o.pat[i / DR_ROWS][i % DR_ROWS];

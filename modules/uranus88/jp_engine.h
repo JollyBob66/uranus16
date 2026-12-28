@@ -735,6 +735,82 @@ static void chorus(float *L, float *R, uint32_t n)
     }
 }
 
+/* ------------------------------------------------------------------------------------------------ reverb */
+/* Not on the original: a reverb after the chorus. The sound's REVERB AMOUNT (P_REVSEND) sends it in; TYPE, TIME
+ * and TONE are global. A pre-delay, four allpasses that smear the attack, then four delay lines that feed each
+ * other through a Householder matrix, each with a low-pass in its loop (TONE) and a gain from the decay time
+ * (TIME); two of them wobble a little, so the tail does not ring. */
+#define RV_LN 4096u                             /* a loop line: 93 ms */
+#define RV_AN 1024u                             /* a diffuser */
+#define RV_PN 4096u                             /* the pre-delay */
+static float rv_line[4][RV_LN], rv_ap[4][RV_AN], rv_pre[RV_PN], rv_lp[4], rv_send;
+static uint32_t rv_w, rv_aw[4], rv_pw;
+static float rv_ph[2];
+
+static void reverb(float *L, float *R, uint32_t n)
+{
+    static const float LEN[4] = {1499.0f, 1867.0f, 2269.0f, 2719.0f};
+    static const float APL[4] = {142.0f, 107.0f, 379.0f, 277.0f};
+    static const float SCALE[4] = {0.0f, 0.42f, 1.0f, 0.62f};       /* ROOM, HALL, PLATE: the space's size */
+    static const float PRE[4] = {0.0f, 0.004f, 0.022f, 0.0f};        /* s */
+    static const float APG[4] = {0.0f, 0.62f, 0.7f, 0.75f};          /* the plate: densest at once */
+    uint8_t type = jp_g[G_REVTYPE];
+    float sc, t60, g[4], damp, apg, target, ds, inc0, inc1, wet;
+    uint32_t len[4], apl[4], pre, i, k;
+    if (type > 3u) type = 3;
+    if (type == RV_OFF) { rv_send = 0.0f; return; }
+    sc = SCALE[type];
+    t60 = 0.25f * jp_exp2((float)jp_g[G_REVTIME] * (5.0f / 127.0f));   /* 0.25 .. 8 s */
+    if (type == RV_ROOM) t60 *= 0.6f;
+    for (k = 0; k < 4u; k++) {
+        float l = LEN[k] * sc;
+        len[k] = (uint32_t)l;
+        apl[k] = (uint32_t)(APL[k] * (type == RV_ROOM ? 0.6f : 1.0f));
+        g[k] = jp_exp2(-9.966f * l / (JP_SR * t60));                /* 10^(-3 l / (SR t60)) */
+    }
+    pre = (uint32_t)(PRE[type] * JP_SR);
+    damp = 0.12f + 0.8f * (float)jp_g[G_REVTONE] * (1.0f / 127.0f); /* the loop's one-pole: dark .. bright */
+    apg = APG[type];
+    target = (float)jp_p[P_REVSEND] * (1.0f / 127.0f);
+    target *= 0.35f + 0.65f * target;           /* AMOUNT: a curve (about x^1.5), fine at the low end */
+    ds = (target - rv_send) / (float)n;          /* the amount glides over the block: no click */
+    inc0 = 0.43f / JP_SR; inc1 = 0.61f / JP_SR;
+    wet = 0.8f;
+    for (i = 0; i < n; i++) {
+        float x, d[4], m, w0, w1, f0, f1, ol, orr;
+        uint32_t i0, i1;
+        rv_send += ds;
+        x = 0.5f * (L[i] + R[i]) * rv_send + 1e-12f;   /* a whisper of DC: the loops never sink to denormals */
+        rv_pre[rv_pw] = x;
+        x = rv_pre[(rv_pw - pre) & (RV_PN - 1u)];
+        rv_pw = (rv_pw + 1u) & (RV_PN - 1u);
+        for (k = 0; k < 4u; k++) {                 /* the diffusers */
+            float b = rv_ap[k][(rv_aw[k] - apl[k]) & (RV_AN - 1u)], v = x + apg * b;
+            rv_ap[k][rv_aw[k]] = v;
+            rv_aw[k] = (rv_aw[k] + 1u) & (RV_AN - 1u);
+            x = b - apg * v;
+        }
+        rv_ph[0] += inc0; if (rv_ph[0] >= 1.0f) rv_ph[0] -= 1.0f;
+        rv_ph[1] += inc1; if (rv_ph[1] >= 1.0f) rv_ph[1] -= 1.0f;
+        w0 = (float)len[0] - 6.0f - 6.0f * (4.0f * jp_absf(rv_ph[0] - 0.5f) - 1.0f);
+        w1 = (float)len[2] - 6.0f - 6.0f * (4.0f * jp_absf(rv_ph[1] - 0.5f) - 1.0f);
+        i0 = (uint32_t)w0; f0 = w0 - (float)i0;
+        i1 = (uint32_t)w1; f1 = w1 - (float)i1;
+        d[0] = rv_line[0][(rv_w - i0) & (RV_LN - 1u)] * (1.0f - f0) + rv_line[0][(rv_w - i0 - 1u) & (RV_LN - 1u)] * f0;
+        d[1] = rv_line[1][(rv_w - len[1]) & (RV_LN - 1u)];
+        d[2] = rv_line[2][(rv_w - i1) & (RV_LN - 1u)] * (1.0f - f1) + rv_line[2][(rv_w - i1 - 1u) & (RV_LN - 1u)] * f1;
+        d[3] = rv_line[3][(rv_w - len[3]) & (RV_LN - 1u)];
+        for (k = 0; k < 4u; k++) { rv_lp[k] += (d[k] - rv_lp[k]) * damp; d[k] = rv_lp[k] * g[k]; }
+        m = 0.5f * (d[0] + d[1] + d[2] + d[3]);
+        for (k = 0; k < 4u; k++) rv_line[k][rv_w] = d[k] - m + x;
+        rv_w = (rv_w + 1u) & (RV_LN - 1u);
+        ol = d[0] - d[2] + 0.5f * d[1];
+        orr = d[1] - d[3] + 0.5f * d[2];
+        L[i] += ol * wet;
+        R[i] += orr * wet;
+    }
+}
+
 /* ------------------------------------------------------------------------------------------------ the block */
 static float lf_ph[2], lf_val[2], lf_rnd[2], vb_ph[2], vb_amt[2];
 static uint8_t eng_nv = JP_NV;
@@ -1014,6 +1090,7 @@ static void eng_out(int32_t *out, uint32_t n, uint32_t both)
     if (both)
         for (i = 0; i < n; i++) { L[i] += bufL[1][i]; R[i] += bufR[1][i]; }
     chorus(L, R, n);
+    reverb(L, R, n);
     drums_render(n);                            /* the drums: beside the chorus, not through it */
     dg = dg * dg * 0.8f;
     for (i = 0; i < n; i++) { L[i] += dbufL[i] * dg; R[i] += dbufR[i] * dg; }

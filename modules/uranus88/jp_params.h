@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 16: the parameters. A patch is 48 values (0..max each) and a name; the global values (arpeggiator,
+/* URANUS 16: the parameters. A patch is 49 values (0..max each) and a name; the global values (arpeggiator,
  * sequencer, voices) are kept apart, in the settings record. Each page shows four of them on KNOB1..4. */
 #ifndef JP_PARAMS_H
 #define JP_PARAMS_H
@@ -18,6 +18,7 @@ enum {
     P_CHMODE, P_CHDEPTH, P_CHRATE, P_CHMIX,     /* CHORUS */
     P_VCAVEL, P_ENVKF, P_PORTA, P_ANALOG,       /* VCA / KEY */
     P_ASSIGN, P_VDEPTH, P_BEND, P_WHEEL,        /* KEY ASSIGN (VOICE DEPTH: was the unison's detune) */
+    P_REVSEND,                                  /* REVERB: how much of this sound goes into it */
     NP
 };
 
@@ -29,6 +30,7 @@ enum {
     G_DRINST,
     G_KEYMODE, G_LOWER, G_SPLIT, G_LOWOCT,       /* WHOLE / SPLIT / DUAL, the lower patch, the split point */
     G_SCREEN, G_BTNLT, G_KEYLT, G_DIM,           /* LIGHTS: the screen's brightness, the buttons' glow, the keys' LEDs, dim when idle */
+    G_REVTYPE, G_REVTIME, G_REVTONE,             /* REVERB: room / hall / plate, its decay, its brightness */
     NG
 };
 
@@ -39,6 +41,7 @@ enum { MD_VCO1, MD_BOTH, MD_VCO2 };
 enum { PWM_MAN, PWM_LFO, PWM_ENV1 };
 enum { LW_TRI, LW_SAW, LW_SQR, LW_RND };
 enum { CH_OFF, CH_I, CH_II, CH_I_II };
+enum { RV_OFF, RV_ROOM, RV_HALL, RV_PLATE };
 enum { AS_POLY1, AS_POLY2, AS_UNISON, AS_SOLO, AS_CHORD };
 enum { AR_UP, AR_DOWN, AR_UPDOWN, AR_RANDOM };
 enum { VO_AUTO, VO_8, VO_12, VO_16 };
@@ -52,7 +55,7 @@ enum { DR_BD, DR_SD, DR_LT, DR_CP, DR_RS, DR_CB, DR_CH, DR_OH, DR_AC, DR_ROWS };
 typedef struct {
     uint8_t p[NP];
     char name[JP_NAME];
-} jp_patch_t;                                   /* 60 bytes */
+} jp_patch_t;                                   /* 61 bytes */
 
 #define JP_PATCHES 256                          /* 1..256, kept in flash as two banks of 128 */
 #define JP_STEPS 16
