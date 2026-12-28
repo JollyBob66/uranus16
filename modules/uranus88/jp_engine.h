@@ -829,6 +829,7 @@ static void derive(uint32_t L, uint32_t nsb)
     const volatile uint8_t *p = lay_p(L);
     jp_ctl_t *c = &jcl[L];
     static const float RANGE[6] = {-36.0f, -24.0f, -12.0f, 0.0f, 12.0f, 24.0f};
+    static const float RANGE2[9] = {-36.0f, -24.0f, -12.0f, 0.0f, 12.0f, 24.0f, 5.0f, 7.0f, -5.0f};   /* and intervals */
     float lr, x, inc, *q = sm[L];
     uint32_t i;
     {
@@ -849,13 +850,13 @@ static void derive(uint32_t L, uint32_t nsb)
     c->dest = p[P_MODDEST] > 2u ? 1u : p[P_MODDEST];
     c->sync = p[P_SYNC] ? 1u : 0u;
     c->slope = p[P_SLOPE] ? 1u : 0u;
-    c->vcfenv = p[P_VCFENV] ? 1u : 0u;
+    c->vcfenv = p[P_VCFENV] == VE_ENV2 ? 1u : 0u;
     x = q[P_PW] * (0.46f / 127.0f);
     c->pwm_man = p[P_PWMSRC] == PWM_MAN ? x : 0.0f;
     c->pwm_lfo = p[P_PWMSRC] == PWM_LFO ? x : 0.0f;
     c->pwm_env = p[P_PWMSRC] == PWM_ENV1 ? x : 0.0f;
     c->r1 = RANGE[p[P_V1RANGE] > 5u ? 5u : p[P_V1RANGE]];
-    c->r2 = RANGE[p[P_V2RANGE] > 5u ? 5u : p[P_V2RANGE]];
+    c->r2 = RANGE2[p[P_V2RANGE] > 8u ? 8u : p[P_V2RANGE]];
     c->fine = (q[P_V2FINE] - 64.0f) * (1.0f / 64.0f);
     c->m1 = q[P_MIX1] * (0.8f / 127.0f);
     c->m2 = q[P_MIX2] * (0.8f / 127.0f);
@@ -866,7 +867,7 @@ static void derive(uint32_t L, uint32_t nsb)
     c->cut = q[P_CUTOFF] * (10.0f / 127.0f);
     x = q[P_RES] * (1.0f / 127.0f); c->res_k = 4.15f * x * (0.45f + 0.55f * x);
     c->comp = 0.35f;
-    c->envmod = q[P_ENVMOD] * (9.0f / 127.0f);
+    c->envmod = q[P_ENVMOD] * (9.0f / 127.0f) * (p[P_VCFENV] == VE_NEG1 ? -1.0f : 1.0f);   /* ENV-1 upside down */
     c->vcflfo = q[P_VCFLFO] * (3.0f / 127.0f);
     c->keyflw = q[P_KEYFLW] * (1.0f / 127.0f);
     c->vcfvel = q[P_VCFVEL] * (3.0f / 127.0f);

@@ -20,6 +20,7 @@
 #include "hb_module.h"
 #include "jp_engine.h"
 #include "jp_presets.h"
+#include "jp_oldlib.h"
 
 static const hb_host_t *H;
 
@@ -58,11 +59,12 @@ typedef struct {
 static const char *const N_W1[] = {"TRI", "SAW", "PULSE", "SQR"};
 static const char *const N_W2[] = {"SINE", "SAW", "PULSE", "NOISE"};
 static const char *const N_RANGE[] = {"64'", "32'", "16'", "8'", "4'", "2'"};
+static const char *const N_RANGE2[] = {"64'", "32'", "16'", "8'", "4'", "2'", "8'+4TH", "8'+5TH", "8'-4TH"};
 static const char *const N_ONOFF[] = {"OFF", "ON"};
 static const char *const N_DEST[] = {"VCO-1", "BOTH", "VCO-2"};
 static const char *const N_PWM[] = {"MAN", "LFO", "ENV-1"};
 static const char *const N_SLOPE[] = {"24 DB", "12 DB"};
-static const char *const N_ENVSEL[] = {"ENV-1", "ENV-2"};
+static const char *const N_ENVSEL[] = {"ENV-1", "ENV-2", "-ENV-1"};
 static const char *const N_LW[] = {"TRI", "SAW", "SQR", "RAND"};
 static const char *const N_CH[] = {"OFF", "I", "II", "I+II"};
 static const char *const N_AS[] = {"POLY1", "POLY2", "UNISON", "SOLO", "CHORD"};
@@ -84,7 +86,7 @@ enum { CO_RED, CO_ORANGE, CO_YELLOW, CO_WHITE, CO_BLUE, CO_GREY };
 static const jp_page_t PAGES[NPAGES] = {
     {"VCO-1", CO_RED, {{0, P_V1WAVE, 3, K_ENUM, "WAVE", N_W1}, {0, P_V1RANGE, 5, K_ENUM, "RANGE", N_RANGE},
                        {0, P_XMOD, 127, K_10, "X-MOD", 0}, {0, P_PW, 127, K_10, "P.WIDTH", 0}}},
-    {"VCO-2", CO_RED, {{0, P_V2WAVE, 3, K_ENUM, "WAVE", N_W2}, {0, P_V2RANGE, 5, K_ENUM, "RANGE", N_RANGE},
+    {"VCO-2", CO_RED, {{0, P_V2WAVE, 3, K_ENUM, "WAVE", N_W2}, {0, P_V2RANGE, 8, K_ENUM, "RANGE", N_RANGE2},
                        {0, P_V2FINE, 127, K_PM, "FINE", 0}, {0, P_SYNC, 1, K_ENUM, "SYNC", N_ONOFF}}},
     {"VCO MODULATOR", CO_RED, {{0, P_LFOVCO, 127, K_10, "LFO", 0}, {0, P_ENVVCO, 127, K_10, "ENV-1", 0},
                                {0, P_MODDEST, 2, K_ENUM, "DEST", N_DEST}, {0, P_PWMSRC, 2, K_ENUM, "PWM", N_PWM}}},
@@ -92,7 +94,7 @@ static const jp_page_t PAGES[NPAGES] = {
                                {0, P_HPF, 127, K_10, "HPF", 0}, {0, P_LEVEL, 127, K_10, "LEVEL", 0}}},
     {"VCF", CO_ORANGE, {{0, P_CUTOFF, 127, K_10, "CUTOFF", 0}, {0, P_RES, 127, K_10, "RESO", 0},
                         {0, P_SLOPE, 1, K_ENUM, "SLOPE", N_SLOPE}, {0, P_ENVMOD, 127, K_10, "ENV MOD", 0}}},
-    {"VCF MODULATION", CO_ORANGE, {{0, P_VCFENV, 1, K_ENUM, "ENV", N_ENVSEL}, {0, P_VCFLFO, 127, K_10, "LFO", 0},
+    {"VCF MODULATION", CO_ORANGE, {{0, P_VCFENV, 2, K_ENUM, "ENV", N_ENVSEL}, {0, P_VCFLFO, 127, K_10, "LFO", 0},
                                    {0, P_KEYFLW, 127, K_10, "KEY FLW", 0}, {0, P_VCFVEL, 127, K_10, "VELO", 0}}},
     {"ENV-1", CO_YELLOW, {{0, P_A1, 127, K_10, "ATTACK", 0}, {0, P_D1, 127, K_10, "DECAY", 0},
                           {0, P_S1, 127, K_10, "SUSTAIN", 0}, {0, P_R1, 127, K_10, "RELEASE", 0}}},
@@ -137,10 +139,12 @@ static uint8_t cc1, press_max;
 static uint32_t settings_due, msg_until, touched, clk_ms;   /* clk_ms: the last MIDI clock tick */   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
 static const char *msg;
 
-#define SET_MAGIC 0x4A50383Du                   /* "JP8=": + REVERB */
+#define SET_MAGIC 0x4A50383Eu                   /* "JP8>": the list of 80 */
+#define SET_MAGIC_171 0x4A50383Du               /* "JP8=": the same record, with the list of 171 */
 #define SET_MAGIC_PREV 0x4A50383Cu              /* "JP8<": the record from before REVERB */
 #define NG_PREV (NG - 3u)
-#define LIB_MAGIC 0x4A50424Du                   /* "JPBM": a bank of 128 patches (two of them: 1..128, 129..256) */
+#define LIB_MAGIC 0x4A50424Eu                   /* "JPBN": a bank of 128 patches (two of them: 1..128, 129..256) */
+#define LIB_MAGIC_171 0x4A50424Du               /* "JPBM": the same, saved with the list of 171 */
 #define LIB_MAGIC_PREV 0x4A50424Cu              /* "JPBL": the same with 60-byte patches, before REVERB AMOUNT */
 #define LIB_BANK 128u
 typedef struct {
@@ -420,11 +424,35 @@ static int cc_in(uint32_t cc, uint32_t v)       /* 1: a patch value's CC */
     return 0;
 }
 
-static void knob(const jp_knob_t *k, int32_t arg)
+/* How far a click goes follows how fast the knob turns. The host hands clicks over nearly one by one, so their count
+ * says nothing: the time between them does. 0 (slow, or the first click, or turned back) .. 4 (spun). */
+static uint32_t turn_speed(uint32_t id, int32_t arg)
 {
-    int32_t v = valget(k), step = arg;
-    if (k->kind != K_ENUM && k->max > 20u && (arg > 1 || arg < -1)) step = arg * 2;   /* fast turns go further */
-    valset(k, v + step);
+    static uint32_t last[8], iv[8];
+    static int8_t dir[8];
+    uint32_t now = H->ms(), n = (uint32_t)(arg < 0 ? -arg : arg), dt;
+    int8_t d = arg < 0 ? -1 : 1;
+    id &= 7u;
+    dt = (now - last[id]) / (n ? n : 1u);
+    last[id] = now;
+    if (dt > 300u || d != dir[id]) { dir[id] = d; iv[id] = 300u; return 0; }
+    iv[id] = (iv[id] + dt) / 2u;                /* evened out: a lone quick click does not leap */
+    return iv[id] >= 160u ? 0u : iv[id] >= 100u ? 1u : iv[id] >= 60u ? 2u : iv[id] >= 35u ? 3u : 4u;
+}
+
+static void knob(const jp_knob_t *k, uint32_t id, int32_t arg)
+{
+    static const uint8_t SWEEP[5] = {1, 2, 4, 6, 9};     /* 0..127: a full sweep in about one brisk turn */
+    static const uint8_t FINE[5] = {1, 1, 2, 3, 5};      /* a pitch, a note, the tempo: gentler */
+    static const uint8_t SLOTS[5] = {1, 1, 1, 3, 8};     /* a sound's number */
+    uint32_t sp = turn_speed(id, arg);
+    int32_t v = valget(k), t;
+    if (k->kind == K_ENUM || k->max <= 20u) t = v + arg;    /* steps: one a click, however fast */
+    else if (k->kind == K_PATCH) t = v + arg * SLOTS[sp];
+    else if (k->kind == K_PM || k->kind == K_NOTE || k->kind == K_BPM) t = v + arg * FINE[sp];
+    else t = v + arg * SWEEP[sp];
+    if (k->kind == K_PM && ((v < 64 && t > 64) || (v > 64 && t < 64))) t = 64;   /* stops at its middle */
+    valset(k, t);
     if (!k->glob && k->idx < NP && k->max && valget(k) != v)
         H->midi_send(0xB0u, P_CC[k->idx], (uint32_t)(valget(k) * 127 / k->max));
 }
@@ -435,11 +463,12 @@ static void ui(uint32_t ev, int32_t arg)
     touched = H->ms();
     switch (HB_EV_KIND(ev)) {
     case HB_EV_ENC:
-        if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) knob(&PAGES[page].k[id - HB_ENC_KNOB1], arg);
+        if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) knob(&PAGES[page].k[id - HB_ENC_KNOB1], id, arg);
         else if (id == HB_ENC_SELECT) page_go((uint32_t)((int32_t)page + NPAGES * 4 + arg));
-        else if (id == HB_ENC_ALGORITHM) knob(&PAGES[PG_VCF].k[0], arg);
+        else if (id == HB_ENC_ALGORITHM) knob(&PAGES[PG_VCF].k[0], id, arg);
         else if (id == HB_ENC_PRESETS) {
-            int32_t a = arg < 0 ? -arg : arg, step = a >= 3 ? arg * 8 : a == 2 ? arg * 3 : arg;   /* fast: further */
+            static const uint8_t FAR[5] = {1, 1, 1, 3, 8};     /* fast: further */
+            int32_t step = arg * FAR[turn_speed(id, arg)];
             int32_t t = ((save_mode ? save_to : cur) + JP_PATCHES * 4 + step) % JP_PATCHES;
             if (save_mode) save_to = (uint8_t)t;
             else patch_load((uint32_t)t);
@@ -839,7 +868,7 @@ static void draw(uint32_t full)
 static void defaults(void)
 {
     static const uint8_t G0[NG] = {AR_UP, 0, 80, 0, 15, 70, 0, 0, VO_AUTO, 64, 1, 60, 0, PM_BOTH, 100, 80, DR_BD,
-                                   KM_WHOLE, 4, 60, 1, 7, 2, 2, 0, RV_HALL, 80, 80};
+                                   KM_WHOLE, JP_LOWER0, 60, 1, 7, 2, 2, 0, RV_HALL, 80, 80};
     static const uint8_t SEQ0[JP_STEPS] = {48, 48, 60, SEQ_REST, 48, 55, 58, 60, 46, 46, 58, SEQ_REST, 46, 53,
                                            55, 58};
     uint32_t i;
@@ -856,8 +885,19 @@ static void user_patch(jp_patch_t *d, uint32_t i)   /* an empty slot: INIT, name
     put_u(put(d->name, "USER "), i + 1u);
 }
 
+static int slot_free(uint32_t i)                /* 1: slot i is an untouched USER patch */
+{
+    jp_patch_t d;
+    uint32_t k;
+    user_patch(&d, i);
+    for (k = 0; k < NP; k++) if (lib[i].p[k] != d.p[k]) return 0;
+    for (k = 0; k < JP_NAME; k++) if (lib[i].name[k] != d.name[k]) return 0;
+    return 1;
+}
+
 /* the library in flash: bank 0 (the module's first bank) 1..128, bank 1 129..256; a save writes only its bank */
-static int lib_save(uint32_t b)                 /* 1: saved */
+static uint8_t lib_old;                         /* the library came from an older version's banks: a save writes both */
+static int bank_write(uint32_t b)               /* 1: saved */
 {
     uint32_t j;
     libbank.n.magic = LIB_MAGIC;
@@ -865,33 +905,53 @@ static int lib_save(uint32_t b)                 /* 1: saved */
     if (b == 0u) return HB_HOST_HAS(H, bank_save) && H->bank_save(&libbank.n, sizeof libbank.n) == 0;
     return HB_HOST_HAS(H, bank_save_n) && H->bank_save_n(1u, &libbank.n, sizeof libbank.n) >= 0;
 }
+static int lib_save(uint32_t b)
+{
+    if (!bank_write(b)) return 0;
+    if (lib_old) { if (!bank_write(b ^ 1u)) return 0; lib_old = 0; }
+    return 1;
+}
 static int bank_read(uint32_t b, void *p, uint32_t n)   /* 1: bank b held exactly n bytes */
 {
     if (b == 0u) return HB_HOST_HAS(H, bank_load) && H->bank_load(p, n) == 0;
     return HB_HOST_HAS(H, bank_load_n) && H->bank_load_n(1u, p, n) == (int)n;
 }
+/* an older version's slot i (61 bytes, or 60 from before REVERB AMOUNT: rev < 0): its factory sounds, untouched, give
+ * way to the new list; the user's own stay in their slots, or move to the first free one where the list now is */
+static void old_slot(uint32_t i, const uint8_t *v, int32_t rev, const uint8_t *name)
+{
+    uint32_t k, h = 2166136261u, to = i;
+    for (k = 0; k < NP - 1u; k++) h = (h ^ v[k]) * 16777619u;
+    for (k = 0; k < JP_NAME; k++) h = (h ^ name[k]) * 16777619u;
+    h = (h ^ h >> 16) & 0xFFFFu;
+    if (i < OLD_FACTORY && h == OLD_HASH[i] && (rev < 0 || rev == OLD_REV[i])) return;
+    if (i < JP_FACTORY) for (to = JP_FACTORY; to < JP_PATCHES && !slot_free(to); to++) { }
+    if (to >= JP_PATCHES) return;
+    for (k = 0; k < NP - 1u; k++) lib[to].p[k] = v[k];
+    lib[to].p[P_REVSEND] = (uint8_t)(rev < 0 ? 0 : rev);
+    for (k = 0; k < JP_NAME; k++) lib[to].name[k] = (char)name[k];
+}
 static void lib_load(void)
 {
-    uint32_t b, j, k;
-    for (b = 0; b < JP_PATCHES / LIB_BANK; b++) {
-        if (bank_read(b, &libbank.n, sizeof libbank.n) && libbank.n.magic == LIB_MAGIC) {
-            for (j = 0; j < LIB_BANK; j++) lib[b * LIB_BANK + j] = libbank.n.p[j];
-        } else if (bank_read(b, &libbank.o, sizeof libbank.o) && libbank.o.magic == LIB_MAGIC_PREV) {
-            for (j = 0; j < LIB_BANK; j++) {     /* a sound saved before REVERB: as it was, no reverb ... */
-                jp_patch_t *d = &lib[b * LIB_BANK + j];
-                const uint8_t *o = libbank.o.p[j];
-                int same = b * LIB_BANK + j < JP_FACTORY;
-                for (k = 0; k < NP - 1u; k++) d->p[k] = o[k];
-                d->p[P_REVSEND] = 0;
-                for (k = 0; k < JP_NAME; k++) d->name[k] = (char)o[NP - 1u + k];
-                if (same)                         /* ... but an untouched factory sound: the new one, with it */
-                    for (k = 0; k < NP - 1u + JP_NAME && same; k++)
-                        same = (k < NP - 1u ? FACTORY[b * LIB_BANK + j].p[k]
-                                            : (uint8_t)FACTORY[b * LIB_BANK + j].name[k - (NP - 1u)]) == o[k];
-                if (same) *d = FACTORY[b * LIB_BANK + j];
+    uint32_t pass, b, j;
+    lib_old = 0;
+    for (pass = 0; pass < 2u; pass++)            /* old banks: the slots after the list first, then those under it */
+        for (b = 0; b < JP_PATCHES / LIB_BANK; b++) {
+            int now = bank_read(b, &libbank.n, sizeof libbank.n);
+            if (now && libbank.n.magic == LIB_MAGIC) {
+                if (!pass) for (j = 0; j < LIB_BANK; j++) lib[b * LIB_BANK + j] = libbank.n.p[j];
+                continue;
+            }
+            now = now && libbank.n.magic == LIB_MAGIC_171;
+            if (!now && !(bank_read(b, &libbank.o, sizeof libbank.o) && libbank.o.magic == LIB_MAGIC_PREV)) continue;
+            lib_old = 1;
+            for (j = 0; j < LIB_BANK; j++) {
+                uint32_t i = b * LIB_BANK + j;
+                if ((i < JP_FACTORY) != (pass == 1u)) continue;
+                if (now) old_slot(i, libbank.n.p[j].p, libbank.n.p[j].p[P_REVSEND], (const uint8_t *)libbank.n.p[j].name);
+                else old_slot(i, libbank.o.p[j], -1, &libbank.o.p[j][NP - 1u]);
             }
         }
-    }
 }
 
 static void library_defaults(void)
@@ -914,14 +974,17 @@ static int init(const hb_host_t *h)
     lib_load();
     cur = 0;
     s.magic = 0;
-    if (H->load(&s, sizeof s) != 0 || s.magic != SET_MAGIC) {   /* the record from before REVERB: all but it */
+    if (H->load(&s, sizeof s) != 0) s.magic = 0;
+    if (s.magic == SET_MAGIC_171) { s.magic = SET_MAGIC; s.cur = 0; s.g[G_LOWER] = JP_LOWER0; }   /* other numbers now */
+    if (s.magic != SET_MAGIC) {                 /* the record from before REVERB: all but it */
         static jp_settings_prev_t o;
         s.magic = 0;
         if (H->load(&o, sizeof o) == 0 && o.magic == SET_MAGIC_PREV) {
             s.magic = SET_MAGIC;
             for (i = 0; i < NG; i++) s.g[i] = i < NG_PREV ? o.g[i] : jp_g[i];
             for (i = 0; i < JP_STEPS; i++) { s.seq[i] = o.seq[i]; s.seq2[i] = o.seq2[i]; }
-            s.cur = o.cur; s.octave = o.octave; s.page = o.page; s.pad = 0;
+            s.g[G_LOWER] = JP_LOWER0;
+            s.cur = 0; s.octave = o.octave; s.page = o.page; s.pad = 0;
             for (i = 0; i < DR_PATTERNS * DR_ROWS; i++) s.pat[i / DR_ROWS][i % DR_ROWS] = o.pat[i / DR_ROWS][i % DR_ROWS];
             for (i = 0; i < 3u * DR_N; i++) s.dk[i / DR_N][i % DR_N] = o.dk[i / DR_N][i % DR_N];
         }
