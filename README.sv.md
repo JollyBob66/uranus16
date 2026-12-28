@@ -23,6 +23,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **ANALOG**: låter tonhöjd och filter glida lite olika i varje röst.
 - **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento.
 - **VOICE DEPTH** som på en prologue: DUO i POLY (en andra, förstämd röst per tangent, och med 12 röster eller fler en tredje över 60 %: TRIO), sub-oscillatorer i SOLO (−1 och −2 oktaver), detune upp till 50 cent i UNISON och ackordtyp i CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
+- **Intervall på VCO-2** (en kvart eller kvint från VCO-1) och en **omvänd ENV-1** till filtret (−ENV-1), för de klassiska kvinterna och bakvända svepen.
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
 - **Reverb** (fanns inte på originalet): ROOM, HALL eller PLATE, med TIME och TONE. Hur mycket varje ljud får (AMOUNT) sparas med ljudet: inget på baserna, mer på pads och klockor.
 - **Arpeggiator**: UP, DOWN, U&D och RANDOM över 1–4 oktaver, med HOLD.
@@ -30,29 +31,28 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
 - **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **256 ljudplatser, numrerade 1–256**: 155 fabriksljud i grupper efter typ plus INIT på 156, 15 synthpopljud på 157–171 och 85 egna platser på 172–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
+- **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 32 av URANUS 16:s egna och 176 egna platser på 81–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
+- **Rattar som följer handen**: ett klick är ett steg där reglaget har steg (vågformer, lägen). Där det är steglöst ger långsam vridning finlir, och snabb vridning tar hela området på ungefär ett varv.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
 - **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
 - **LIGHTS** (GLO fyra gånger): skärmens ljusstyrka i 8 steg, knappbelysning OFF / GLOW / FULL, tangent-LED:er OFF / PLAYED / ALL och dimning efter 1, 5 eller 15 minuter.
 
 ## Ljuden
 
-Alla fabriksljud är egna patchar gjorda för URANUS 16.
+Alla fabriksljud är programmerade för URANUS 16. 1–48 följer de ljudtyper som originalet från 1981 levererades med, justerade genom att mäta ljusstyrka, filterrörelse och attack mot inspelningar av instrumentet. Inga av tillverkarens egna inställningar används, och ljuden har ingen chorus eftersom originalet saknade det.
 
 | Platser | Grupp | Ljud |
 | --- | --- | --- |
-| 1–20 | Brass och stabs | BRASS 1985, ARENA BRASS, BRASS SECT, SYNC BRASS, FAT POLY, WARM POLY, TWIN SAW, SOFT HORNS, BRIGHT BRASS, FANFARE, SAW STAB, STAB 12DB, OCTAVE STAB, FIFTH STAB, PWM BRASS, SLOW BRASS, BRASS SWELL, RESO BRASS, POWER STAB, VELO BRASS |
-| 21–42 | Stråkar och pads | STRINGS 88, SPACE STRING, STRING ENS, OCTAVE STRGS, LOW STRINGS, SLOW STRINGS, PWM STRINGS, POLY PWM PAD, SOFT PAD 80S, POLY SWEEP, SWEEP PAD, WARM PAD, MINOR PAD, CHOIR PAD, VOX HUMANA, SLOW BLOOM, BOWED GLASS, GLASS PAD, HOLLOW PAD, NIGHT PAD, AIR PAD, RESO SWEEP |
-| 43–64 | Leads | SYNC LEAD, UNISON LEAD, SQUARE LEAD, PWM LEAD, HEAVY UNISON, SAW LEAD, SOFT LEAD, FAT LEAD, SYNC SCREAM, GLIDE LEAD, RESO LEAD, PULSE LEAD, OCTAVE LEAD, FIFTH LEAD, SUPER UNISON, XMOD LEAD, BRASS LEAD, MONO HORN, SINE LEAD, WHISTLE, FLUTE, SOLO BELL |
-| 65–86 | Bas | BASS EIGHT, OCTAVE BASS, SUB BASS, PWM BASS, SEQ BASS, ACID URANUS, ZAP BASS, SAW BASS, SQUARE BASS, PLUCK BASS, RUBBER BASS, FUNK BASS, DEEP BASS, RESO BASS, SYNC BASS, UNISON BASS, SOFT BASS, SEQ BASS 2, BOUNCE BASS, DIRTY BASS, PWM SUB, GLIDE BASS |
-| 87–108 | Keys, plock och klockor | E-PIANO, SOFT EP, BELL EP, BRIGHT KEYS, POLY KEYS, CLAV 81, HARPSI, TREM ORGAN, ORGAN 8+4, PERC ORGAN, HARP SAW, SYNTH HARP, RESO PLUCK, PLUCK POLY, KALIMBA, MARIMBA, MALLET, GLASS BELLS, CROSS BELL, TUBE BELL, MUSIC BOX, DIGI BELL |
-| 109–124 | Arpeggio och sekvens | ARP PLUCK, ARP SAW, ARP SQUARE, ARP BLIP, ARP RESO, ARP GLASS, ARP SYNC, ARP WOOD, ARP STRING, SEQ PULSE, SEQ OCTAVE, SEQ ACID, SEQ HOLLOW, SEQ PERC, SEQ ZAP, RANDOM BLIPS |
-| 125–140 | Atmosfär och soundtrack | SOLAR WIND, DARK DRONE, DEEP SPACE, OCEAN, THUNDER, ICE CAVE, DARK CHOIR, TENSION, ALIEN RADIO, SLOW MOTION, WINDY PEAK, FROZEN TIME, MACHINE HUM, LOST SIGNAL, HORIZON, MOVIE TITLES |
-| 141–144 | Effekter | COSMIC ZAP, SYNTH TOM, LASER, SIREN |
-| 145–155 | 80-talsklassiker | HERO BRASS, NEON CHORDS, ITALO BASS, HI-NRG SEQ, NIGHT DRIVE, DREAM PAD 84, POP BELL, FUTURE HORN, CITY LIGHTS, CYBER PULSE, ARCADE LEAD |
-| 156 | Init | INIT PATCH |
-| 157–171 | Synthpop | MONO PUNCH, STUDIO ARP, POP SAW LEAD, BRIGHT INTRO, ANVIL HIT, FACTORY BELL, IRON PAD, NEW ROMANTIC, ROMANTIC STB, STADIUM PAD, CRYSTAL LEAD, SYNTHPOP STR, GLASS ORGAN, DARK POP KEY, SUNSET LEAD |
-| 172–256 | USER | dina egna (börjar som INIT) |
+| 1–48 | Klassiker | NEG SYNC, NEG PLUCK, WET FUNK, SYNC SWEEP, NEW WAVE SYN, SYNC LEAD, FUSION LEAD, FUNK LEAD, CLAV, HARPSICHORD, ECHO PIANO, MELLOW EP, HONKY TONK, XYLO, SITAR, HARP, LO STRINGS, MID STRINGS, HI STRINGS, MELLOW STRGS, LO BRASS, HI BRASS, S&H BRASS, SYNTH BRASS, CHORUS ORGAN, BELL ORGAN, COMBO ORGAN, PIPE ORGAN, DRAWBAR ORG, SOLO VOICE, CHOIR VOICES, SPACE CHIME, GONG, POLY RHYTHM, TAPE ECHO, SOLAR WIND, FAT FIFTHS, WARM FIFTHS, MELLOW BLIP, HARD BLIP, CLARINET, FLUTE, WHISTLE, CELLO, VIOLIN, CHIME, UPRIGHT BASS, HARMONICA |
+| 49–52 | Brass | ARENA BRASS, SLOW BRASS, TWIN SAW, STAB 12DB |
+| 53–56 | Pads | POLY SWEEP, SPACE STRING, BOWED GLASS, GLASS PAD |
+| 57–60 | Leads | UNISON LEAD, SQUARE LEAD, PWM LEAD, RESO LEAD |
+| 61–64 | Bas | BASS EIGHT, SUB BASS, ACID URANUS, PLUCK BASS |
+| 65–68 | Keys och klockor | GLASS BELLS, MUSIC BOX, BRIGHT KEYS, RESO PLUCK |
+| 69–72 | Arpeggio | ARP PLUCK, ARP BLIP, RANDOM BLIPS, SEQ OCTAVE |
+| 73–76 | Atmosfär | DEEP SPACE, DARK DRONE, OCEAN, MOVIE TITLES |
+| 77–80 | 80-tal | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD |
+| 81–256 | USER | dina egna (börjar som INIT) |
 
 ## MIDI
 
