@@ -44,7 +44,7 @@ static void D_cv_pixel(int32_t x, int32_t y, uint16_t c) { H->cv_pixel(x, y, dc(
 static void D_cv_text(int32_t x, int32_t y, uint32_t big, const char *t, uint16_t fg) { H->cv_text(x, y, big, t, dc(fg)); }
 
 /* ------------------------------------------------------------------------------------------------ the pages */
-enum { K_10, K_ENUM, K_BPM, K_PM, K_INT1, K_INT0, K_PATCH, K_NOTE, K_OCT, K_VDEPTH };
+enum { K_10, K_ENUM, K_BPM, K_PM, K_INT1, K_INT0, K_PATCH, K_NOTE, K_OCT, K_VDEPTH, K_AMT, K_NONE };   /* K_AMT: 0 is OFF; K_NONE: no knob there */
 typedef struct {
     uint8_t glob, idx, max, kind;
     const char *label;
@@ -82,7 +82,7 @@ static const char *const N_DIM[] = {"NEVER", "1 MIN", "5 MIN", "15 MIN"};
 static const char *const N_RV[] = {"OFF", "ROOM", "HALL", "PLATE"};
 
 enum { CO_RED, CO_ORANGE, CO_YELLOW, CO_WHITE, CO_BLUE, CO_GREY };
-#define NPAGES 20u
+#define NPAGES 21u
 static const jp_page_t PAGES[NPAGES] = {
     {"VCO-1", CO_RED, {{0, P_V1WAVE, 3, K_ENUM, "WAVE", N_W1}, {0, P_V1RANGE, 5, K_ENUM, "RANGE", N_RANGE},
                        {0, P_XMOD, 127, K_10, "X-MOD", 0}, {0, P_PW, 127, K_10, "P.WIDTH", 0}}},
@@ -124,9 +124,11 @@ static const jp_page_t PAGES[NPAGES] = {
                          {1, G_KEYLT, 2, K_ENUM, "KEYS", N_KEYLT}, {1, G_DIM, 3, K_ENUM, "DIM", N_DIM}}},
     {"REVERB", CO_BLUE, {{1, G_REVTYPE, 3, K_ENUM, "TYPE", N_RV}, {1, G_REVTIME, 127, K_10, "TIME", 0},
                          {1, G_REVTONE, 127, K_10, "TONE", 0}, {0, P_REVSEND, 127, K_10, "AMOUNT", 0}}},
+    {"LOW COMP", CO_BLUE, {{1, G_LOWC, 127, K_AMT, "GAIN", 0}, {1, G_LOWCDR, 1, K_ENUM, "DRUMS", N_ONOFF},
+                           {1, G_LOWC, 127, K_NONE, "", 0}, {1, G_LOWC, 127, K_NONE, "", 0}}},   /* there: the meter */
 };
 enum { PG_VCO1, PG_VCO2, PG_VCOMOD, PG_MIX, PG_VCF, PG_VCFMOD, PG_ENV1, PG_ENV2, PG_LFO, PG_CHORUS, PG_VCA,
-       PG_ASSIGN, PG_ARP, PG_SEQ, PG_GLOBAL, PG_DRUMS, PG_KIT, PG_KEYMODE, PG_LIGHTS, PG_REVERB };
+       PG_ASSIGN, PG_ARP, PG_SEQ, PG_GLOBAL, PG_DRUMS, PG_KIT, PG_KEYMODE, PG_LIGHTS, PG_REVERB, PG_LOWCOMP };
 #define DRUM_PAGE (page == PG_DRUMS || page == PG_KIT)
 
 /* ------------------------------------------------------------------------------------------------ state */
@@ -139,10 +141,12 @@ static uint8_t cc1, press_max;
 static uint32_t settings_due, msg_until, touched, clk_ms;   /* clk_ms: the last MIDI clock tick */   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
 static const char *msg;
 
-#define SET_MAGIC 0x4A50383Eu                   /* "JP8>": the list of 80 */
-#define SET_MAGIC_171 0x4A50383Du               /* "JP8=": the same record, with the list of 171 */
+#define SET_MAGIC 0x4A50383Fu                   /* "JP8?": + LOW COMP */
+#define SET_MAGIC_80 0x4A50383Eu                /* "JP8>": the list of 80 */
+#define SET_MAGIC_171 0x4A50383Du               /* "JP8=": the same record as JP8>, with the list of 171 */
 #define SET_MAGIC_PREV 0x4A50383Cu              /* "JP8<": the record from before REVERB */
-#define NG_PREV (NG - 3u)
+#define NG_80 (NG - 2u)
+#define NG_PREV (NG_80 - 3u)
 #define LIB_MAGIC 0x4A50424Eu                   /* "JPBN": a bank of 128 patches (two of them: 1..128, 129..256) */
 #define LIB_MAGIC_171 0x4A50424Du               /* "JPBM": the same, saved with the list of 171 */
 #define LIB_MAGIC_PREV 0x4A50424Cu              /* "JPBL": the same with 60-byte patches, before REVERB AMOUNT */
@@ -164,6 +168,14 @@ typedef struct {                                /* the record as the version bef
     uint16_t pat[DR_PATTERNS][DR_ROWS];
     uint8_t dk[3][DR_N];
 } jp_settings_prev_t;
+typedef struct {                                /* and before LOW COMP */
+    uint32_t magic;
+    uint8_t g[NG_80];
+    uint8_t seq[JP_STEPS], seq2[JP_STEPS];
+    uint8_t cur, octave, page, pad;
+    uint16_t pat[DR_PATTERNS][DR_ROWS];
+    uint8_t dk[3][DR_N];
+} jp_settings_80_t;
 static union {
     struct { uint32_t magic; jp_patch_t p[LIB_BANK]; } n;   /* 7812 B: one flash bank */
     struct { uint32_t magic; uint8_t p[LIB_BANK][NP - 1u + JP_NAME]; } o;   /* 7684 B: the bank before REVERB */
@@ -244,7 +256,7 @@ static void leds(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_SEL,
         HB_BTN_SEL, HB_BTN_ENV, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_SEL, HB_BTN_GLO, HB_BTN_ARP, HB_BTN_SEQ,
-        HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO, HB_BTN_FX};
+        HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO, HB_BTN_FX, HB_BTN_FX};
     static const uint8_t BTNS[] = {HB_BTN_EDIT, HB_BTN_SEL, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_GLO,
                                    HB_BTN_SEQ};
     uint32_t i, o = jp_g[G_BTNLT] >= 2u ? 1u : jp_g[G_BTNLT] ? 2u : 0u;   /* LIGHTS > BUTTONS: OFF, GLOW (what is not
@@ -331,7 +343,7 @@ static void button(uint32_t id)
     case HB_BTN_SEL: page_go(page == PG_VCF ? PG_VCFMOD : page == PG_VCFMOD ? PG_VCA : PG_VCF); break;
     case HB_BTN_ENV: page_go(page == PG_ENV1 ? PG_ENV2 : PG_ENV1); break;
     case HB_BTN_LFO: page_go(PG_LFO); break;
-    case HB_BTN_FX: page_go(page == PG_CHORUS ? PG_REVERB : PG_CHORUS); break;   /* the chorus mode: knob 1 */
+    case HB_BTN_FX: page_go(page == PG_CHORUS ? PG_REVERB : page == PG_REVERB ? PG_LOWCOMP : PG_CHORUS); break;   /* the chorus mode: knob 1 */
     case HB_BTN_GLO:
         page_go(page == PG_ASSIGN ? PG_GLOBAL : page == PG_GLOBAL ? PG_KEYMODE : page == PG_KEYMODE ? PG_LIGHTS : PG_ASSIGN);
         break;
@@ -447,6 +459,7 @@ static void knob(const jp_knob_t *k, uint32_t id, int32_t arg)
     static const uint8_t SLOTS[5] = {1, 1, 1, 3, 8};     /* a sound's number */
     uint32_t sp = turn_speed(id, arg);
     int32_t v = valget(k), t;
+    if (k->kind == K_NONE) return;
     if (k->kind == K_ENUM || k->max <= 20u) t = v + arg;    /* steps: one a click, however fast */
     else if (k->kind == K_PATCH) t = v + arg * SLOTS[sp];
     else if (k->kind == K_PM || k->kind == K_NOTE || k->kind == K_BPM) t = v + arg * FINE[sp];
@@ -641,7 +654,9 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
         put_u(b, (uint32_t)d);
         break;
     }
+    case K_NONE: b[0] = 0; break;
     default: {                                  /* 0.0 .. 10, as the sliders were marked */
+        if (k->kind == K_AMT && !v) { put(b, "OFF"); break; }
         uint32_t t = ((uint32_t)v * 100u + 63u) / 127u;
         b = put_u(b, t / 10u);
         if (t < 100u) { *b++ = '.'; *b++ = (char)('0' + t % 10u); *b = 0; }
@@ -737,6 +752,32 @@ static void wave_icon(int32_t x, int32_t y, uint32_t w)   /* 24 x 12, in the but
     }
 }
 
+/* LOW COMP's meter: how hard it holds the low end back, 0 dB at the right (as such a needle does), 12 at the left */
+static uint32_t meter_pos(void)
+{
+    static const float GR[12] = {0.281f, 0.316f, 0.355f, 0.398f, 0.447f, 0.501f, 0.562f, 0.631f, 0.708f, 0.794f, 0.891f, 0.97f};
+    uint32_t i, p = 0;
+    float g = jp_lc_gr;
+    if (!jp_g[G_LOWC]) return 0;                /* off: at rest */
+    for (i = 0; i < 12u; i++) if (g > GR[i]) p = i + 1u;
+    return p;
+}
+static void draw_meter(uint32_t pos)
+{
+    static const int8_t DX[13] = {-31, -26, -22, -16, -11, -6, 0, 6, 11, 16, 22, 26, 31};
+    static const int8_t DY[13] = {34, 38, 41, 43, 45, 46, 46, 46, 45, 43, 41, 38, 34};
+    uint16_t face = jp_g[G_LOWC] ? HB_RGB(236, 222, 180) : HB_RGB(74, 70, 58), ink = HB_RGB(40, 34, 28);
+    int32_t x0 = 126, y0 = 14, px = x0 + 54, py = y0 + 66, i;
+    D_cv_rect(x0 - 2, y0 - 2, 112, 66, C_PANEL);
+    D_cv_rect(x0, y0, 108, 62, face);
+    for (i = 0; i < 13; i++)                    /* the scale; its right end red */
+        D_cv_rect(px + DX[i] * 5 / 4 - 1, py - DY[i] * 5 / 4, i % 3 ? 2 : 3, i % 3 ? 3 : 5, i > 10 ? HB_RGB(200, 40, 30) : ink);
+    D_cv_text(x0 + 4, y0 + 44, 0, "12", ink);
+    D_cv_text(x0 + 96, y0 + 44, 0, "0", ink);
+    for (i = 5; i <= DY[pos]; i++) D_cv_rect(px + DX[pos] * i / DY[pos], py - i, 2, 1, ink);
+    D_cv_rect(px - 5, py - 8, 11, 4, ink);
+}
+
 static void draw_knobs(void)
 {
     const jp_page_t *pg = &PAGES[page];
@@ -748,6 +789,7 @@ static void draw_knobs(void)
         int32_t x0 = (int32_t)i * 60, w;
         uint8_t v = valget(k);
         char b[16];
+        if (k->kind == K_NONE) continue;
         if (i) D_cv_rect(x0, 4, 1, 88, C_PANEL);
         w = H->text_w(0, k->label);
         D_cv_text(x0 + (60 - w) / 2, 0, 0, k->label, C_TEXT);
@@ -777,6 +819,10 @@ static void draw_knobs(void)
         val_text(k, v, b);
         w = H->text_w(0, b);
         D_cv_text(x0 + (60 - w) / 2, 78, 0, b, C_AMBER);
+    }
+    if (page == PG_LOWCOMP) {
+        draw_meter(meter_pos());
+        D_cv_text(180 - H->text_w(0, "COMP DB") / 2, 78, 0, "COMP DB", C_DIM);
     }
     H->cv_blit(0, 106);
 }
@@ -846,10 +892,11 @@ static void draw(uint32_t full)
     }
     sig = (save_mode ? 0x100u + save_to : cur) | (uint32_t)edited << 9 | (uint32_t)jp_arp_on << 10
         | (uint32_t)jp_seq_play << 11 | (uint32_t)(jp_seq_rec ? 1u : 0u) << 12 | (uint32_t)(jp_p[P_ASSIGN] & 7u) << 13
-        | (uint32_t)(jp_g[G_KEYMODE] & 3u) << 16 | (uint32_t)(jp_g[G_LOWER] & 63u) << 18;
+        | (uint32_t)(jp_g[G_KEYMODE] & 3u) << 16 | (uint32_t)jp_g[G_LOWER] << 18;
     if (sig != sh_patch) { sh_patch = sig; draw_patch(); leds(); }
     if (page != sh_page) { sh_page = page; sh_vals = ~0u; draw_page(); leds(); }
     sig = vals_sig();
+    if (page == PG_LOWCOMP) sig ^= meter_pos() << 27;
     if (sig != sh_vals) { sh_vals = sig; draw_knobs(); }
     sig = (((uint32_t)jp_active | (uint32_t)jp_nv_now << 5) ^ (uint32_t)(jp_cpu / 4u) << 10)
         | (uint32_t)(page == PG_SEQ || jp_seq_rec) << 16 | (uint32_t)jp_seq_pos_shown << 17
@@ -868,7 +915,7 @@ static void draw(uint32_t full)
 static void defaults(void)
 {
     static const uint8_t G0[NG] = {AR_UP, 0, 80, 0, 15, 70, 0, 0, VO_AUTO, 64, 1, 60, 0, PM_BOTH, 100, 80, DR_BD,
-                                   KM_WHOLE, JP_LOWER0, 60, 1, 7, 2, 2, 0, RV_HALL, 80, 80};
+                                   KM_WHOLE, JP_LOWER0, 60, 1, 7, 2, 2, 0, RV_HALL, 80, 80, 0, 1};
     static const uint8_t SEQ0[JP_STEPS] = {48, 48, 60, SEQ_REST, 48, 55, 58, 60, 46, 46, 58, SEQ_REST, 46, 53,
                                            55, 58};
     uint32_t i;
@@ -974,17 +1021,25 @@ static int init(const hb_host_t *h)
     lib_load();
     cur = 0;
     s.magic = 0;
-    if (H->load(&s, sizeof s) != 0) s.magic = 0;
-    if (s.magic == SET_MAGIC_171) { s.magic = SET_MAGIC; s.cur = 0; s.g[G_LOWER] = JP_LOWER0; }   /* other numbers now */
-    if (s.magic != SET_MAGIC) {                 /* the record from before REVERB: all but it */
-        static jp_settings_prev_t o;
+    if (H->load(&s, sizeof s) != 0 || s.magic != SET_MAGIC) {   /* an older record: what it holds, the rest as new */
+        static jp_settings_80_t o;
+        static jp_settings_prev_t p;
         s.magic = 0;
-        if (H->load(&o, sizeof o) == 0 && o.magic == SET_MAGIC_PREV) {
+        if (H->load(&o, sizeof o) != 0 || (o.magic != SET_MAGIC_80 && o.magic != SET_MAGIC_171)) o.magic = 0;
+        if (!o.magic && H->load(&p, sizeof p) == 0 && p.magic == SET_MAGIC_PREV) {   /* first to the later one */
+            o.magic = SET_MAGIC_171;
+            for (i = 0; i < NG_80; i++) o.g[i] = i < NG_PREV ? p.g[i] : jp_g[i];
+            for (i = 0; i < JP_STEPS; i++) { o.seq[i] = p.seq[i]; o.seq2[i] = p.seq2[i]; }
+            o.cur = p.cur; o.octave = p.octave; o.page = p.page;
+            for (i = 0; i < DR_PATTERNS * DR_ROWS; i++) o.pat[i / DR_ROWS][i % DR_ROWS] = p.pat[i / DR_ROWS][i % DR_ROWS];
+            for (i = 0; i < 3u * DR_N; i++) o.dk[i / DR_N][i % DR_N] = p.dk[i / DR_N][i % DR_N];
+        }
+        if (o.magic) {
+            if (o.magic == SET_MAGIC_171) { o.cur = 0; o.g[G_LOWER] = JP_LOWER0; }   /* the sounds have other numbers */
             s.magic = SET_MAGIC;
-            for (i = 0; i < NG; i++) s.g[i] = i < NG_PREV ? o.g[i] : jp_g[i];
+            for (i = 0; i < NG; i++) s.g[i] = i < NG_80 ? o.g[i] : jp_g[i];
             for (i = 0; i < JP_STEPS; i++) { s.seq[i] = o.seq[i]; s.seq2[i] = o.seq2[i]; }
-            s.g[G_LOWER] = JP_LOWER0;
-            s.cur = 0; s.octave = o.octave; s.page = o.page; s.pad = 0;
+            s.cur = o.cur; s.octave = o.octave; s.page = o.page; s.pad = 0;
             for (i = 0; i < DR_PATTERNS * DR_ROWS; i++) s.pat[i / DR_ROWS][i % DR_ROWS] = o.pat[i / DR_ROWS][i % DR_ROWS];
             for (i = 0; i < 3u * DR_N; i++) s.dk[i / DR_N][i % DR_N] = o.dk[i / DR_N][i % DR_N];
         }

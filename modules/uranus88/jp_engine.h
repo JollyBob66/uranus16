@@ -1081,6 +1081,42 @@ static void eng_load(uint32_t busy)
     }
 }
 
+/* LOW COMP: the low band lifted and held, last before the output (the idea of an analog low-frequency compressor).
+ * One knob: more of it lowers the threshold and raises the gain. A one-pole band (no phase trouble when it is added
+ * back), one detector for both sides (the image stays put), a soft knee and a little saturation in the band only. */
+static float lc_l, lc_r, lc_env, lc_amt, lc_gr = 1.0f, lc_pre = 1.0f, lc_hl, lc_hr;
+static volatile float jp_lc_gr = 1.0f;           /* for the meter: 1 = not holding back */
+static void low_comp(float *L, float *R, uint32_t n)
+{
+    float t = (float)jp_g[G_LOWC] * (1.0f / 127.0f), k = 1.0f - jp_exp2(-1.442695f * 6.2831853f * 210.0f / JP_SR);
+    float kh = 1.0f - jp_exp2(-1.442695f * 6.2831853f * 900.0f / JP_SR);
+    float at = 1.0f - jp_exp2(-1.442695f / (0.008f * JP_SR)), re = 1.0f - jp_exp2(-1.442695f / (0.16f * JP_SR));
+    uint32_t i;
+    if (jp_g[G_LOWC] == 0u && lc_amt < 0.001f) { lc_amt = 0.0f; jp_lc_gr = lc_gr = 1.0f; return; }
+    for (i = 0; i < n; i++) {
+        float d, thr, x, gr, a, b, w, trim;
+        if (!(i & 15u)) { lc_amt += (t - lc_amt) * 0.012f; lc_pre = jp_exp2(lc_amt * 3.0f); }   /* to +18 dB */
+        lc_l += (L[i] - lc_l) * k;
+        lc_r += (R[i] - lc_r) * k;
+        d = jp_absf(lc_l) > jp_absf(lc_r) ? jp_absf(lc_l) : jp_absf(lc_r);
+        lc_env += (d - lc_env) * (d > lc_env ? at : re);
+        thr = 0.30f;
+        x = lc_env * lc_pre;
+        gr = x > thr ? (thr + (x - thr) * 0.22f) / x : 1.0f;
+        lc_gr += (gr - lc_gr) * 0.02f;
+        a = lc_l * lc_pre * lc_gr; b = lc_r * lc_pre * lc_gr;
+        w = 1.0f + 1.6f * lc_amt;                /* the warmth: the band driven, its overtones make the bass audible */
+        a = jp_clip(a * w + 0.12f * lc_amt) - jp_clip(0.12f * lc_amt); b = jp_clip(b * w + 0.12f * lc_amt) - jp_clip(0.12f * lc_amt);
+        a *= 1.0f / (1.0f + 0.75f * lc_amt); b *= 1.0f / (1.0f + 0.75f * lc_amt);
+        lc_hl += (a - lc_hl) * kh; lc_hr += (b - lc_hr) * kh;
+        w = lc_amt > 0.05f ? 1.0f : lc_amt * 20.0f;
+        trim = 1.0f - 0.12f * lc_amt;            /* room for it */
+        L[i] = L[i] * trim + (lc_hl - lc_l) * w;
+        R[i] = R[i] * trim + (lc_hr - lc_r) * w;
+    }
+    jp_lc_gr = lc_gr;
+}
+
 /* the mix into the host's Q15 frames (a DC block at ~8 Hz, then the soft clip) */
 static float dc_xl, dc_xr, dc_yl, dc_yr;
 static void eng_out(int32_t *out, uint32_t n, uint32_t both)
@@ -1094,7 +1130,9 @@ static void eng_out(int32_t *out, uint32_t n, uint32_t both)
     reverb(L, R, n);
     drums_render(n);                            /* the drums: beside the chorus, not through it */
     dg = dg * dg * 0.8f;
+    if (!jp_g[G_LOWCDR]) low_comp(L, R, n);
     for (i = 0; i < n; i++) { L[i] += dbufL[i] * dg; R[i] += dbufR[i] * dg; }
+    if (jp_g[G_LOWCDR]) low_comp(L, R, n);
     for (i = 0; i < n; i++) {
         float l, r;
         dc_yl = L[i] - dc_xl + 0.9989f * dc_yl; dc_xl = L[i];

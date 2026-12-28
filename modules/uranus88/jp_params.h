@@ -31,6 +31,7 @@ enum {
     G_KEYMODE, G_LOWER, G_SPLIT, G_LOWOCT,       /* WHOLE / SPLIT / DUAL, the lower patch, the split point */
     G_SCREEN, G_BTNLT, G_KEYLT, G_DIM,           /* LIGHTS: the screen's brightness, the buttons' glow, the keys' LEDs, dim when idle */
     G_REVTYPE, G_REVTIME, G_REVTONE,             /* REVERB: room / hall / plate, its decay, its brightness */
+    G_LOWC, G_LOWCDR,                            /* LOW COMP: its gain (0: off), the drums through it too */
     NG
 };
 
