@@ -25,6 +25,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **VOICE DEPTH** som på en prologue: DUO i POLY (en andra, förstämd röst per tangent, och med 12 röster eller fler en tredje över 60 %: TRIO), sub-oscillatorer i SOLO (−1 och −2 oktaver), detune upp till 50 cent i UNISON och ackordtyp i CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
 - **Intervall på VCO-2** (en kvart eller kvint från VCO-1) och en **omvänd ENV-1** till filtret (−ENV-1), för de klassiska kvinterna och bakvända svepen.
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
+- **Delay** i takt med tempot eller MIDI-klockan (fanns inte på originalet): 1/32 till 1/4 med trioler och punkterade noter, i mitten eller ping-pong, mörkare för varje upprepning. AMOUNT sparas med ljudet.
 - **Reverb** (fanns inte på originalet): ROOM, HALL eller PLATE, med TIME och TONE. Hur mycket varje ljud får (AMOUNT) sparas med ljudet: inget på baserna, mer på pads och klockor.
 - **LOW COMP**, sist före utgången: lyfter basen och håller i den, med en GAIN-ratt, en nål som visar hur hårt den jobbar och ett val om trummorna ska gå genom den. Avstängd tills du vrider upp den.
 - **Arpeggiator**: UP, DOWN, U&D och RANDOM över 1–4 oktaver, med HOLD.
@@ -75,7 +76,8 @@ Alla fabriksljud är programmerade för URANUS 16. 1–48 följer de ljudtyper s
 | CHORUS | 106 läge | 107 djup | 108 takt | 93 mix |
 | VCA / KEY | 109 anslag | 110 env key follow | 5 portamento | 111 analog |
 | KEY ASSIGN | 112 läge | 113 voice depth | 114 bend | 115 hjul |
-| REVERB | 91 mängd | | | |
+| DELAY | | | | 94 mängd |
+| REVERB | | | | 91 mängd |
 
 CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 väljer mellan de fyra vågformerna.
 
@@ -84,14 +86,14 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 | | |
 | --- | --- |
 | KNOB 1–4 | sidans fyra reglage |
-| SELECT | byter sida (19 sidor) |
+| SELECT | byter sida (22 sidor) |
 | ALGORITHM | filtrets cutoff, på alla sidor |
 | PRESETS | ljud 1–256 (vrid snabbt för att hoppa) |
 | EDIT | VCO-1 › VCO-2 › VCO MOD › MIXER |
 | SEL | VCF › VCF MOD › VCA/KEY |
 | ENV | ENV-1 / ENV-2 |
 | LFO | LFO |
-| FX | CHORUS, sedan REVERB, sedan LOW COMP |
+| FX | CHORUS › DELAY › REVERB › LOW COMP |
 | GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
@@ -120,7 +122,7 @@ Kompilatorn för chippet (JieLi:s clang) finns bara för Linux x86-64. GitHub by
 
 ## Status
 
-Testad på en riktig FM-1: när man hamrar på allt vad det går, med reverben på, toppar den på 47 % CPU (siffran syns på skärmens nedersta rad). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Firmwaren är bara provad på FM-1:or med det äldre flashchippet.
+Testad på en riktig FM-1: när man hamrar på allt vad det går, med reverben på, toppade den på 47 % CPU innan delay och LOW COMP kom till (belastningen syns på skärmens nedersta rad). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Firmwaren är bara provad på FM-1:or med det äldre flashchippet.
 
 ## Tack
 

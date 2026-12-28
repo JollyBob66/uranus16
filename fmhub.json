@@ -1,6 +1,6 @@
 {
   "displayname": "URANUS 16",
-  "what": "A sixteen-voice analog-style polysynth in the spirit of the great 1981 flagship: two VCOs with cross mod and sync, HPF and a 24/12 dB filter, BBD chorus, reverb, arpeggiator, step sequencer, split and dual, an early-80s drum machine, MIDI clock and a CC for every knob.",
+  "what": "A sixteen-voice analog-style polysynth in the spirit of the great 1981 flagship: two VCOs with cross mod and sync, HPF and a 24/12 dB filter, BBD chorus, delay, reverb, arpeggiator, step sequencer, split and dual, an early-80s drum machine, MIDI clock and a CC for every knob.",
   "kinds": ["synth"],
   "sounds": "own",
   "image": "docs/card.png",
