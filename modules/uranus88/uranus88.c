@@ -681,12 +681,63 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
     }
 }
 
+/* The battery. fm1-dock hands a module no reading, and the key scan owns the converter, so the scan takes it in one of
+ * the MASTER knob's slots and the host's table ends with it: tools/battery.py puts both into the build. Averaged here
+ * over some ten seconds more, as a chord on the speaker pulls it down for a moment. M-VAVE's V15 says
+ * LOW BATTERY at 524 and not at 565 (in fm1-emu); the steps are the ones Felucca and dxsloop use. While it charges the reading is the charger's: more than the battery holds. */
+#define BATT_MS 500u
+#define BATT_HYST 3                             /* a step back up needs this much more, so that it does not flicker */
+static const int16_t BATT_T[3] = {531, 561, 591};       /* from here: 1, 2, 3 bars */
+static int32_t batt_avg = -1;                   /* x 16; -1: no reading (not an FM-1, or a browser) */
+static uint32_t batt_ms, batt_said;
+static uint8_t batt_lvl;                        /* 0 (low) .. 3 bars */
+#if defined(__PI32V2__)
+static int32_t batt_read(void)                  /* 0..1023 x 16, -1: none */
+{
+    const uint32_t *x = (const uint32_t *)(const void *)(&H->sound_name + 1);   /* after fm1-dock's own table */
+    if (!HB_HOST_HAS(H, sound_name) || H->size < (uint32_t)((const uint8_t *)(x + 2) - (const uint8_t *)H)) return -1;
+    return x[0] == 0x42415454u ? ((int32_t (*)(void))x[1])() : -1;   /* the tag, then the reading */
+}
+#elif defined(JP_BATT_FAKE)
+static int32_t batt_fake = -1;                  /* the tests' */
+static int32_t batt_read(void) { return batt_fake < 0 ? -1 : batt_fake * 16; }
+#else
+static int32_t batt_read(void) { return -1; }
+#endif
+static void batt_poll(uint32_t now)
+{
+    int32_t v, r;
+    if (batt_ms && now - batt_ms < BATT_MS) return;
+    batt_ms = now | 1u;
+    if ((v = batt_read()) <= 0) return;         /* nothing on the pin: no symbol, no warning */
+    if (batt_avg < 0) {
+        batt_avg = v;
+        for (batt_lvl = 0; batt_lvl < 3u && v >= BATT_T[batt_lvl] * 16; batt_lvl++) ;
+    } else batt_avg += (v - batt_avg) / 20 + (v > batt_avg ? 1 : v < batt_avg ? -1 : 0);
+    r = (batt_avg + 8) / 16;
+    while (batt_lvl < 3u && r >= BATT_T[batt_lvl] + BATT_HYST) batt_lvl++;
+    while (batt_lvl && r < BATT_T[batt_lvl - 1u]) batt_lvl--;
+    if (batt_lvl) batt_said = 0;
+    else if (!batt_said || now - batt_said > 60000u) { batt_said = now | 1u; say("LOW BATTERY: CHARGE IT", 4000); }
+}
+static void draw_batt(void)
+{
+    uint32_t i;
+    uint16_t o = batt_lvl ? C_DIM : C_LED;      /* empty: the outline red */
+    if (batt_avg < 0) return;
+    D_fill(212, 5, 19, 10, o);
+    D_fill(213, 6, 17, 8, C_BG);
+    D_fill(231, 8, 2, 4, o);
+    for (i = 0; i < batt_lvl; i++) D_fill(215 + (int32_t)i * 5, 7, 3, 6, batt_lvl == 1u ? C_AMBER : C_TEXT);
+}
+
 static void draw_header(void)
 {
     uint32_t i;
     D_fill(0, 0, 240, 240, C_BG);
     D_text(8, 2, 110, 0, "URANUS 16", C_TEXT, 0);
-    D_text(138, 2, 96, 0, "16 VOICES", C_DIM, 0);
+    D_text(batt_avg < 0 ? 138 : 112, 2, 96, 0, "16 VOICES", C_DIM, 0);
+    draw_batt();
     for (i = 0; i < 5u; i++) D_fill((int32_t)i * 48, 20, 48, 3, SEC[i]);
     D_fill(6, 27, 228, 50, C_LINE);            /* the window's bezel */
     D_fill(8, 29, 224, 46, C_WIN);
@@ -910,6 +961,7 @@ static void splash_draw(void)
 
 static void draw(uint32_t full)
 {
+    static uint8_t batt_shown;
 #ifdef JP_SPLASH
     if (splash_on) {
         if (H->ms() - splash_at < SPLASH_MS && touched == splash_touched) {
@@ -923,11 +975,15 @@ static void draw(uint32_t full)
     static const uint32_t DIM_MS[4] = {0u, 60000u, 300000u, 900000u};
     uint32_t sig, now = H->ms(), j, q = ((uint32_t)(jp_g[G_SCREEN] & 7u) + 1u) * 32u;
     if (leds_due) { leds_due = 0; leds(); }
+    batt_poll(now);
     if (jp_ext && (int32_t)(now - clk_ms) > 500) jp_ext = 0;   /* the clock stopped coming: TEMPO again */
     if (jp_g[G_DIM] & 3u && now - touched > DIM_MS[jp_g[G_DIM] & 3u] && q > 32u) q = 32u;   /* idle: the lowest */
     if (q != dim_q) { dim_q = q; full = 1; }    /* every colour changes: all of it again */
     if (jp_g[G_BTNLT] != btnlt_shown) { btnlt_shown = jp_g[G_BTNLT]; leds(); }
     for (j = 0; j < NP; j++) jp_p2[j] = lib[jp_g[G_LOWER] % JP_PATCHES].p[j];   /* the LOWER patch, as saved */
+    j = batt_avg < 0 ? 0u : batt_lvl + 1u;
+    if (!full && j != batt_shown) { if (!batt_shown) full = 1; else draw_batt(); }   /* its first: the header too */
+    batt_shown = (uint8_t)j;
     if (full) {
         draw_header();
         sh_patch = sh_page = sh_vals = sh_status = sh_bottom = ~0u;
