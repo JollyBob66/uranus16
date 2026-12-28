@@ -2,6 +2,8 @@
 
 *English · [Svenska](README.sv.md)*
 
+**[Play it in the browser](https://jollybob66.github.io/uranus16/)** · **[Cheat sheet](https://jollybob66.github.io/uranus16/cheatsheet.html)** (two printable pages)
+
 A firmware for the **M-VAVE FM-1** that turns it into a sixteen-voice analog-style polysynth in the spirit of the great 1981 flagship. It is built on [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) and [Dinghy](https://github.com/zvenson/dinghy) (zvenson). It installs in two ways:
 
 - as a **firmware of its own** (`uranus16.fwsc`): the whole FM-1 becomes a URANUS 16, or
@@ -12,17 +14,18 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 ## The sound
 
 - **16 voices**: 8 on each CPU core. VOICES (on the GLOBAL page) chooses 8, 12 or 16, or **AUTO**, which drops voices by itself when the processor can't keep up. SPLIT and DUAL get 8 + 8.
+- **VOICE DEPTH**, as on a prologue: DUO in POLY (a second, detuned voice per key, and with 12 voices or more a third past 60 %: TRIO), sub oscillators in SOLO (−1 and −2 octaves), detune up to 50 cents in UNISON, and the chord type in CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
 - **VCO-1**: triangle, saw, pulse and square, with cross mod from VCO-2.
 - **VCO-2**: sine, saw, pulse and noise, with sync to VCO-1 and fine tune.
 - **Ranges**: 64'–2' for both VCOs.
 - **VCO modulator**: LFO and ENV-1 bend VCO-1, VCO-2 or both. PWM by hand, by the LFO or by ENV-1.
 - **Filter**: a non-resonant HPF, then a resonant 4-pole low-pass (24 dB, or a 12 dB tap) with soft saturation. It self-oscillates at full resonance.
 - **Filter modulation**: ENV-1 or ENV-2, LFO, key follow and velocity.
+- **Velocity**: a firm press is louder and brighter than a soft one, most on keys, basses and brass, little on pads, not at all on organs. Set it with VELO on VCA/KEY and VCF MOD. On the FM-1's own keys the two lower rows feel it; the top row (the seven highest keys) always plays the same.
 - **Two ADSRs**, with key follow on the times. ENV-2 drives the VCA.
 - **LFO**: triangle, saw, square and random, with a per-voice delay and VCA modulation (tremolo).
 - **ANALOG**: pitch and filter drift a little differently in every voice.
 - **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento.
-- **VOICE DEPTH**, as on a prologue: DUO in POLY (a second, detuned voice per key, and with 12 voices or more a third past 60 %: TRIO), sub oscillators in SOLO (−1 and −2 octaves), detune up to 50 cents in UNISON, and the chord type in CHORD (5th, sus2, m, Maj, sus4, m7, 7, 7sus4, Maj7, aug, dim, m7♭5, mMaj7, Maj7♭5).
 - **VCO-2 intervals** (a fourth or a fifth from VCO-1) and an **inverted ENV-1** for the filter (−ENV-1), for the classic fifths and reversed sweeps.
 - **Stereo chorus**, BBD style, modes I, II and I+II.
 - **Delay** in time with the tempo or the MIDI clock (not on the original): 1/32 to 1/4 with triplets and dotted notes, in the centre or ping-pong, darker with every repeat. Its AMOUNT is saved with the sound.
@@ -37,11 +40,11 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Knobs that follow your hand**: one click is one step where a control has steps (waves, ranges, modes). Where it is stepless, slow turns are fine and quick ones cover the whole range in about a turn.
 - **Smooth knobs**: cutoff, resonance, PW, mixer, level and more glide over about 30 ms instead of stepping, from the panel and over MIDI.
 - **Aftertouch**: a hard press gives a gentle vibrato of its own (5.5 Hz, up to 20 cents). Normal playing leaves the pitch alone.
-- **LIGHTS** (GLO four times): screen brightness in 8 steps, button lights OFF / GLOW / FULL, key LEDs OFF / PLAYED / ALL, and dimming after 1, 5 or 15 minutes.
+- **LIGHTS** (GLO four times): screen brightness in 8 steps, button lights OFF / GLOW / FULL, key LEDs OFF / PLAYED / STEPS (and the sequencer's steps) / GLOW (every key dim) / ALL (every key lit), and dimming after 1, 5 or 15 minutes.
 
 ## The sounds
 
-Every factory sound was programmed for URANUS 16. 1–48 follow the kinds of sound the 1981 original shipped with, tuned by measuring brightness, filter movement and attack against recordings of the instrument; none of the maker's own settings are used, and they have no chorus, as the original had none.
+Every factory sound was programmed for URANUS 16. 1–48 are imitations of the kinds of sound the 1981 original shipped with, tuned by measuring brightness, filter movement and attack against recordings of the instrument; none of the maker's own settings are used, and they have no chorus, as the original had none.
 
 | Slots | Group | Sounds |
 | --- | --- | --- |
@@ -105,7 +108,9 @@ The CC value 0–127 is scaled to the knob's range, so CC 14, for example, choos
 
 Safety nets from fm1-dock:
 - Hold **OCT−** while switching the FM-1 on to start the USB rescue, where any firmware can be installed.
-- The [FM-1 Firmware Hub](https://fm1.designburgapps.com) takes you back to the original firmware.
+- [The Firmware Hub](https://thefirmwarehub.com/#official) takes you back to the original V15. Your URANUS 16 sounds are saved where V15 keeps its 128 voices, so V15's preset names may then look like nonsense, and its own *Reset Patches* does not help. M-VAVE's [FM1 Workbench](https://open.m-vave.com/fm1-workbench) puts them right (Chrome, *Device update* › *Restore factory voices*, with V15 running). **That overwrites your own URANUS 16 sounds, so make a full backup first.**
+- URANUS 16 does not read other firmwares' sounds, projects or samples.
+- The battery is at the top right: three bars, two, one, and red with LOW BATTERY when it is time to charge. While charging it shows more than the battery holds. Charge the FM-1 before you install anything.
 
 ## Building
 
@@ -114,15 +119,17 @@ The chip's compiler (JieLi's clang) exists only for Linux x86-64. GitHub builds 
 1. The workflow `.github/workflows/build.yml` builds on every push with the Firmware Hub's shared workflow ([zvenson/fm1-build](https://github.com/zvenson/fm1-build)). fm1-dock is fetched at a fixed commit.
 2. Download the **packages** artifact from the run under the Actions tab: it holds `uranus16.fwsc`. A tag `v1.0` also publishes it as a release, with a build attestation.
 
+The browser version and the cheat sheet are built from the same source by `.github/workflows/pages.yml` (`web/build.sh` does it on your own computer).
+
 ## Installing
 
-1. **Try it in the browser first.** Open [fm1-emu](https://joakimeriksson.github.io/fm1-emu) and choose `uranus16.fwsc`. The emulator runs the package unchanged.
-2. **Make a backup and have the way back ready.** Download M-VAVE's V15 from m-vave.com/download.
+1. **Try it first.** [The browser version](https://jollybob66.github.io/uranus16/) is the same source compiled for the web. To run the actual package, open it in [fm1-emu](https://joakimeriksson.github.io/fm1-emu/) with **Open .fwsc…** and set the clock to 240 MHz (it needs a fast computer).
+2. **Make a backup and have the way back ready.** M-VAVE's V15 is at [thefirmwarehub.com](https://thefirmwarehub.com/#official) and in [m-vave/fm1_open](https://github.com/m-vave/fm1_open).
 3. **Install** with M-Flasher (choose `uranus16.fwsc` with CHOOSE FILE), or run `pip3 install mido python-rtmidi` and then `python3 tools/fm1_install.py uranus16.fwsc` from an fm1-dock checkout. The script asks before it writes anything. You can also install fm1-dock from [its page](https://joakimeriksson.github.io/fm1-dock/#install) and drop `uranus88.dock` on its console.
 
 ## Status
 
-Tested on a real FM-1: played as hard as it goes, with the reverb on, it peaked at 47 % CPU before the delay and LOW COMP were added (the load is shown on the screen's bottom line). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. So far tried only on FM-1 units with the older flash chip.
+Tested on a real FM-1: played as hard as it goes, with the reverb on, it peaked at 47 % CPU before the delay and LOW COMP were added (the load is shown on the screen's bottom line). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. The package also starts and plays in fm1-emu with both flash chips the FM-1 comes with. The real unit has the older one: if yours is from late 2026 or later, please tell how it goes.
 
 ## Thanks
 
@@ -130,3 +137,4 @@ Tested on a real FM-1: played as hard as it goes, with the reverb on, it peaked 
 - **Dinghy**: zvenson.
 - **Felucca**: Leo Kuroshita / Hügelton Instruments.
 - **SLOOP**: isod89.
+- The web page's lettering: **Michroma** and **Barlow Condensed**, SIL Open Font License.
