@@ -466,6 +466,15 @@ static void knob(const jp_knob_t *k, uint32_t id, int32_t arg)
         H->midi_send(0xB0u, P_CC[k->idx], (uint32_t)(valget(k) * 127 / k->max));
 }
 
+static void val_text(const jp_knob_t *k, uint8_t v, char *b);
+static void cutoff_say(void)                    /* ALGORITHM turned: its value on the bottom line, on every page but VCF's own */
+{
+    static char b[24] = "FILTER CUTOFF ";
+    if (page == PG_VCF) return;
+    val_text(&PAGES[PG_VCF].k[0], jp_p[P_CUTOFF], b + 14);
+    say(b, 1200);
+}
+
 static void ui(uint32_t ev, int32_t arg)
 {
     uint32_t id = HB_EV_ID(ev), k;
@@ -474,7 +483,7 @@ static void ui(uint32_t ev, int32_t arg)
     case HB_EV_ENC:
         if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) knob(&PAGES[page].k[id - HB_ENC_KNOB1], id, arg);
         else if (id == HB_ENC_SELECT) page_go((uint32_t)((int32_t)page + NPAGES * 4 + arg));
-        else if (id == HB_ENC_ALGORITHM) knob(&PAGES[PG_VCF].k[0], id, arg);
+        else if (id == HB_ENC_ALGORITHM) { knob(&PAGES[PG_VCF].k[0], id, arg); cutoff_say(); }
         else if (id == HB_ENC_PRESETS) {
             static const uint8_t FAR[5] = {1, 1, 1, 3, 8};     /* fast: further */
             int32_t step = arg * FAR[turn_speed(id, arg)];
@@ -756,7 +765,7 @@ static uint32_t meter_pos(void)
     static const float GR[12] = {0.281f, 0.316f, 0.355f, 0.398f, 0.447f, 0.501f, 0.562f, 0.631f, 0.708f, 0.794f, 0.891f, 0.97f};
     uint32_t i, p = 0;
     float g = jp_lc_gr;
-    if (!jp_g[G_LOWC]) return 0;                /* off: at rest */
+    if (!jp_g[G_LOWC]) return 12;               /* off: at rest, 0 dB */
     for (i = 0; i < 12u; i++) if (g > GR[i]) p = i + 1u;
     return p;
 }
@@ -764,16 +773,17 @@ static void draw_meter(uint32_t pos)
 {
     static const int8_t DX[13] = {-31, -26, -22, -16, -11, -6, 0, 6, 11, 16, 22, 26, 31};
     static const int8_t DY[13] = {34, 38, 41, 43, 45, 46, 46, 46, 45, 43, 41, 38, 34};
-    uint16_t face = jp_g[G_LOWC] ? HB_RGB(236, 222, 180) : HB_RGB(74, 70, 58), ink = HB_RGB(40, 34, 28);
+    uint32_t on = jp_g[G_LOWC];                 /* a dark window as the sound's; at rest its marks go dim */
+    uint16_t mark = on ? C_AMBER : HB_RGB(84, 58, 20), red = on ? C_LED : HB_RGB(96, 22, 14), nd = on ? C_TEXT : C_DIM;
     int32_t x0 = 126, y0 = 14, px = x0 + 54, py = y0 + 66, i;
-    D_cv_rect(x0 - 2, y0 - 2, 112, 66, C_PANEL);
-    D_cv_rect(x0, y0, 108, 62, face);
-    for (i = 0; i < 13; i++)                    /* the scale; its right end red */
-        D_cv_rect(px + DX[i] * 5 / 4 - 1, py - DY[i] * 5 / 4, i % 3 ? 2 : 3, i % 3 ? 3 : 5, i > 10 ? HB_RGB(200, 40, 30) : ink);
-    D_cv_text(x0 + 4, y0 + 44, 0, "12", ink);
-    D_cv_text(x0 + 96, y0 + 44, 0, "0", ink);
-    for (i = 5; i <= DY[pos]; i++) D_cv_rect(px + DX[pos] * i / DY[pos], py - i, 2, 1, ink);
-    D_cv_rect(px - 5, py - 8, 11, 4, ink);
+    D_cv_rect(x0 - 2, y0 - 2, 112, 66, C_LINE);
+    D_cv_rect(x0, y0, 108, 62, C_WIN);
+    for (i = 0; i < 13; i++)                    /* the scale; red where it holds hardest */
+        D_cv_rect(px + DX[i] * 5 / 4 - 1, py - DY[i] * 5 / 4, i % 3 ? 2 : 3, i % 3 ? 3 : 5, i < 2 ? red : mark);
+    D_cv_text(x0 + 4, y0 + 44, 0, "12", red);
+    D_cv_text(x0 + 96, y0 + 44, 0, "0", mark);
+    for (i = 5; i <= DY[pos]; i++) D_cv_rect(px + DX[pos] * i / DY[pos], py - i, 2, 1, nd);
+    D_cv_rect(px - 5, py - 8, 11, 4, nd);
 }
 
 static void draw_knobs(void)
@@ -904,6 +914,7 @@ static void draw(uint32_t full)
         sig = 0x80000000u | (uint32_t)(jp_dr_step_shown & 31u) | row << 5 | (uint32_t)(jp_g[G_PATTERN] & 7u) << 9
             | (uint32_t)jp_pat[jp_g[G_PATTERN] % DR_PATTERNS][row] << 12 | (msg && now < msg_until ? 1u << 30 : 0u);
     }
+    if (msg && now < msg_until) sig ^= (uint32_t)jp_p[P_CUTOFF] << 10;   /* a message that counts */
     if (sig != sh_bottom || (page == PG_SEQ && (now & 0x3FFu) < 20u)) { sh_bottom = sig; draw_bottom(); }
     key_leds();
     if (settings_due && (int32_t)(now - settings_due) >= 0 && quiet(now)) { settings_due = 0; settings_save(); }
