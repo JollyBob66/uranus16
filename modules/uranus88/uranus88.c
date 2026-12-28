@@ -894,12 +894,12 @@ static uint32_t splash_at, splash_touched;      /* the picture stays SPLASH_MS, 
 static uint8_t splash_on;                       /* 1: to be drawn, 2: shown */
 static void splash_draw(void)
 {
-    uint32_t half, x, y;
+    uint32_t at, x, y;                          /* in bands of 80 rows: the host's canvas holds 96 */
     dim_q = ((uint32_t)(jp_g[G_SCREEN] & 7u) + 1u) * 32u;   /* LIGHTS > SCREEN, as the pages */
-    for (half = 0; half < 2u; half++) {
-        D_cv_begin(240, 120, C_BG);
-        for (y = 0; y < 120u; y++) for (x = 0; x < 240u; x++) D_cv_pixel((int32_t)x, (int32_t)y, SPLASH_PAL[SPLASH[(half * 120u + y) * 240u + x]]);
-        H->cv_blit(0, (int32_t)half * 120);
+    for (at = 0; at < 240u; at += 80u) {
+        D_cv_begin(240, 80, C_BG);
+        for (y = 0; y < 80u; y++) for (x = 0; x < 240u; x++) D_cv_pixel((int32_t)x, (int32_t)y, SPLASH_PAL[SPLASH[(at + y) * 240u + x]]);
+        H->cv_blit(0, (int32_t)at);
     }
 }
 #endif
