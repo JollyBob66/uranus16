@@ -1087,9 +1087,7 @@ static void old_slot(uint32_t i, const uint8_t *v, int32_t rev, const uint8_t *n
  * the list, everything else has none */
 static void slot_80(uint32_t i, const uint8_t *v)
 {
-    uint32_t k, same = i < JP_FACTORY;
-    for (k = 0; same && k < NP_RV; k++) if (v[k] != FACTORY[i].p[k]) same = 0;
-    for (k = 0; same && k < JP_NAME; k++) if (v[NP_RV + k] != (uint8_t)FACTORY[i].name[k]) same = 0;
+    uint32_t k, same = i < JP_FACTORY && v[P_REVSEND] == FACTORY[i].p[P_REVSEND] && sound_hash(v, v + NP_RV) == BEFORE_VEL[i];
     for (k = 0; k < NP_RV; k++) lib[i].p[k] = v[k];
     lib[i].p[P_DLYSEND] = same ? FACTORY[i].p[P_DLYSEND] : 0u;
     for (k = 0; k < JP_NAME; k++) lib[i].name[k] = (char)v[NP_RV + k];
@@ -1121,6 +1119,12 @@ static void lib_load(void)
     for (j = 0; j < sizeof FIXED / sizeof FIXED[0]; j++)     /* a factory sound saved as it first was: the corrected one */
         if (sound_hash(lib[FIXED[j].slot].p, (const uint8_t *)lib[FIXED[j].slot].name) == FIXED[j].hash)
             lib[FIXED[j].slot] = FACTORY[FIXED[j].slot];
+    for (j = 0; j < JP_FACTORY; j++)            /* and one from before the VELOCITY was raised; its reverb and delay stay */
+        if (sound_hash(lib[j].p, (const uint8_t *)lib[j].name) == BEFORE_VEL[j]) {
+            uint8_t rv = lib[j].p[P_REVSEND], dl = lib[j].p[P_DLYSEND];
+            lib[j] = FACTORY[j];
+            lib[j].p[P_REVSEND] = rv; lib[j].p[P_DLYSEND] = dl;
+        }
 }
 
 static void library_defaults(void)
