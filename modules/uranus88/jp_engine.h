@@ -568,7 +568,7 @@ static void as_sustain_set(uint8_t on, uint8_t sb)
 #define KQ 64u
 static volatile struct { uint8_t type, a, b; } kq[KQ];
 static volatile uint32_t kq_w, kq_r;
-enum { KE_ON = 1, KE_OFF, KE_SUSTAIN, KE_PANIC, KE_BEND, KE_WHEEL, KE_DRUM, KE_AFTER, KE_TICK, KE_START };
+enum { KE_ON = 1, KE_OFF, KE_SUSTAIN, KE_PANIC, KE_BEND, KE_WHEEL, KE_DRUM, KE_AFTER };
 
 static void key_push(uint8_t type, uint8_t a, uint8_t b)    /* main loop only */
 {
@@ -596,8 +596,34 @@ static uint8_t ck_gated, ck_restart;
  * follow the ticks and not TEMPO; the gate's length, from the ticks' measured spacing. */
 static volatile uint8_t jp_ext;
 static volatile float jp_ext_bpm = 120.0f;
-static uint32_t ext_pending, ext_frames, ext_last;
+static uint32_t ext_pending, ext_frames;
 static float ext_per = 918.75f;                 /* frames a tick (120 BPM) */
+/* The tempo from the clock: over the last four quarters, since a tick is only known to the block it came in (5.8 ms).
+ * Tick by tick it would wander by tens of BPM. A real change (the last quarter 4 % off) starts the measure anew. */
+#define EXT_HIST 96u
+static uint32_t ext_at[EXT_HIST], ext_n;
+static void ext_measure(void)                   /* a tick at ext_frames */
+{
+    uint32_t n = ext_n, span;
+    if (n && ext_frames - ext_at[(n - 1u) % EXT_HIST] > 22050u) n = 0;   /* it had stopped */
+    ext_at[n % EXT_HIST] = ext_frames;
+    if (n >= 2u * EXT_HIST) n -= EXT_HIST;      /* (the same place in the ring) */
+    ext_n = n + 1u;
+    if (n < 6u) return;
+    if (n >= 24u) {
+        float q = (float)(ext_frames - ext_at[(n - 24u) % EXT_HIST]) * (1.0f / 24.0f), d = q / ext_per - 1.0f;
+        if (d > 0.04f || d < -0.04f) {          /* another tempo: from the last quarter on */
+            uint32_t i, from = n - 24u, keep[25];
+            for (i = 0; i < 25u; i++) keep[i] = ext_at[(from + i) % EXT_HIST];
+            for (i = 0; i < 25u; i++) ext_at[i] = keep[i];
+            n = 24u; ext_n = 25u;
+        }
+    }
+    span = n < EXT_HIST - 1u ? n : EXT_HIST - 1u;
+    ext_per = (float)(ext_frames - ext_at[(n - span) % EXT_HIST]) / (float)span;
+    if (ext_per < 100.0f) ext_per = 100.0f;
+    jp_ext_bpm = JP_SR * 2.5f / ext_per;
+}
 static uint8_t ext_cnt, ext_need = 6u, ext_wait;
 static float bend_v, wheel_v, after_v;          /* after_v: aftertouch past its dead zone, 0..1 */
 
@@ -758,10 +784,27 @@ static const float DL_B[2] = {0.10125608f, 0.13333802f}, DL_A1[2] = {-0.77349497
 static float dl_hl[4], dl_hr[4];                /* the last four taps, for the way back to the full rate */
 static float dl_send, dl_lp1, dl_lp2, dl_hp, dl_xf;
 
+/* the tempo the echoes keep. A MIDI clock's: held until it has been another for a while (0.5 % off for a second, or
+ * 6 % for a sixth of one), since each new time is a cross-fade in the sound */
+static float dl_bpm;
+static uint32_t dl_off;
+static float dl_tempo(void)
+{
+    float b, d;
+    if (!jp_ext) { dl_bpm = 0.0f; return 40.0f + (float)jp_g[G_TEMPO]; }
+    b = jp_ext_bpm;
+    if (dl_bpm <= 0.0f) { dl_bpm = b; dl_off = 0; }
+    d = b / dl_bpm - 1.0f;
+    if (d < 0.0f) d = -d;
+    dl_off = d > 0.06f ? dl_off + 6u : d > 0.005f ? dl_off + 1u : 0u;
+    if (dl_off >= 172u) { dl_bpm = b; dl_off = 0; }
+    return dl_bpm;
+}
+
 static uint32_t dl_time(void)                   /* the note value in half-rate samples; too long for the line: halved */
 {
     static const float BEATS[DL_TIMES] = {0.125f, 0.25f, 0.3333333f, 0.375f, 0.5f, 0.6666667f, 0.75f, 1.0f};
-    float bpm = jp_ext ? jp_ext_bpm : 40.0f + (float)jp_g[G_TEMPO], t;
+    float bpm = dl_tempo(), t;
     if (bpm < 20.0f) bpm = 20.0f;
     t = JP_SR * 0.5f * 60.0f / bpm * BEATS[jp_g[G_DLYTIME] % DL_TIMES];
     while (t > (float)(DL_LN / 2u - 1u)) t *= 0.5f;
@@ -1094,8 +1137,6 @@ static uint32_t eng_prologue(uint32_t n)
         case KE_SUSTAIN: as_sustain_set(a, 0); break;
         case KE_BEND: bend_v = ((float)((int32_t)a << 7 | b) - 8192.0f) * (1.0f / 8192.0f); break;
         case KE_WHEEL: wheel_v = (float)a * (1.0f / 127.0f); break;
-        case KE_TICK: ext_pending++; break;
-        case KE_START: ext_wait = 1; ext_pending = 0; break;
         case KE_AFTER: after_v = a > 72u ? (float)(a - 72u) * (1.0f / 55.0f) : 0.0f; break;   /* only a hard press */
         case KE_DRUM: dr_trigger(a, (float)b * (1.0f / 127.0f), 0); break;
         case KE_PANIC:
@@ -1131,10 +1172,8 @@ static uint32_t eng_prologue(uint32_t n)
     if (jp_ext) {                               /* MIDI clock: a step on every sixth tick (at the block's start) */
         uint32_t run = jp_seq_play || (jp_arp_on && ar_n);
         while (ext_pending) {
-            uint32_t dt = ext_frames - ext_last;
             ext_pending--;
-            ext_last = ext_frames;
-            if (dt > 0u && dt < 22050u) { ext_per += ((float)dt - ext_per) * 0.08f; jp_ext_bpm = JP_SR * 2.5f / ext_per; }
+            ext_measure();
             if (!run) continue;
             if (ck_restart || ext_wait) {       /* START, the transport, the arp's first note: on this tick */
                 ck_restart = ext_wait = 0; ck_pos = 0.0f; ar_pos = 0; ext_cnt = 0;

@@ -147,7 +147,9 @@ static uint8_t save_mode, save_to;
 static uint8_t rec_pos, rec_len;
 static uint8_t key_note[27];
 static uint8_t cc1, press_max;
-static uint32_t settings_due, msg_until, touched, clk_ms;   /* clk_ms: the last MIDI clock tick */   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
+static volatile uint8_t leds_due;               /* the transport changed in the audio interrupt: the lights, in draw() */
+static volatile uint32_t clk_ms;                /* the last MIDI clock tick (written in the audio interrupt) */
+static uint32_t settings_due, msg_until, touched;   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
 static const char *msg;
 
 #define SET_MAGIC 0x4A503840u                   /* "JP8@": + DELAY */
@@ -532,12 +534,14 @@ static void ui(uint32_t ev, int32_t arg)
 /* ------------------------------------------------------------------------------------------------ MIDI */
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
-    if (st >= 0xF8u) {                          /* MIDI clock and transport (USB, BLE): follow them */
+    if (st >= 0xF8u) {                          /* MIDI clock and transport: follow them. HB_F_MIDI_RT: these come in the
+                                                 * audio interrupt, just before render(), so straight to the engine; the
+                                                 * panel's lights wait for draw() */
         switch (st) {
-        case 0xF8u: clk_ms = H->ms(); jp_ext = 1; key_push(KE_TICK, 0, 0); break;
-        case 0xFAu: clk_ms = H->ms(); jp_ext = 1; key_push(KE_START, 0, 0); jp_seq_play = 1; leds(); break;
-        case 0xFBu: jp_seq_play = 1; leds(); break;
-        case 0xFCu: jp_seq_play = 0; leds(); break;
+        case 0xF8u: clk_ms = H->ms(); if (!jp_ext) ext_n = 0; jp_ext = 1; ext_pending++; break;
+        case 0xFAu: clk_ms = H->ms(); if (!jp_ext) ext_n = 0; jp_ext = 1; ext_wait = 1; ext_pending = 0; jp_seq_play = 1; leds_due = 1; break;
+        case 0xFBu: jp_seq_play = 1; leds_due = 1; break;
+        case 0xFCu: jp_seq_play = 0; leds_due = 1; break;
         default: break;
         }
         return;
@@ -918,7 +922,8 @@ static void draw(uint32_t full)
     static uint8_t btnlt_shown = 0xFFu;
     static const uint32_t DIM_MS[4] = {0u, 60000u, 300000u, 900000u};
     uint32_t sig, now = H->ms(), j, q = ((uint32_t)(jp_g[G_SCREEN] & 7u) + 1u) * 32u;
-    if (jp_ext && now - clk_ms > 500u) jp_ext = 0;   /* the clock stopped coming: TEMPO again */
+    if (leds_due) { leds_due = 0; leds(); }
+    if (jp_ext && (int32_t)(now - clk_ms) > 500) jp_ext = 0;   /* the clock stopped coming: TEMPO again */
     if (jp_g[G_DIM] & 3u && now - touched > DIM_MS[jp_g[G_DIM] & 3u] && q > 32u) q = 32u;   /* idle: the lowest */
     if (q != dim_q) { dim_q = q; full = 1; }    /* every colour changes: all of it again */
     if (jp_g[G_BTNLT] != btnlt_shown) { btnlt_shown = jp_g[G_BTNLT]; leds(); }
@@ -1145,4 +1150,4 @@ static void release(void)
     after_v = 0.0f;
 }
 
-HB_DESC = {HB_ABI, "URANUS 16", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL, midi};
+HB_DESC = {HB_ABI, "URANUS 16", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_MIDI_RT, midi};
