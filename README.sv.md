@@ -26,6 +26,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Intervall på VCO-2** (en kvart eller kvint från VCO-1) och en **omvänd ENV-1** till filtret (−ENV-1), för de klassiska kvinterna och bakvända svepen.
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
 - **Reverb** (fanns inte på originalet): ROOM, HALL eller PLATE, med TIME och TONE. Hur mycket varje ljud får (AMOUNT) sparas med ljudet: inget på baserna, mer på pads och klockor.
+- **LOW COMP**, sist före utgången: lyfter basen och håller i den, med en GAIN-ratt, en nål som visar hur hårt den jobbar och ett val om trummorna ska gå genom den. Avstängd tills du vrider upp den.
 - **Arpeggiator**: UP, DOWN, U&D och RANDOM över 1–4 oktaver, med HOLD.
 - **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
@@ -90,7 +91,7 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 | SEL | VCF › VCF MOD › VCA/KEY |
 | ENV | ENV-1 / ENV-2 |
 | LFO | LFO |
-| FX | CHORUS, tryck igen för REVERB (chorusläget är ratt 1) |
+| FX | CHORUS, sedan REVERB, sedan LOW COMP |
 | GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
@@ -119,7 +120,7 @@ Kompilatorn för chippet (JieLi:s clang) finns bara för Linux x86-64. GitHub by
 
 ## Status
 
-Testad på en riktig FM-1: alla 16 röster med chorus på en stor pad ligger runt 40 % CPU (siffran syns på skärmens nedersta rad). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Firmwaren är bara provad på FM-1:or med det äldre flashchippet.
+Testad på en riktig FM-1: när man hamrar på allt vad det går, med reverben på, toppar den på 47 % CPU (siffran syns på skärmens nedersta rad). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Firmwaren är bara provad på FM-1:or med det äldre flashchippet.
 
 ## Tack
 
