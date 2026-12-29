@@ -25,7 +25,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Two ADSRs**, with key follow on the times. ENV-2 drives the VCA.
 - **LFO**: triangle, saw, square and random, with a per-voice delay and VCA modulation (tremolo).
 - **ANALOG**: pitch and filter drift a little differently in every voice.
-- **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento.
+- **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento. In UNISON and SOLO keys that overlap play legato; **UNI TR** and **SOLO TR** are the same with an attack on every key.
 - **VCO-2 intervals** (a fourth or a fifth from VCO-1) and an **inverted ENV-1** for the filter (−ENV-1), for the classic fifths and reversed sweeps.
 - **Stereo chorus**, BBD style, modes I, II and I+II.
 - **Delay** in time with the tempo or the MIDI clock (not on the original): 1/32 to 1/4 with triplets and dotted notes, in the centre or ping-pong, darker with every repeat. Its AMOUNT is saved with the sound.
