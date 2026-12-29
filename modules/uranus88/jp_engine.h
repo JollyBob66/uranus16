@@ -108,7 +108,7 @@ typedef struct {
 typedef struct {
     float tune, bend, wheel;
     float lfo_vco, env_vco, xmod, pw, pwm_lfo, pwm_env, pwm_man;
-    uint8_t w1, w2, dest, sync, slope, vcfenv, nv, pad;
+    uint8_t w1, w2, dest, sync, slope, vcfenv, nv, uni;   /* uni: UNISON */
     float r1, r2, fine;
     float m1, m2, hp_k, level;
     float cut, res_k, comp, envmod, vcflfo, keyflw, vcfvel;
@@ -170,7 +170,13 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
     if (v->e2 < 0.001f) {                       /* a fresh start: the oscillators where an analog voice might be */
         v->p1 = (float)(jp_rand() >> 9) * (1.0f / 8388608.0f);
         v->p2 = (float)(jp_rand() >> 9) * (1.0f / 8388608.0f);
-        if (c->a2t < 0.012f && e->uni == 0.0f && v->note < 72u) {   /* a quick low note: from where the waves cross zero, */
+        if (c->uni) {                           /* UNISON: every voice from its own place (all from one, they would add up */
+            uint32_t i = (uint32_t)(v - jv), q = i * i * 128u / JP_NV;      /* to one voice 16 times as loud), spread as */
+            v->p1 = (float)(q & 255u) * (1.0f / 256.0f);        /* squares: every overtone adds up alike, every note too */
+            v->p2 = (float)((q + 16u * i + 90u) & 255u) * (1.0f / 256.0f);
+            v->s1 = v->s2 = v->s3 = v->s4 = v->hpz = 0.0f;
+            v->clean = 1;
+        } else if (c->a2t < 0.012f && e->uni == 0.0f && v->note < 72u) {   /* a quick low note: from where the waves cross zero, */
             v->p1 = c->w1 == W1_TRI ? 0.75f : c->w1 == W1_SAW ? 0.5f : 0.0f;   /* rising (a pulse: its high half, so */
             v->p2 = c->w2 == W2_PULSE ? 0.0f : 0.5f;            /* that it adds to a saw), and an empty filter: no click, */
                                                                 /* and every note starts alike */
@@ -1000,7 +1006,8 @@ static void derive(uint32_t L, uint32_t nsb)
     c->hp_k = q[P_HPF] > 0.5f ? 1.0f - jp_exp2(-1.442695f * 6.2831853f * 15.0f * jp_exp2(q[P_HPF] * (6.5f / 127.0f)) / JP_SR) : 0.0f;
     x = q[P_LEVEL] * (1.0f / 127.0f); c->level = x * x * 0.42f;
     if (p[P_ASSIGN] == AS_SOLO) c->level *= 2.0f;        /* one voice as loud as a chord */
-    else if (p[P_ASSIGN] == AS_UNISON) c->level *= 0.9f;
+    else if (p[P_ASSIGN] == AS_UNISON) c->level *= 0.68f;   /* and unison as loud as SOLO */
+    c->uni = p[P_ASSIGN] == AS_UNISON ? 1u : 0u;
     c->cut = q[P_CUTOFF] * (10.0f / 127.0f);
     x = q[P_RES] * (1.0f / 127.0f); c->res_k = 4.15f * x * (0.45f + 0.55f * x);
     c->comp = 0.35f;
