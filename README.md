@@ -4,7 +4,7 @@
 
 **[Play it in the browser](https://jollybob66.github.io/uranus16/)** · **[Cheat sheet](https://jollybob66.github.io/uranus16/cheatsheet.html)** (two printable pages)
 
-A firmware for the **M-VAVE FM-1** that turns it into a sixteen-voice analog-style polysynth in the spirit of the great 1981 flagship. It is built on [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) and [Dinghy](https://github.com/zvenson/dinghy) (zvenson). It installs in two ways:
+A firmware for the **M-VAVE FM-1** that turns it into a sixteen-voice analog-style polysynth in the spirit of the 1981 Roland Jupiter-8. It is built on [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) and [Dinghy](https://github.com/zvenson/dinghy) (zvenson). It installs in two ways:
 
 - as a **firmware of its own** (`uranus16.fwsc`): the whole FM-1 becomes a URANUS 16, or
 - as a **module** (`uranus88.dock`) in fm1-dock, beside its other synths.
