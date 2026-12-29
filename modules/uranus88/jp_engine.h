@@ -82,7 +82,7 @@ typedef struct {
     uint8_t sb, type, note, vel, from, layer;
     float uni, vlev;                            /* ON / LEGATO: the voice's detune (semitones) and level */
 } jp_vev_t;
-enum { EV_ON = 1, EV_OFF, EV_LEGATO };
+enum { EV_ON = 1, EV_OFF, EV_LEGATO, EV_TRIG };     /* TRIG: LEGATO with a new attack */
 
 typedef struct {
     /* logical state: what the events queued so far leave (the key assign's view) */
@@ -156,9 +156,14 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
     v->vlev = e->vlev;
     c = &jcl[v->layer];
     v->target = (float)e->note;
-    if (e->type == EV_LEGATO && v->gate) {
+    if (e->type != EV_ON && v->gate) {          /* on from the note before: its pitch and its envelopes go on */
         if (c->glide_k >= 1.0f) v->pitch = v->target;
         v->note = e->note;
+        if (e->type == EV_TRIG) {               /* (UNI TR, SOLO TR: with an attack of its own) */
+            v->vel = (float)e->vel * (1.0f / 127.0f);
+            v->st1 = v->st2 = 1;
+            v->fade = c->delay_k < 1.0f ? 0.0f : 1.0f;
+        }
         return;
     }
     v->pitch = (c->glide_k < 1.0f && e->from < 128u) ? (float)e->from : v->target;
@@ -355,8 +360,9 @@ typedef struct {
     uint8_t stack[16], nstack, last, mode, nv;
     uint8_t vl[JP_NV];                          /* its voices */
     uint8_t held[16], sus[16];                  /* bitmaps of 128 notes */
+    uint8_t trig;                               /* UNI TR, SOLO TR: each key its own attack */
 } jp_layer_t;
-static jp_layer_t LA[2] = {{0, {0}, 0, 255, 255, 8, {0}, {0}, {0}}, {0, {0}, 0, 255, 255, 0, {0}, {0}, {0}}};
+static jp_layer_t LA[2] = {{0, {0}, 0, 255, 255, 8, {0}, {0}, {0}, 0}, {0, {0}, 0, 255, 255, 0, {0}, {0}, {0}, 0}};
 static uint32_t as_age;
 static uint8_t as_sustain, as_km = 255, as_split;
 static int8_t as_lowoff;
@@ -386,7 +392,7 @@ static const int8_t CHORDS_IV[14][4] = {
     {0, 5, 7, 10}, {0, 4, 7, 11}, {0, 4, 8, -1}, {0, 3, 6, -1}, {0, 3, 6, 10}, {0, 3, 7, 11}, {0, 4, 6, 11}};
 static float la_depth(uint32_t L) { return (float)lay_p(L)[P_VDEPTH] * (1.0f / 127.0f); }
 
-static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel)
+static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel, uint8_t on)   /* on: how it joins a note held */
 {
     jp_layer_t *a = &LA[L];
     float d = la_depth(L);
@@ -399,7 +405,7 @@ static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel)
             int32_t n = (int32_t)note - 12 * (int32_t)i;
             float lv = i == 0u ? 1.0f : i == 1u ? (d * 2.0f > 1.0f ? 1.0f : d * 2.0f) : d * 2.0f - 1.0f;
             if (n < 0) n += 12;
-            vev2(v, L, sb, v->lgate ? EV_LEGATO : EV_ON, (uint8_t)n, vel, note, 0.0f, lv);
+            vev2(v, L, sb, v->lgate ? on : EV_ON, (uint8_t)n, vel, note, 0.0f, lv);
         }
         for (; i < a->nv; i++)                  /* subs turned down: their voices let go */
             if (jv[a->vl[i]].lgate) vev(&jv[a->vl[i]], L, sb, EV_OFF, jv[a->vl[i]].lnote, 0);
@@ -411,7 +417,7 @@ static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel)
         for (i = 0; i < nv; i++) {
             jp_voice_t *v = &jv[a->vl[i]];
             float u = nv > 1u ? d * 0.5f * ((float)i - 0.5f * (float)(nv - 1u)) / (0.5f * (float)(nv - 1u)) : 0.0f;
-            vev2(v, L, sb, v->lgate ? EV_LEGATO : EV_ON, note, vel, note, u, lv);
+            vev2(v, L, sb, v->lgate ? on : EV_ON, note, vel, note, u, lv);
         }
     }
 }
@@ -447,7 +453,7 @@ static void la_on(uint32_t L, uint8_t note, uint8_t vel, uint8_t sb)
         if (i < a->nstack) { for (; i + 1u < a->nstack; i++) a->stack[i] = a->stack[i + 1u]; a->nstack--; }
         if (a->nstack >= 16u) { for (i = 0; i < 15u; i++) a->stack[i] = a->stack[i + 1u]; a->nstack = 15; }
         a->stack[a->nstack++] = note;
-        la_mono_play(L, sb, note, vel);
+        la_mono_play(L, sb, note, vel, a->trig ? EV_TRIG : EV_LEGATO);
         a->last = note;
         return;
     }
@@ -497,7 +503,7 @@ static void la_off(uint32_t L, uint8_t note, uint8_t sb)
             for (i = 0; i < JP_NV; i++)
                 if (jv[i].lgate && jv[i].llayer == L) vev(&jv[i], L, sb, EV_OFF, jv[i].lnote, 0);
         } else if (top) {
-            la_mono_play(L, sb, a->stack[a->nstack - 1u], 100);
+            la_mono_play(L, sb, a->stack[a->nstack - 1u], 100, EV_LEGATO);     /* back to a key still held: no attack */
             a->last = a->stack[a->nstack - 1u];
         }
         return;
@@ -1005,9 +1011,9 @@ static void derive(uint32_t L, uint32_t nsb)
     c->m2 = q[P_MIX2] * (0.8f / 127.0f);
     c->hp_k = q[P_HPF] > 0.5f ? 1.0f - jp_exp2(-1.442695f * 6.2831853f * 15.0f * jp_exp2(q[P_HPF] * (6.5f / 127.0f)) / JP_SR) : 0.0f;
     x = q[P_LEVEL] * (1.0f / 127.0f); c->level = x * x * 0.42f;
-    if (p[P_ASSIGN] == AS_SOLO) c->level *= 2.0f;        /* one voice as loud as a chord */
-    else if (p[P_ASSIGN] == AS_UNISON) c->level *= 0.68f;   /* and unison as loud as SOLO */
-    c->uni = p[P_ASSIGN] == AS_UNISON ? 1u : 0u;
+    if (as_base(p[P_ASSIGN]) == AS_SOLO) c->level *= 2.0f;        /* one voice as loud as a chord */
+    else if (as_base(p[P_ASSIGN]) == AS_UNISON) c->level *= 0.68f;   /* and unison as loud as SOLO */
+    c->uni = as_base(p[P_ASSIGN]) == AS_UNISON ? 1u : 0u;
     c->cut = q[P_CUTOFF] * (10.0f / 127.0f);
     x = q[P_RES] * (1.0f / 127.0f); c->res_k = 4.15f * x * (0.45f + 0.55f * x);
     c->comp = 0.35f;
@@ -1079,7 +1085,7 @@ static void eng_init(void)
 static uint32_t eng_prologue(uint32_t n)
 {
     uint32_t nsb = n / JP_SUB, sb, i, L;
-    uint8_t mode = jp_p[P_ASSIGN] <= AS_CHORD ? jp_p[P_ASSIGN] : AS_POLY1, km = jp_g[G_KEYMODE] <= KM_DUAL ? jp_g[G_KEYMODE] : KM_WHOLE;
+    uint8_t mode = as_base(jp_p[P_ASSIGN]), km = jp_g[G_KEYMODE] <= KM_DUAL ? jp_g[G_KEYMODE] : KM_WHOLE;
     uint8_t nv;
 
     /* the voices allowed: the setting, or (AUTO) what the load allows */
@@ -1105,7 +1111,8 @@ static uint32_t eng_prologue(uint32_t n)
         for (i = 0; i < nv; i++) LA[i & 1u].vl[i / 2u] = ORDER[i];
     }
     for (L = 0; L < 2u; L++) {
-        uint8_t m = lay_p(L)[P_ASSIGN] <= AS_CHORD ? lay_p(L)[P_ASSIGN] : AS_POLY1;
+        uint8_t m = as_base(lay_p(L)[P_ASSIGN]);
+        LA[L].trig = lay_p(L)[P_ASSIGN] == AS_UNI_TR || lay_p(L)[P_ASSIGN] == AS_SOLO_TR;
         if (m != LA[L].mode) {
             uint32_t j;
             for (j = 0; j < JP_NV; j++)

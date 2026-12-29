@@ -72,7 +72,7 @@ static const char *const N_SLOPE[] = {"24 DB", "12 DB"};
 static const char *const N_ENVSEL[] = {"ENV-1", "ENV-2", "-ENV-1"};
 static const char *const N_LW[] = {"TRI", "SAW", "SQR", "RAND"};
 static const char *const N_CH[] = {"OFF", "I", "II", "I+II"};
-static const char *const N_AS[] = {"POLY1", "POLY2", "UNISON", "SOLO", "CHORD"};
+static const char *const N_AS[] = {"POLY1", "POLY2", "UNISON", "SOLO", "CHORD", "UNI TR", "SOLO TR"};
 static const char *const N_CHORD[14] = {"5TH", "SUS2", "M", "MAJ", "SUS4", "M7", "7", "7SUS4", "MAJ7", "AUG", "DIM",
                                         "M7B5", "MMAJ7", "MAJ7B5"};
 static const char *const N_AR[] = {"UP", "DOWN", "U&D", "RAND"};
@@ -113,7 +113,7 @@ static const jp_page_t PAGES[NPAGES] = {
                          {0, P_CHRATE, 127, K_PM, "RATE", 0}, {0, P_CHMIX, 127, K_10, "MIX", 0}}},
     {"VCA / KEYBOARD", CO_WHITE, {{0, P_VCAVEL, 127, K_10, "VELO", 0}, {0, P_ENVKF, 127, K_10, "ENV KEY", 0},
                                   {0, P_PORTA, 127, K_10, "PORTA", 0}, {0, P_ANALOG, 127, K_10, "ANALOG", 0}}},
-    {"KEY ASSIGN", CO_WHITE, {{0, P_ASSIGN, 4, K_ENUM, "MODE", N_AS}, {0, P_VDEPTH, 127, K_VDEPTH, "V.DEPTH", 0},
+    {"KEY ASSIGN", CO_WHITE, {{0, P_ASSIGN, 6, K_ENUM, "MODE", N_AS}, {0, P_VDEPTH, 127, K_VDEPTH, "V.DEPTH", 0},
                               {0, P_BEND, 12, K_INT0, "BEND", 0}, {0, P_WHEEL, 127, K_10, "MOD WHL", 0}}},
     {"ARPEGGIO", CO_BLUE, {{1, G_ARPMODE, 3, K_ENUM, "MODE", N_AR}, {1, G_ARPRANGE, 3, K_INT1, "RANGE", 0},
                            {1, G_TEMPO, 200, K_BPM, "TEMPO", 0}, {1, G_HOLD, 1, K_ENUM, "HOLD", N_ONOFF}}},
@@ -663,7 +663,7 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
         break;
     }
     case K_VDEPTH: {                            /* what VOICE DEPTH does in this KEY ASSIGN mode */
-        uint32_t m = jp_p[P_ASSIGN];
+        uint32_t m = as_base(jp_p[P_ASSIGN]);
         if (m == AS_CHORD) { put(b, N_CHORD[(uint32_t)v * 14u / 128u]); break; }
         if (m == AS_UNISON) { b = put_u(b, ((uint32_t)v * 50u + 63u) / 127u); put(b, " CENT"); break; }
         if (!v) { put(b, "OFF"); break; }
@@ -756,7 +756,7 @@ static uint32_t sh_patch = ~0u, sh_page = ~0u, sh_vals = ~0u, sh_status = ~0u, s
 static void draw_patch(void)
 {
     char b[24], *e;
-    const char *as = N_AS[jp_p[P_ASSIGN] <= AS_CHORD ? jp_p[P_ASSIGN] : 0u];
+    const char *as = N_AS[jp_p[P_ASSIGN] <= AS_SOLO_TR ? jp_p[P_ASSIGN] : 0u];
     uint32_t show = save_mode ? save_to : cur;
     show++;                                     /* 1..256 on three LED digits, the leading zeros dark */
     seg_digit(12, 31, show >= 100u ? show / 100u : 10u);

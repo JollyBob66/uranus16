@@ -48,7 +48,11 @@ enum { CH_OFF, CH_I, CH_II, CH_I_II };
 enum { RV_OFF, RV_ROOM, RV_HALL, RV_PLATE };
 enum { DL_CENTER, DL_PONG };
 #define DL_TIMES 8
-enum { AS_POLY1, AS_POLY2, AS_UNISON, AS_SOLO, AS_CHORD };
+enum { AS_POLY1, AS_POLY2, AS_UNISON, AS_SOLO, AS_CHORD, AS_UNI_TR, AS_SOLO_TR };  /* TR: every key its own attack */
+static inline uint8_t as_base(uint8_t m)        /* UNI TR is a UNISON and SOLO TR a SOLO, but for that */
+{
+    return m == AS_UNI_TR ? AS_UNISON : m == AS_SOLO_TR ? AS_SOLO : m > AS_SOLO_TR ? AS_POLY1 : m;
+}
 enum { AR_UP, AR_DOWN, AR_UPDOWN, AR_RANDOM };
 enum { VO_AUTO, VO_8, VO_12, VO_16 };
 enum { PM_BOTH, PM_DRUMS, PM_SEQ };             /* what PLAY runs */
