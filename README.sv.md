@@ -44,7 +44,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 
 ## Ljuden
 
-Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de ljudtyper som originalet från 1981 levererades med, justerade genom att mäta ljusstyrka, filterrörelse och attack mot inspelningar av instrumentet. Inga av tillverkarens egna inställningar används, och ljuden har ingen chorus eftersom originalet saknade det.
+Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de ljudtyper som originalet från 1981 levererades med, justerade genom att mäta ljudstyrka, filterrörelse och attack mot inspelningar av instrumentet. Inga av tillverkarens egna inställningar används, och ljuden har ingen chorus eftersom originalet saknade det.
 
 | Platser | Grupp | Ljud |
 | --- | --- | --- |
