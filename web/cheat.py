@@ -103,7 +103,7 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 <div><h2>Playing and recording</h2>
 <p><kbd>ARP</kbd> turns the arpeggiator on and off. <kbd>PLAY</kbd> runs the sequencer and the drums.</p>
 <p><kbd>REC</kbd> records track 1 step by step: a key is a step, <kbd>SEL</kbd> a rest, <kbd>EDIT</kbd> a tie. <kbd>REC</kbd> again: track 2, which plays the LOWER sound. Once more: done.</p>
-<p><b>VOICE DEPTH</b> (<kbd>GLO</kbd>, knob 2) fattens the sound. POLY: a 2nd, then a 3rd detuned voice. SOLO: sub octaves. UNISON: wider. CHORD: picks one of 14 chords.</p>
+<p><b>VOICE DEPTH</b> (<kbd>GLO</kbd>, knob 2) fattens the sound. POLY: a 2nd, then a 3rd detuned voice. SOLO: sub octaves. UNISON: wider. CHORD: 14 chords. (TR modes: every key attacks.)</p>
 <p><b>Two sounds:</b> KEY MODE, SPLIT or DUAL, eight voices each.</p></div>
 <div><h2>MIDI</h2>
 <p>Program change picks sounds 1–128; after CC 0 = 1 it picks 129–256.</p>
