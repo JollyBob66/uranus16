@@ -1133,9 +1133,11 @@ static void lib_load(void)
             lib[j] = FACTORY[j];
             lib[j].p[P_REVSEND] = rv; lib[j].p[P_DLYSEND] = dl;
         }
-    for (j = 0; j < sizeof BEFORE_UNI / sizeof BEFORE_UNI[0]; j++) {     /* a UNISON sound of 1.0: its new level */
+    for (j = 0; j < sizeof BEFORE_UNI / sizeof BEFORE_UNI[0]; j++) {     /* one changed since 1.0: its new level and key mode */
         jp_patch_t *q = &lib[BEFORE_UNI[j].slot];
-        if (sound_hash(q->p, (const uint8_t *)q->name) == BEFORE_UNI[j].hash) q->p[P_LEVEL] = FACTORY[BEFORE_UNI[j].slot].p[P_LEVEL];
+        if (sound_hash(q->p, (const uint8_t *)q->name) == BEFORE_UNI[j].hash) {
+            q->p[P_LEVEL] = FACTORY[BEFORE_UNI[j].slot].p[P_LEVEL]; q->p[P_ASSIGN] = FACTORY[BEFORE_UNI[j].slot].p[P_ASSIGN];
+        }
     }
 }
 
