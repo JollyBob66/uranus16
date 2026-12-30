@@ -1223,6 +1223,8 @@ static void lib_load(void)
     }
     for (j = JP_LIST_1_0; j < JP_FACTORY; j++)  /* a library saved before the list grew: the new sounds, in slots still free */
         if (slot_free(j)) lib[j] = FACTORY[j];
+    for (j = 81; j < 83u; j++)                  /* test builds before 1.0.3 had two more: free again, unless changed */
+        if (sound_hash(lib[j].p, (const uint8_t *)lib[j].name) == (j == 81u ? 0x6F2Au : 0xB53Du)) user_patch(&lib[j], j);
 }
 
 static void library_defaults(void)
