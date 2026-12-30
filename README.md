@@ -74,6 +74,7 @@ The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in th
 - **Connect the FM-1** by USB (Chrome or Edge). What you turn on the screen turns on the synth, and the other way round. The name follows too, and a sound you choose with PRESETS opens in the editor.
 - **To keep a sound on the FM-1**, press SAVE twice. A new sound shows `---` until then, and SAVE suggests the first free slot, or the slot that already has its name. PRESETS chooses another.
 - **Your library** is kept in that browser. **Back up mine** saves all of it in one file. A single sound can be saved as a file or sent as a link.
+- **All sounds saved on the FM-1** can be kept in a file: open **Library** and press **Back up all sounds** (by USB, in Chrome or Edge). **Restore from file** shows which slots will change before anything is written, and first makes a file of the FM-1 as it is. It works with every version since 1.0. Sequences, drum patterns and settings are not in the file.
 - REVERB, DELAY and LOW COMP have settings that all sounds share. Those are on the FM-1 only.
 
 ## MIDI
@@ -125,7 +126,7 @@ The CC value 0–127 is scaled to the knob's range, so CC 14, for example, choos
 
 Safety nets from fm1-dock:
 - Hold **OCT−** while switching the FM-1 on to start the USB rescue, where any firmware can be installed.
-- [The Firmware Hub](https://thefirmwarehub.com/#official) takes you back to the original V15. Your URANUS 16 sounds are saved where V15 keeps its 128 voices, so V15's preset names may then look like nonsense, and its own *Reset Patches* does not help. M-VAVE's [FM1 Workbench](https://open.m-vave.com/fm1-workbench) puts them right (Chrome, *Device update* › *Restore factory voices*, with V15 running). **That overwrites your own URANUS 16 sounds, so make a full backup first.**
+- [The Firmware Hub](https://thefirmwarehub.com/#official) takes you back to the original V15. Your URANUS 16 sounds are saved where V15 keeps its 128 voices, so V15's preset names may then look like nonsense, and its own *Reset Patches* does not help. M-VAVE's [FM1 Workbench](https://open.m-vave.com/fm1-workbench) puts them right (Chrome, *Device update* › *Restore factory voices*, with V15 running). **That overwrites your own URANUS 16 sounds, so save them first, with Back up all sounds in the [sound editor](https://jollybob66.github.io/uranus16/editor.html).** That needs URANUS 16 on the FM-1: do it before you go back to V15. If V15 is already on it, install URANUS 16 again, back up, and then go back.
 - URANUS 16 does not read other firmwares' sounds, projects or samples.
 - The battery is at the top right: three bars, two, one, and red with LOW BATTERY when it is time to charge. While charging it shows more than the battery holds. Charge the FM-1 before you install anything.
 

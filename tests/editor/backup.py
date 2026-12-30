@@ -1,0 +1,153 @@
+# The FM-1's own sounds in a file, and back. The FM-1 is fm1-dock's simulated one (docs/demo.js), which answers the bank commands
+# as its dock.c does; the files are checked with fm1-dock's own tools/hbdeploy.py. In two halves that can go at the same time:
+#   backup.py (the file, back up, put back)    backup.py lost (what gets lost, or is pressed, on the way)
+import datetime,functools,http.server,json,os,struct,sys,threading,zlib
+from playwright.sync_api import sync_playwright
+LOST=sys.argv[1:]==['lost']; PORT=8126+LOST; T='build/editor/%s-'%('lost' if LOST else 'backup')      # (a port and files of its own)
+DOCK=os.environ.get('FM1_DOCK','fm1-dock'); sys.path.insert(0,DOCK+'/tools'); import hbdeploy as hb
+class H(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self,p): return DOCK+p[5:].split('?')[0] if p.startswith('/dock/') else super().translate_path(p)
+    def log_message(self,*a): pass
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',PORT),functools.partial(H,directory='site')); threading.Thread(target=srv.serve_forever,daemon=True).start()
+bad=[]
+def ck(c,t): print(("ok   " if c else "FAIL ")+t); c or bad.append(t)
+U='http://127.0.0.1:%d/editor.html'%PORT; NAME='URANUS 16'; os.makedirs('build/editor',exist_ok=True)
+def put(p,b): open(T+p,'wb').write(b); return T+p
+def hbk(*banks,name=NAME,version=1): return hb.hbk_pack([dict(name=name,idx=i,version=version,data=d) for i,d in banks])
+
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); errs=[]
+    def page(**kw):
+        c=b.new_context(viewport={'width':1440,'height':900},accept_downloads=True,**kw); g=c.new_page(); g.set_default_timeout(8000); g.on('pageerror',lambda e:errs.append(str(e))); return g
+    g=page(); g.goto(U); g.wait_for_function('window.uranusEd')
+    # ---- a bank as the synth stores it, from the firmware in the page: slots 1..128, 129..256
+    lib=g.evaluate('''()=>{const x=uranusEd.x,o=[];for(let i=0;i<256;i++)o.push([...new Uint8Array(x.memory.buffer,x.jp_slot(i),62)]);return o}''')
+    MAGIC=0x4A50424F
+    def bank(k,own={}):                             # own: {slot (from 1): (name, {value's place: value})}
+        s=[bytes(v) for v in lib[k*128:k*128+128]]
+        for no,(name,vals) in own.items():
+            v=bytearray(s[no-1-k*128]); v[50:62]=name.encode().ljust(12,b'\0')
+            for i,x in vals.items(): v[i]=x
+            s[no-1-k*128]=bytes(v)
+        return struct.pack('<I',MAGIC)+b''.join(s)
+    A=bank(0,{90:('EGEN LEAD',{0:2}),91:('MIN BAS',{1:1})}); B=bank(1,{200:('LJUD 200',{3:9})})
+    ck(len(A)==7940,'en bank är 7940 byte')
+    # ---- the file
+    J=lambda s,*a:g.evaluate(s,*a)
+    js='''([banks])=>[...FM1Bank.pack(banks.map(([idx,d])=>({idx,version:1,data:Uint8Array.from(d)})))]'''
+    ck(bytes(J(js,[[[0,list(A)],[1,list(B)]]]))==hbk((0,A),(1,B)),'filen är byte för byte som fm1-docks egen')
+    un='''d=>{try{return FM1Bank.unpack(Uint8Array.from(d)).map(b=>[b.idx,b.version,[...b.data]])}catch(e){return e.message}}'''
+    ck(J(un,list(hbk((0,A),(1,B))))==[[0,1,list(A)],[1,1,list(B)]],'och läses tillbaka lika')
+    mix=hb.hbk_pack([dict(name='CS-1',idx=0,version=3,data=b'abc'),dict(name=NAME,idx=1,version=1,data=B)])
+    ck(J(un,list(mix))==[[1,1,list(B)]],'andra syntars banker i samma fil hoppas över')
+    f=bytearray(hbk((0,A))); f[500]^=1
+    for t,d,w in (('trasig byte',f,'damaged'),('avklippt',hbk((0,A))[:4000],'damaged'),('avklippt huvud',hbk((0,A))[:30],'damaged'),('format 2',b'HBKF\2\0'+hbk((0,A))[6:],'newer'),
+                  ('annan synt',hbk((0,A),name='CS-1'),'no URANUS 16'),('inte en backup',b'{"format":"uranus16-sound"}','not a backup'),('tom',b'','not a backup')):
+        m=J(un,list(d)); ck(isinstance(m,str) and w in m,'%s avvisas: %s'%(t,m if isinstance(m,str) else 'NEJ'))
+    kn=lambda d:J('d=>FM1Bank.known(Uint8Array.from(d))',list(d))
+    ck(kn(A) and not kn(A[:-1]) and not kn(struct.pack('<I',MAGIC+1)+A[4:]) and not kn(b''),'en banks sort känns igen på märke och längd')
+
+    # ---- an FM-1 at the page's MIDI. As in Chrome: every access has ports of its own, and only one that asked for SysEx may send or hear it
+    FAKE="""(()=>{const sc=%s;window.asked=[];window.cmds=[];window.other=[];
+    const dev=window.devP=sc?import('/dock/docs/demo.js').then(({Device})=>{const d=new Device(sc,0x2400,null,null),f=d.dock.bind(d);
+      d.dock=r=>{if(r){cmds.push(r.cmd===0x26?'W'+String.fromCharCode(r.d[0]):r.cmd);if(window.onCmd&&onCmd(r,d)===false)return}f(r)};/* the real one leaves whatever was in its memory after a name's 0 (tests/emulator/backup.mjs found it) */
+      const say=d.reply.bind(d);d.reply=(c,s,p,ms)=>{p=[...p];const at=p[1]===255?0:c===2?16:c===0x24?20:0;if(at)for(let k=p.indexOf(0,at)+1;k<at+24;k++)p[k]=0xC0+k;say(c,s,p,ms)};
+      return window.dev=d}):Promise.resolve(null);
+    navigator.requestMIDIAccess=async o=>{asked.push(!!(o&&o.sysex));if(window.deny&&o&&o.sysex)throw new DOMException('no',deny===1?'SecurityError':deny);const sx=!!(o&&o.sysex),d=await dev,a={inputs:new Map(),outputs:new Map(),onstatechange:null};
+      a.outputs.set('p',{id:'p',name:'prologue SOUND',send:m=>other.push([...m])});
+      if(d){const i={id:'i',name:'Felucca',onmidimessage:null};d.input.addEventListener('midimessage',e=>{if(i.onmidimessage&&(sx||e.data[0]!==0xF0))i.onmidimessage({data:e.data})});a.inputs.set('i',i);
+        a.outputs.set('o',{id:'o',name:'Felucca',send:m=>{if(m[0]===0xF0&&!sx)throw new DOMException('no sysex','InvalidAccessError');d.output.send(m)}})}
+      return a}})();"""
+    ON=dict(model='FM-1',identity='FM-1_9161981',dock='1.0',package=[['SINE',0,0]],added=[[NAME,90000]],banks=[])
+    def unit(scene,*banks):
+        g=page(); g.add_init_script(FAKE%json.dumps(scene)); g.goto(U); g.wait_for_function('window.uranusEd'); g.evaluate('devP')
+        for k,(i,d) in enumerate(banks): g.evaluate('([k,name,idx,d])=>{dev.banks[k]={name,idx,data:Uint8Array.from(d)}}',[k,NAME,i,list(d)])
+        g.click('#lib'); return g
+    on=lambda g:{x[0]:bytes(x[1]) for x in g.evaluate('dev.banks.filter(b=>b&&b.name==="URANUS 16").map(b=>[b.idx,[...b.data]])')}
+    st=lambda g:g.inner_text('#fs'); wrote=lambda g:g.evaluate('cmds.some(c=>String(c)[0]==="W"||c===0x27)')
+    def idle(g): g.wait_for_function('!document.getElementById("fbk").disabled',timeout=20000)
+    def save(g,do):                                 # what do() makes the page save: (name, bytes)
+        with g.expect_download(timeout=15000) as d: do()
+        d.value.save_as(T+'got.hbk'); idle(g); return d.value.suggested_filename,open(T+'got.hbk','rb').read()
+    def quiet(g,do):                                # do() saves no file
+        got=[]; g.on('download',lambda d:got.append(d)); do(); g.wait_for_timeout(150); idle(g); g.wait_for_timeout(150); return not got
+    today=datetime.date.today().isoformat()
+
+    A2=bank(0,{90:('NYARE',{0:1}),92:('BARA HÄR'.replace('Ä','A'),{2:3})}); give=lambda g,f:g.set_input_files('#hbk',put('in.hbk',f)); rows=lambda g:g.locator('#fp li').all_inner_texts()
+    cps=lambda g:g.locator('#fcp button'); go=lambda g:(g.click('#fgo'),g.wait_for_timeout(100),idle(g))
+    if not LOST:
+        # ---- back up
+        g=unit(ON,(0,A),(1,B)); n,f=save(g,lambda:g.click('#fbk'))
+        ck(f==hbk((0,A),(1,B)) and __import__('re').fullmatch('URANUS 16 backup %s \\d{6}\\.hbk'%today,n),'backup: %s, allt med'%n)
+        ck('84 of the 256' in st(g) and n in st(g) and 'Check that it is in your downloads' in st(g),'och säger hur många ljud: '+st(g)); ck(not wrote(g),'synten blir bara läst'); ck(g.evaluate('asked.join()')=='true','bara nu frågas det om SysEx'); g.context.close()
+        g=unit(ON); ck(quiet(g,lambda:g.click('#fbk')) and 'Nothing' in st(g),'inget sparat på synten: '+st(g)); g.context.close()
+        g=unit(ON,(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((1,B)) and '82 of the 256' in st(g),'bara 129-256 sparade: '+st(g)); g.context.close()
+        g=unit(None); ck(quiet(g,lambda:g.click('#fbk')) and 'No FM-1' in st(g) and not g.evaluate('other.length'),'ingen FM-1: '+st(g)); g.context.close()
+        g=unit({**ON,'dock':None}); ck(quiet(g,lambda:g.click('#fbk')) and 'did not answer' in st(g),'annan firmware: '+st(g)); g.context.close()
+        g=unit({**ON,'added':[['CS-1',50000]]}); ck(quiet(g,lambda:g.click('#fbk')) and 'not on this FM-1' in st(g),'en annan synt på den: '+st(g)); g.context.close()
+        g=unit(ON,(0,A)); g.evaluate('deny=1'); ck(quiet(g,lambda:g.click('#fbk')) and 'Allow' in st(g),'nej i webbläsaren: '+st(g)); g.evaluate('deny="InvalidStateError"'); ck(quiet(g,lambda:g.click('#fbk')) and 'could not start MIDI' in st(g),'datorns MIDI går inte igång: '+st(g)); g.context.close()
+        g=unit(ON,(0,A)); g.evaluate('()=>{window.onCmd=(r,d)=>{if(r.cmd===0x25&&!window.once){window.once=1;d.banks[0].data[300]^=1}}}'); ck(quiet(g,lambda:g.click('#fbk')) and 'changed while' in st(g),'SAVE under läsningen: '+st(g)); g.context.close()
+        g=unit(ON,(0,A)); g.click('#midi'); g.wait_for_timeout(200); ck(g.evaluate('asked.join()')=='false','Connect the FM-1 frågar som förut'); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A)),'backup även när den är ansluten'); g.context.close()
+
+        # ---- put back
+        g=unit(ON,(0,A2),(1,B)); n,f=save(g,lambda:give(g,hbk((0,A))))
+        ck(f==hbk((0,A2),(1,B)) and n.startswith('URANUS 16 before restore '+today),'först en fil med synten som den är: '+n)
+        r=rows(g); ck([x.split()[0] for x in r]==['90','91','92'],'listan har just de platser som ändras: %s'%r); ck('NYARE' in r[0] and 'EGEN LEAD' in r[0] and 'empty' in r[1] and 'MIN BAS' in r[1] and 'empty' in r[2],'med vad som var och vad som blir')
+        t=g.inner_text('#fp p'); ck('NYARE, BARA HAR' in t and n in t and 'check that it is in your downloads' in t and 'sequencer' in g.inner_text('#fw') and 'SAVE' in g.inner_text('#fw'),'och namnger det som försvinner: '+t); ck(not wrote(g),'inget skrivet än'); g.screenshot(path='build/editor/restore.png')
+        g.click('#fno'); ck(not g.locator('#fp').is_visible() and not wrote(g) and on(g)=={0:A2,1:B},'Cancel: inget skrivet')
+        save(g,lambda:give(g,hbk((0,A)))); ck(quiet(g,lambda:g.click('#fgo')) and on(g)=={0:A,1:B},'Restore: synten har filens ljud, 129-256 som förut'); ck('Restored' in st(g) and '3 slots' in st(g) and not g.locator('#fp').is_visible(),st(g)); ck(g.evaluate('cmds.filter(c=>c==="WE").length')==1 and not g.evaluate('cmds.includes(0x27)'),'bara den halvan skrevs, inget raderades')
+        ck(quiet(g,lambda:give(g,hbk((0,A)))) and 'already' in st(g) and not g.locator('#fp').is_visible(),'samma en gång till: '+st(g)); g.context.close()
+        g=unit(ON); ck(quiet(g,lambda:give(g,hbk((0,A),(1,B)))) and g.locator('#fp li').count()==3,'en synt där inget sparats: ingen säkerhetsfil behövs'); g.click('#fgo'); g.wait_for_timeout(100); idle(g); ck(on(g)=={0:A,1:B},'båda halvorna skrivna'); g.context.close()
+        # the older banks, as the firmware reads them: 61 bytes a sound, from before DELAY
+        old=struct.pack('<I',0x4A50424E)+b''.join(A[4+62*i:4+62*i+49]+A[4+62*i+50:4+62*i+62] for i in range(128)); g=unit(ON,(0,A2)); save(g,lambda:give(g,hbk((0,old)))); r=rows(g); ck(any('EGEN LEAD' in x for x in r),'en gammal bank visas rätt (%d rader)'%len(r)); g.click('#fgo'); g.wait_for_timeout(100); idle(g); ck(on(g)[0]==old,'och läggs tillbaka som den var'); g.context.close()
+        # ---- what can go wrong
+        g=unit(ON,(0,A2))
+        f=bytearray(hbk((0,A))); f[900]^=4
+        for t,d,w in (('trasig fil',bytes(f),'damaged'),('annan synts fil',hbk((0,A),name='CS-1'),'no URANUS 16'),('nyare bank',hbk((0,struct.pack('<I',MAGIC+1)+A[4:])),'newer'),('bank 7',hbk((7,A)),'newer')):
+            ck(quiet(g,lambda:give(g,d)) and w in st(g) and not g.locator('#fp').is_visible(),'%s: %s'%(t,st(g)))
+        ck(not wrote(g),'inget av det skrevs')
+        save(g,lambda:give(g,hbk((0,A)))); A3=bank(0,{90:('NYARE',{0:1}),93:('SPARAT NYSS',{2:3})}); g.evaluate('d=>{dev.banks[0].data=Uint8Array.from(d)}',list(A3))
+        n,f=save(g,lambda:g.click('#fgo')); ck(not wrote(g) and f==hbk((0,A3)) and any('SPARAT NYSS' in x for x in rows(g)) and g.locator('#fp').is_visible(),'SAVE på synten medan listan visas: ny lista, ny fil, inget skrivet')
+        g.evaluate('()=>{window.nD=0;window.onCmd=(r,d)=>{if(r.cmd===0x26&&r.d[0]===0x44&&++nD>12){d.dockOn=false;return false}}}'); g.click('#fgo'); g.wait_for_timeout(100); idle(g)
+        ck(on(g)=={0:A3} and 'did not answer' in st(g) and n in st(g),'kabeln ur mitt i: '+st(g)); g.evaluate('()=>{window.onCmd=null;dev.dockOn=true}'); g.click('#fgo'); g.wait_for_timeout(100); idle(g); ck(on(g)=={0:A} and 'Restored' in st(g),'ett försök till går bra')
+        g.evaluate('d=>{dev.banks[0].data=Uint8Array.from(d)}',list(A2)); save(g,lambda:give(g,hbk((0,A)))); g.evaluate('()=>{window.onCmd=(r,d)=>{if(r.cmd===0x26&&r.d[0]===0x45)setTimeout(()=>{d.banks[0].data[700]^=1},60)}}'); g.click('#fgo'); g.wait_for_timeout(100); idle(g); ck('not come out right' in st(g) or 'changed while' in st(g),'fel i minnet efter skrivningen upptäcks: '+st(g)); g.context.close()
+        # ---- everything needed is in sight, on a small laptop too, and not under the keyboard
+        top='id=>{const e=document.getElementById(id),r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return h===e}'
+        g=unit(ON,(0,A2)); g.set_viewport_size({'width':1280,'height':720}); ck(all(g.evaluate(top,i) for i in('fbk','frs')),'knapparna syns direkt när Library öppnas')
+        save(g,lambda:give(g,hbk((0,bytes(A[:4])+A[4+62:]+A[4:4+62])))); ck(g.locator('#fp li').count()>80 and all(g.evaluate(top,i) for i in('fgo','fno')),'Restore och Cancel syns, även med %d platser i listan'%g.locator('#fp li').count()); g.screenshot(path='build/editor/restore-l.png')
+        many=bank(0,{n:('EGET %d'%n,{3:n}) for n in range(1,129)}); g.evaluate('d=>{dev.banks[0].data=Uint8Array.from(d)}',list(many)); g.click('#fno'); save(g,lambda:g.set_input_files('#file',put('in.hbk',hbk((0,A)))))
+        ck('and 122 more' in g.inner_text('#fp p') and all(g.evaluate(top,i) for i in('fgo','fno')) and any('EGET 128' in x for x in rows(g)),'128 egna ljud försvinner (filen öppnad med Open file): knapparna syns ändå, alla står i listan')
+        g.click('#fno'); ck(g.locator('#rows').is_visible() and g.locator('#find').is_visible(),'biblioteket är tillbaka efter Cancel'); g.context.close()
+        g=unit(ON,(0,A2)); g.set_viewport_size({'width':390,'height':800}); save(g,lambda:give(g,hbk((0,A)))); ck(g.evaluate('document.documentElement.scrollWidth<=innerWidth') and g.locator('#fgo').is_visible(),'mobil utan sidledsrullning'); g.screenshot(path='build/editor/restore-m.png'); g.context.close()
+    if LOST:
+        # ---- the file from before a restore may never have been made (Cancel in the save dialog, downloads blocked): a copy stays in the browser
+        g=unit(ON,(0,A2),(1,B)); ck(not g.locator('#fcp').is_visible(),'ingen kopia att visa från början'); save(g,lambda:give(g,hbk((0,A)))); g.click('#fno'); ck(cps(g).count()==0,'Cancel: ingen kopia'); save(g,lambda:give(g,hbk((0,A)))); go(g); ck(on(g)=={0:A,1:B} and cps(g).count()==1 and g.locator('#fcp').is_visible(),'efter Restore finns kopian i webbläsaren')
+        g.reload(); g.wait_for_function('window.uranusEd'); g.evaluate('devP'); g.click('#lib'); n,f=save(g,lambda:cps(g).first.click()); ck(f==hbk((0,A2),(1,B)) and n.startswith('URANUS 16 before restore'),'även när sidan laddats om, och den är hel: '+n); g.context.close()
+        g=unit(ON,(0,A2)); g.evaluate('()=>{const s=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.includes("before"))throw new DOMException("full","QuotaExceededError");s.call(this,k,v)}}'); asked=[]; g.on('dialog',lambda d:(asked.append(d.message),d.accept() if len(asked)>1 else d.dismiss()))
+        save(g,lambda:give(g,hbk((0,A)))); go(g); ck(len(asked)==1 and 'before restore' in asked[0] and not wrote(g),'webbläsaren kan inte behålla en kopia: frågar om filen finns, nej: inget skrivet'); go(g); ck(len(asked)==2 and on(g)=={0:A},'ja: skrivet'); g.context.close()
+        # ---- SAVE on the synth while it is being written: never overwritten
+        late=bank(0,{90:('NYARE',{0:1}),92:('BARA HAR',{2:3}),93:('SPARAT NYSS',{2:3})}); lateB=bank(1,{200:('SENT',{1:2})})
+        for t,js,w in (('mitt i','()=>{window.nD=0;window.onCmd=(r,d)=>{if(r.cmd===0x26&&r.d[0]===0x44&&++nD===10)d.banks[0].data=Uint8Array.from(LATE)}}',{0:late,1:B}),
+                       ('när ordern att skriva tappats','()=>{window.onCmd=(r,d)=>{if(r.cmd===0x26&&r.d[0]===0x45&&!window.once){window.once=1;d.banks[0].data=Uint8Array.from(LATE);return false}}}',{0:late,1:B}),
+                       ('i andra halvan medan första skrivs','()=>{window.onCmd=(r,d)=>{if(r.cmd===0x26&&r.d[0]===0x45&&!window.once){window.once=1;d.banks[1].data=Uint8Array.from(LATEB)}}}',{0:A,1:lateB})):
+            g=unit(ON,(0,A2),(1,B)); g.evaluate('([a,b])=>{window.LATE=a;window.LATEB=b}',[list(late),list(lateB)]); B2=bank(1,{200:('FRAN FILEN',{1:9})}); save(g,lambda:give(g,hbk((0,A),(1,B2)))); g.evaluate(js); n,f=save(g,lambda:g.click('#fgo'))
+            ck(on(g)==w and f==hbk(*w.items()) and g.locator('#fp').is_visible() and 'was saved on the FM-1' in g.inner_text('#fp p'),'SAVE %s: inte överskrivet, ny fil och ny lista'%t); go(g); ck(on(g)=={0:A,1:B2} and cps(g).count()==2,'och ett nytt ja skriver resten, båda kopiorna finns kvar'); g.context.close()
+        # ---- leaving the page in the middle of writing is asked about, otherwise not
+        g=unit(ON,(0,A2)); save(g,lambda:give(g,hbk((0,A)))); g.evaluate('()=>{window.lv=()=>{const e=new Event("beforeunload",{cancelable:true});dispatchEvent(e);return e.defaultPrevented};window.onCmd=r=>{if(r.cmd===0x26&&r.d[0]===0x44)window.mid=lv()}}'); before=g.evaluate('lv()'); go(g); ck(not before and g.evaluate('mid') and not g.evaluate('lv()'),'varnar om sidan lämnas medan det skrivs'); g.context.close()
+        # ---- connected: the synth starts again after the write and tells which sound it has. That is not somebody choosing one
+        g=unit(ON,(0,A2)); g.click('#midi'); g.wait_for_timeout(200); g.fill('#name','OSPARAT'); g.press('#name','Enter'); save(g,lambda:give(g,hbk((0,A))))
+        g.evaluate("""()=>{const say=(...m)=>dev.input.dispatchEvent(Object.assign(new Event('midimessage'),{data:Uint8Array.from(m)}));window.beats=0;const rx=dev.rx.bind(dev);let w=0;dev.rx=d=>{if(d[0]===0xB0&&d[1]===119&&d[2]===3&&w)beats++;rx(d)};
+          window.onCmd=r=>{if(r.cmd!==0x26)return;w=1;if(r.d[0]===0x45){say(0xB0,119,2);for(let i=0;i<50;i++)say(0xB0,14,i);say(0xB0,119,0);for(const c of 'NEG SYNC')say(0xB0,119,c.charCodeAt(0));say(0xB0,119,1)}}}""")
+        go(g); ck(g.input_value('#name')=='OSPARAT','ett osparat ljud i editorn är kvar efter Restore, fast synten startat om'); g.context.close()
+        # ---- messages that get lost. fm1-dock loses about one in a hundred that come to it (platform_poll: one that comes between its own look and the updater's), and says nothing
+        def lossy(js,*banks): g=unit(ON,*banks); g.evaluate('()=>{window.nr=0;const say=dev.reply.bind(dev);window.eatReply=()=>false;dev.reply=(c,s,p,ms)=>{if(!eatReply(c,p))say(c,s,p,ms)};%s}'%js); return g
+        g=lossy('window.onCmd=(r,d)=>++nr%9!==0',(0,A2),(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A2),(1,B)),'var nionde fråga tappas: backupen blir hel ändå'); g.context.close()
+        g=lossy('window.eatReply=(c,p)=>c===0x24&&p[1]===1&&!window.once&&(window.once=1)',(0,A),(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A),(1,B)) and '84 of the 256' in st(g),'svaret om 129-256 tappas: ingen halv backup'); g.context.close()
+        g=lossy('window.eatReply=(c,p)=>c===0x24&&p[1]===1',(0,A),(1,B)); ck(quiet(g,lambda:g.click('#fbk')) and 'did not answer' in st(g),'tappas det varje gång blir det ingen fil: '+st(g)); g.context.close()
+        g=lossy('window.eatReply=(c,p)=>c===2&&p[1]!==255&&!window.once&&(p[16]===85)&&(window.once=1)',(0,A)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A)),'svaret om vilken synt som är på den tappas: frågar igen'); g.context.close()
+        g=lossy('dev.reply=((f)=>(c,s,p,ms)=>{f(c,s,p,ms);f(c,s,p,(ms||0)+3);f(c,(s+127)&127,[...p].map(x=>x^1),ms)})(dev.reply)',(0,A2),(1,B)); n,f=save(g,lambda:give(g,hbk((0,A)))); go(g); ck(f==hbk((0,A2),(1,B)) and on(g)=={0:A,1:B} and 'Restored' in st(g),'varje svar dubbelt, och ett gammalt emellan: rätt ändå'); g.context.close()
+        for t,js in (('ordern att skriva','window.onCmd=(r,d)=>!(r.cmd===0x26&&r.d[0]===0x45&&++nr===1)'),('svaret på den','window.eatReply=(c,p)=>c===0x26&&p[1]===0x45&&++nr===1')):
+            g=lossy(js,(0,A2)); save(g,lambda:give(g,hbk((0,A)))); g.click('#fgo'); g.wait_for_timeout(100); idle(g); ck(on(g)=={0:A} and 'Restored' in st(g),'%s tappas: %s'%(t,st(g))); g.context.close()
+        g=unit(ON,(0,A2)); g.click('#midi'); g.wait_for_timeout(200); g.evaluate('()=>{window.ccs=0;const rx=dev.rx.bind(dev);dev.rx=d=>{if(d[0]===0xB0&&d[1]!==119)ccs++;rx(d)}}'); save(g,lambda:give(g,hbk((0,A)))); g.click('#fgo'); g.wait_for_timeout(100); idle(g); g.wait_for_timeout(100); ck(on(g)[0]==A and g.evaluate('ccs')>=50 and not g.evaluate('other.length'),'ansluten: ljudet i editorn skickas igen efteråt, synten bredvid får inget'); g.context.close()
+    ck(not errs,'inga fel på sidan %s'%errs[:3]); b.close()
+print('KLART' if not bad else 'FEL: %s'%bad)

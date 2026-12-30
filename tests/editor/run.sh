@@ -17,4 +17,6 @@ int main(void) { FILE *f = fopen("build/editor/enc", "w"); fprintf(f, "%u", (uns
     f = fopen("build/editor/save", "w"); fprintf(f, "%u", (unsigned)(HB_EV_BTN_DOWN | HB_BTN_SAVE)); fclose(f); return 0; }
 C
 cc -w -I"$D/firmware/dock" build/editor/c.c -o build/editor/c && build/editor/c
-for t in sounds library synth; do python3 tests/editor/$t.py > build/editor/$t.log 2>&1 || true; grep -q KLART build/editor/$t.log && echo "$t ok" || { cat build/editor/$t.log; exit 1; }; done
+for t in sounds library synth backup; do python3 tests/editor/$t.py > build/editor/$t.log 2>&1 & done      # (each has a port of its own)
+python3 tests/editor/backup.py lost > build/editor/lost.log 2>&1 & wait
+for t in sounds library synth backup lost; do grep -q KLART build/editor/$t.log && echo "$t ok" || { cat build/editor/$t.log; exit 1; }; done
