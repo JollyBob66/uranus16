@@ -343,7 +343,7 @@ registerProcessor("uranus-ed", Uranus);
   $("lib").addEventListener("click", () => drawer($("drawer").hidden)); $("find").addEventListener("input", () => rows());
   $("imp").addEventListener("click", () => { into = true; $("file").click(); });
   $("exp").addEventListener("click", () => { if (!mine.length) { lsay("There is nothing of yours to back up yet."); return; } lsay("Saved " + download("URANUS 16 library", { format: "uranus16-library", version: 1, sounds: mine.map(({ name, values }) => ({ name, values })) }) + ", " + mine.length + (mine.length === 1 ? " sound." : " sounds.")); });
-  function here2(scroll) { for (const e of $("rows").querySelectorAll(".it")) { const c = e.dataset.v === (S.lib ? "m" + S.lib : String(S.slot)); e.classList.toggle("cur", c); if (c && scroll) e.scrollIntoView({ block: "center" }); } }
+  function here2(scroll) { for (const e of $("rows").querySelectorAll(".it")) { const c = e.dataset.v === (S.lib ? "m" + S.lib : String(S.slot)); e.classList.toggle("cur", c); if (c && scroll) $("rows").scrollTop += e.getBoundingClientRect().top - $("rows").getBoundingClientRect().top - 120; } }
   function rows() {
     const R = $("rows"), q = $("find").value.trim().toUpperCase().split(/\s+/).filter(Boolean); if ($("drawer").hidden) return;
     const hit = t => q.every(w => t.includes(w)); R.textContent = ""; let any = false;
