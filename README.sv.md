@@ -2,7 +2,13 @@
 
 *[English](README.md) · Svenska*
 
-**[Spela den i webbläsaren](https://jollybob66.github.io/uranus16/)** · **[Fusklapp](https://jollybob66.github.io/uranus16/cheatsheet.html)** (två sidor att skriva ut, på engelska)
+## [Öppna ljudeditorn](https://jollybob66.github.io/uranus16/editor.html)
+
+[![Ljudeditorn: alla reglage för ett ljud på en panel](https://jollybob66.github.io/uranus16/editor.png)](https://jollybob66.github.io/uranus16/editor.html)
+
+Alla reglage på en panel, ett bibliotek för dina egna ljud och din FM-1 ansluten med USB. Editorn körs i webbläsaren, utan att något behöver installeras, och är på engelska. [Så fungerar den](#ljudeditorn)
+
+**[Spela synten i webbläsaren](https://jollybob66.github.io/uranus16/)** · **[Fusklapp](https://jollybob66.github.io/uranus16/cheatsheet.html)** (två sidor att skriva ut, på engelska) · **[Ladda ner firmwaren](https://github.com/JollyBob66/uranus16/releases/latest)**
 
 En firmware för **M-VAVE FM-1** som gör om den till en sextonstämmig analog polysynt i samma anda som Roland Jupiter-8 från 1981. Den bygger på [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) och [Dinghy](https://github.com/zvenson/dinghy) (zvenson). Firmwaren går att installera på två sätt:
 
@@ -23,7 +29,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Filtermodulation**: ENV-1 eller ENV-2, LFO, key follow och anslag.
 - **Anslag**: ett hårt tryck låter starkare och ljusare än ett löst, mest på klaviaturljud, basar och brass, lite på mattor och inte alls på orglar. Ställs med VELO på VCA/KEY och VCF MOD. På FM-1:ans egna tangenter känner de två nedre raderna av det; den översta (de sju högsta tangenterna) spelar alltid lika.
 - **Två ADSR**, med key follow på tiderna. ENV-2 styr VCA:n.
-- **LFO**: triangel, såg, fyrkant och slump, med fördröjning per röst och VCA-modulation (tremolo).
+- **LFO**: triangel, såg, fyrkant, slump och KEY (ett nytt slumpvärde för varje ton), med fördröjning per röst och VCA-modulation (tremolo).
 - **ANALOG**: låter tonhöjd och filter glida lite olika i varje röst.
 - **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento. I UNISON och SOLO spelas toner som överlappar legato. **UNI TR** och **SOLO TR** är samma sak men med ny ansats på varje tangent.
 - **Intervall på VCO-2** (en kvart eller kvint från VCO-1) och en **omvänd ENV-1** till filtret (−ENV-1), för de klassiska kvinterna och bakvända svepen.
@@ -36,7 +42,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
 - **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 32 av URANUS 16:s egna och 176 egna platser på 81–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
+- **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 33 av URANUS 16:s egna och 175 egna platser på 82–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
 - **Rattar som följer handen**: ett klick är ett steg där reglaget har steg (vågformer, lägen). Där det är steglöst ger långsam vridning finlir, och snabb vridning tar hela området på ungefär ett varv.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
 - **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
@@ -56,8 +62,19 @@ Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de 
 | 65–68 | Keys och klockor | GLASS BELLS, MUSIC BOX, BRIGHT KEYS, RESO PLUCK |
 | 69–72 | Arpeggio | ARP PLUCK, ARP BLIP, RANDOM BLIPS, SEQ OCTAVE |
 | 73–76 | Atmosfär | DEEP SPACE, DARK DRONE, OCEAN, MOVIE TITLES |
-| 77–80 | 80-tal | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD |
-| 81–256 | USER | dina egna (börjar som INIT) |
+| 77–81 | 80-tal | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD, EYES BASS |
+| 82–256 | USER | dina egna (börjar som INIT) |
+
+En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs bara på en plats som fortfarande är tom.
+
+## Ljudeditorn
+
+[Ljudeditorn](https://jollybob66.github.io/uranus16/editor.html) körs i webbläsaren, utan att något behöver installeras. Alla 50 reglage som ett ljud består av finns på en panel, och du hör ljudet där eller på din FM-1.
+
+- **Anslut FM-1** med USB och tryck på **Connect the FM-1** (Chrome eller Edge). Det du vrider på skärmen vrids på synten, och tvärtom. Namnet följer med, och ett ljud du väljer med PRESETS öppnas i editorn.
+- **Spara ett ljud på FM-1** genom att trycka SAVE två gånger. Ett nytt ljud visar `---` tills dess, och SAVE föreslår den första lediga platsen, eller platsen som redan har samma namn. Med PRESETS väljer du en annan.
+- **Ditt bibliotek** sparas i just den webbläsaren. **Back up mine** sparar allt i en fil. Ett enstaka ljud kan sparas som fil eller skickas som länk.
+- REVERB, DELAY och LOW COMP har inställningar som är gemensamma för alla ljud. De finns bara på FM-1.
 
 ## MIDI
 
@@ -102,7 +119,7 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
 | PLAY | startar/stoppar trummaskinen och sekvensern (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
 | REC | stegsinspelning av spår 1, REC igen spår 2, REC igen sparar: tangenterna skriver steg, SEL ger en paus och EDIT en bindning |
-| SAVE | tryck SAVE, välj plats med PRESETS och tryck SAVE igen. Andra knappar avbryter. |
+| SAVE | tryck SAVE, välj plats med PRESETS och tryck SAVE igen. Andra knappar avbryter. Ett nytt ljud från editorn börjar på den första lediga platsen. |
 | OCT− / OCT+ | oktav |
 | HOME | tillbaka till första sidan (VCO-1). Håll in för fm1-docks meny. |
 

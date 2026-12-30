@@ -1,9 +1,10 @@
 {
   "author": "JollyBob66",
-  "what": "A sixteen-voice analog-style polysynth in the spirit of the 1981 Roland Jupiter-8: two VCOs, HPF and a 24/12 dB filter, VOICE DEPTH (one knob for fatter layers, sub octaves or chords), chorus, delay, reverb, arpeggiator, sequencer, split and dual, an early-80s drum machine, MIDI clock and CCs.",
+  "what": "A sixteen-voice analog-style polysynth in the spirit of the 1981 Roland Jupiter-8, with a sound editor and library in your browser. Two VCOs, 24/12 dB filter, VOICE DEPTH, chorus, delay, reverb, arpeggiator, sequencer, split and dual, early-80s drum machine, MIDI clock and CCs.",
   "kinds": ["synth"],
-  "sounds": "own: 80 patches programmed for URANUS 16, all synthesised, no samples or ROMs. 1-48 are imitations of the kinds of sound the 1981 original came with, made from scratch and tuned by comparing with recordings; none of the maker's own patch data is used.",
+  "sounds": "own: 81 patches programmed for URANUS 16, all synthesised, no samples or ROMs. 1-48 are imitations of the kinds of sound the 1981 original came with, made from scratch and tuned by comparing with recordings; none of the maker's own patch data is used.",
   "play": "https://jollybob66.github.io/uranus16/",
+  "editor": "https://jollybob66.github.io/uranus16/editor.html",
   "cheat": "https://jollybob66.github.io/uranus16/cheatsheet.html",
   "image": "docs/card.jpg",
   "color": "#E8563A",

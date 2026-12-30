@@ -2,7 +2,13 @@
 
 *English · [Svenska](README.sv.md)*
 
-**[Play it in the browser](https://jollybob66.github.io/uranus16/)** · **[Cheat sheet](https://jollybob66.github.io/uranus16/cheatsheet.html)** (two printable pages)
+## [Open the sound editor](https://jollybob66.github.io/uranus16/editor.html)
+
+[![The sound editor: every control of a sound on one panel](https://jollybob66.github.io/uranus16/editor.png)](https://jollybob66.github.io/uranus16/editor.html)
+
+Every control on one panel, a library for your own sounds, and your FM-1 connected by USB. It runs in the browser, with nothing to install. [How it works](#the-sound-editor)
+
+**[Play the synth in the browser](https://jollybob66.github.io/uranus16/)** · **[Cheat sheet](https://jollybob66.github.io/uranus16/cheatsheet.html)** (two printable pages) · **[Download the firmware](https://github.com/JollyBob66/uranus16/releases/latest)**
 
 A firmware for the **M-VAVE FM-1** that turns it into a sixteen-voice analog-style polysynth in the spirit of the 1981 Roland Jupiter-8. It is built on [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) and [Dinghy](https://github.com/zvenson/dinghy) (zvenson). It installs in two ways:
 
@@ -23,7 +29,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Filter modulation**: ENV-1 or ENV-2, LFO, key follow and velocity.
 - **Velocity**: a firm press is louder and brighter than a soft one, most on keys, basses and brass, little on pads, not at all on organs. Set it with VELO on VCA/KEY and VCF MOD. On the FM-1's own keys the two lower rows feel it; the top row (the seven highest keys) always plays the same.
 - **Two ADSRs**, with key follow on the times. ENV-2 drives the VCA.
-- **LFO**: triangle, saw, square and random, with a per-voice delay and VCA modulation (tremolo).
+- **LFO**: triangle, saw, square, random and KEY (a new random value with every key), with a per-voice delay and VCA modulation (tremolo).
 - **ANALOG**: pitch and filter drift a little differently in every voice.
 - **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento. In UNISON and SOLO keys that overlap play legato; **UNI TR** and **SOLO TR** are the same with an attack on every key.
 - **VCO-2 intervals** (a fourth or a fifth from VCO-1) and an **inverted ENV-1** for the filter (−ENV-1), for the classic fifths and reversed sweeps.
@@ -36,7 +42,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 1–256, with its own octave.
 - **Two sequencer tracks**: track 1 plays like the keys (through the split), track 2 always plays the LOWER sound. REC records track 1, REC again track 2.
 - **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). MIDI channel 10 plays the drums.
-- **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 32 of URANUS 16's own, and 176 slots of your own on 81–256 (see *The sounds* below). Turn PRESETS fast to jump.
+- **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 33 of URANUS 16's own, and 175 slots of your own on 82–256 (see *The sounds* below). Turn PRESETS fast to jump.
 - **Knobs that follow your hand**: one click is one step where a control has steps (waves, ranges, modes). Where it is stepless, slow turns are fine and quick ones cover the whole range in about a turn.
 - **Smooth knobs**: cutoff, resonance, PW, mixer, level and more glide over about 30 ms instead of stepping, from the panel and over MIDI.
 - **Aftertouch**: a hard press gives a gentle vibrato of its own (5.5 Hz, up to 20 cents). Normal playing leaves the pitch alone.
@@ -56,8 +62,19 @@ Every factory sound was programmed for URANUS 16. 1–48 are imitations of the k
 | 65–68 | Keys & bells | GLASS BELLS, MUSIC BOX, BRIGHT KEYS, RESO PLUCK |
 | 69–72 | Arpeggio | ARP PLUCK, ARP BLIP, RANDOM BLIPS, SEQ OCTAVE |
 | 73–76 | Atmosphere | DEEP SPACE, DARK DRONE, OCEAN, MOVIE TITLES |
-| 77–80 | 80s | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD |
-| 81–256 | USER | your own (start as INIT) |
+| 77–81 | 80s | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD, EYES BASS |
+| 82–256 | USER | your own (start as INIT) |
+
+Updating never overwrites sounds of your own: a new factory sound only goes into a slot that is still empty.
+
+## The sound editor
+
+The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in the browser, with nothing to install. All 50 controls that a sound is made of are on one panel, and you hear it there or on your FM-1.
+
+- **Connect the FM-1** by USB (Chrome or Edge). What you turn on the screen turns on the synth, and the other way round. The name follows too, and a sound you choose with PRESETS opens in the editor.
+- **To keep a sound on the FM-1**, press SAVE twice. A new sound shows `---` until then, and SAVE suggests the first free slot, or the slot that already has its name. PRESETS chooses another.
+- **Your library** is kept in that browser. **Back up mine** saves all of it in one file. A single sound can be saved as a file or sent as a link.
+- REVERB, DELAY and LOW COMP have settings that all sounds share. Those are on the FM-1 only.
 
 ## MIDI
 
@@ -102,7 +119,7 @@ The CC value 0–127 is scaled to the knob's range, so CC 14, for example, choos
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. On the drum pages the 16 white keys are steps and the black keys choose the instrument (BD SD LT CP RS CB CH OH AC). |
 | PLAY | starts/stops the drum machine and sequencer (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
 | REC | step recording of track 1, REC again track 2, REC again stores: the keys write steps, SEL a rest, EDIT a tie |
-| SAVE | press SAVE, choose a slot with PRESETS, press SAVE again. Any other button cancels. |
+| SAVE | press SAVE, choose a slot with PRESETS, press SAVE again. Any other button cancels. A new sound from the editor starts at the first free slot. |
 | OCT− / OCT+ | octave |
 | HOME | back to the first page (VCO-1). Hold for fm1-dock's menu. |
 
