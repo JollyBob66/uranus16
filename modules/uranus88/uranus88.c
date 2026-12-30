@@ -6,8 +6,8 @@
  *   KNOB1..4     the page's four values             SELECT     the page
  *   ALGORITHM    the cutoff, on any page            PRESETS    the patch, 1..256
  *   EDIT         VCO-1 > VCO-2 > PULSE WIDTH > VCO MOD > MIXER       SEL        VCF > VCF MOD > VCA/KEY
- *   ENV          ENV-1 / ENV-2                      LFO        LFO
- *   FX           CHORUS > DELAY > REVERB > LOW COMP  GLO        ASSIGN > GLOBAL > KEY MODE
+ *   ENV          ENV-1 > ENV-2 > ENV-3              LFO        LFO
+ *   FX           CHORUS > FLANGER > DELAY > REVERB > LOW COMP       GLO        ASSIGN > GLOBAL > KEY MODE
  *   KEY MODE     WHOLE, or SPLIT / DUAL with a LOWER patch (four voices each); track 2 of the sequencer plays LOWER
  *   ARP          the arpeggiator on / off           SEQ        the sequencer's page
  *   PLAY         the sequencer runs / stops         REC        step entry: keys write steps, SEL a rest, EDIT a tie
@@ -67,8 +67,8 @@ static const char *const N_RANGE[] = {"64'", "32'", "16'", "8'", "4'", "2'"};
 static const char *const N_RANGE2[] = {"64'", "32'", "16'", "8'", "4'", "2'", "8'+4TH", "8'+5TH", "8'-4TH"};
 static const char *const N_ONOFF[] = {"OFF", "ON"};
 static const char *const N_DEST[] = {"VCO-1", "BOTH", "VCO-2"};
-static const char *const N_PWM[] = {"MAN", "LFO", "ENV-1"};
-static const char *const N_PW2[] = {"=VCO-1", "MAN", "LFO", "ENV-1"};
+static const char *const N_PWM[] = {"MAN", "LFO", "ENV-3"};
+static const char *const N_PW2[] = {"=VCO-1", "MAN", "LFO", "ENV-3"};
 static const char *const N_SLOPE[] = {"24 DB", "12 DB"};
 static const char *const N_ENVSEL[] = {"ENV-1", "ENV-2", "-ENV-1"};
 static const char *const N_LW[] = {"TRI", "SAW", "SQR", "RAND", "KEY"};
@@ -85,18 +85,19 @@ static const char *const N_DRI[] = {"BD", "SD", "LT", "CP", "RS", "CB", "CH", "O
 static const char *const N_BTNLT[] = {"OFF", "GLOW", "FULL"};
 static const char *const N_KEYLT[] = {"OFF", "PLAYED", "STEPS", "GLOW", "ALL"};
 static const char *const N_DIM[] = {"NEVER", "1 MIN", "5 MIN", "15 MIN"};
+static const char *const N_FL[] = {"OFF", "FLANGER", "PHASER"};
 static const char *const N_RV[] = {"OFF", "ROOM", "HALL", "PLATE"};
 static const char *const N_DLT[DL_TIMES] = {"1/32", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4"};
 static const char *const N_DLM[] = {"CENTER", "P-PONG"};
 
 enum { CO_RED, CO_ORANGE, CO_YELLOW, CO_WHITE, CO_BLUE, CO_GREY };
-#define NPAGES 23u
+#define NPAGES 25u
 static const jp_page_t PAGES[NPAGES] = {
     {"VCO-1", CO_RED, {{0, P_V1WAVE, 3, K_ENUM, "WAVE", N_W1}, {0, P_V1RANGE, 5, K_ENUM, "RANGE", N_RANGE},
                        {0, P_XMOD, 127, K_10, "X-MOD", 0}, {0, P_PW, 127, K_10, "P.WIDTH", 0}}},
     {"VCO-2", CO_RED, {{0, P_V2WAVE, 3, K_ENUM, "WAVE", N_W2}, {0, P_V2RANGE, 8, K_ENUM, "RANGE", N_RANGE2},
                        {0, P_V2FINE, 127, K_PM, "FINE", 0}, {0, P_SYNC, 1, K_ENUM, "SYNC", N_ONOFF}}},
-    {"VCO MODULATOR", CO_RED, {{0, P_LFOVCO, 127, K_10, "LFO", 0}, {0, P_ENVVCO, 127, K_10, "ENV-1", 0},
+    {"VCO MODULATOR", CO_RED, {{0, P_LFOVCO, 127, K_10, "LFO", 0}, {0, P_ENVVCO, 127, K_10, "ENV-3", 0},
                                {0, P_MODDEST, 2, K_ENUM, "DEST", N_DEST}, {0, P_PWMSRC, 2, K_ENUM, "PWM", N_PWM}}},
     {"SOURCE MIX", CO_ORANGE, {{0, P_MIX1, 127, K_10, "VCO-1", 0}, {0, P_MIX2, 127, K_10, "VCO-2", 0},
                                {0, P_HPF, 127, K_10, "HPF", 0}, {0, P_LEVEL, 127, K_10, "LEVEL", 0}}},
@@ -138,10 +139,14 @@ static const jp_page_t PAGES[NPAGES] = {
                         {1, G_DLYMODE, 1, K_ENUM, "MODE", N_DLM}, {0, P_DLYSEND, 127, K_10, "AMOUNT", 0}}},
     {"PULSE WIDTH", CO_RED, {{0, P_PW, 127, K_10, "WIDTH 1", 0}, {0, P_PWMSRC, 2, K_ENUM, "PWM 1", N_PWM},
                              {0, P_PW2, 127, K_10, "WIDTH 2", 0}, {0, P_PWM2, 3, K_ENUM, "PWM 2", N_PW2}}},
+    {"ENV-3", CO_YELLOW, {{0, P_A3, 127, K_10, "ATTACK", 0}, {0, P_D3, 127, K_10, "DECAY", 0},
+                          {0, P_S3, 127, K_10, "SUSTAIN", 0}, {0, P_R3, 127, K_10, "RELEASE", 0}}},
+    {"FLANGER", CO_BLUE, {{0, P_FLMODE, 2, K_ENUM, "MODE", N_FL}, {0, P_FLRATE, 127, K_10, "RATE", 0},
+                          {0, P_FLDEPTH, 127, K_10, "DEPTH", 0}, {0, P_FLFB, 127, K_PM, "F.BACK", 0}}},
 };
 enum { PG_VCO1, PG_VCO2, PG_VCOMOD, PG_MIX, PG_VCF, PG_VCFMOD, PG_ENV1, PG_ENV2, PG_LFO, PG_CHORUS, PG_VCA,
        PG_ASSIGN, PG_ARP, PG_SEQ, PG_GLOBAL, PG_DRUMS, PG_KIT, PG_KEYMODE, PG_LIGHTS, PG_REVERB, PG_LOWCOMP, PG_DELAY,
-       PG_PW };                                 /* a new page last: the settings keep a page's number */
+       PG_PW, PG_ENV3, PG_FLANGER };            /* a new page last: the settings keep a page's number */
 #define DRUM_PAGE (page == PG_DRUMS || page == PG_KIT)
 
 /* ------------------------------------------------------------------------------------------------ state */
@@ -150,8 +155,8 @@ static uint8_t libx[JP_PATCHES][NX];            /* a slot's values from P_PW2 on
 static uint8_t libr[JP_PATCHES];                /* what the store has for it: */
 #define R_ANY 1u                                /* a record in one of its copies, perhaps of an earlier sound */
 #define R_FITS 2u                               /* one that is this sound's */
-static const uint8_t NEW0[10] = {0, 0, 0, 64, 64, 64, 0, 44, 90, 96};     /* the values of a sound from before 1.1: it sounds as it did
-                                                 * (from the third on: ENV-3 and FLANGER, kept in the store already) */
+static const uint8_t NEW0[NX] = {0, 0, 0, 64, 64, 64, 0, 44, 90, 96};     /* the values of a sound from before 1.1: it sounds as it did
+                                                 * (and FLANGER, turned from OFF, starts with something to hear) */
 static uint8_t slot_val(uint32_t i, uint32_t j) { return j < NS ? lib[i].p[j] : libx[i][j - NS]; }
 static uint8_t cur, page, edited, octave = 2;  /* octave 2: the keys from F3 */
 static uint8_t save_mode, save_to;
@@ -207,6 +212,7 @@ static uint8_t valget(const jp_knob_t *k)
 {
     if (k->glob == 2u) return jp_g[G_DRINST] < DR_N ? jp_dk[k->idx][jp_g[G_DRINST]] : 0u;   /* the kit's chosen voice */
     if (!k->glob && k->idx == P_PW2 && jp_p[P_PWM2] == PW2_VCO1) return jp_p[P_PW];     /* it follows: what is heard */
+    if (!k->glob && k->idx >= P_A3 && k->idx <= P_R3 && !jp_p[P_A3]) return jp_p[k->idx - P_A3 + P_A1];
     return k->glob ? jp_g[k->idx] : jp_p[k->idx];
 }
 
@@ -278,7 +284,8 @@ static void leds(void)
 {
     static const uint8_t PAGE_BTN[NPAGES] = {HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_SEL,
         HB_BTN_SEL, HB_BTN_ENV, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_SEL, HB_BTN_GLO, HB_BTN_ARP, HB_BTN_SEQ,
-        HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO, HB_BTN_FX, HB_BTN_FX, HB_BTN_FX, HB_BTN_EDIT};
+        HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO, HB_BTN_FX, HB_BTN_FX, HB_BTN_FX, HB_BTN_EDIT, HB_BTN_ENV,
+        HB_BTN_FX};
     static const uint8_t BTNS[] = {HB_BTN_EDIT, HB_BTN_SEL, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_GLO,
                                    HB_BTN_SEQ};
     uint32_t i, o = jp_g[G_BTNLT] >= 2u ? 1u : jp_g[G_BTNLT] ? 2u : 0u;   /* LIGHTS > BUTTONS: OFF, GLOW (what is not
@@ -386,9 +393,9 @@ static void button(uint32_t id)
     switch (id) {
     case HB_BTN_EDIT: page_go(page == PG_VCO1 ? PG_VCO2 : page == PG_VCO2 ? PG_PW : page == PG_PW ? PG_VCOMOD : page == PG_VCOMOD ? PG_MIX : PG_VCO1); break;
     case HB_BTN_SEL: page_go(page == PG_VCF ? PG_VCFMOD : page == PG_VCFMOD ? PG_VCA : PG_VCF); break;
-    case HB_BTN_ENV: page_go(page == PG_ENV1 ? PG_ENV2 : PG_ENV1); break;
+    case HB_BTN_ENV: page_go(page == PG_ENV1 ? PG_ENV2 : page == PG_ENV2 ? PG_ENV3 : PG_ENV1); break;
     case HB_BTN_LFO: page_go(PG_LFO); break;
-    case HB_BTN_FX: page_go(page == PG_CHORUS ? PG_DELAY : page == PG_DELAY ? PG_REVERB : page == PG_REVERB ? PG_LOWCOMP : PG_CHORUS); break;
+    case HB_BTN_FX: page_go(page == PG_CHORUS ? PG_FLANGER : page == PG_FLANGER ? PG_DELAY : page == PG_DELAY ? PG_REVERB : page == PG_REVERB ? PG_LOWCOMP : PG_CHORUS); break;
     case HB_BTN_GLO:
         page_go(page == PG_ASSIGN ? PG_GLOBAL : page == PG_GLOBAL ? PG_KEYMODE : page == PG_KEYMODE ? PG_LIGHTS : PG_ASSIGN);
         break;
@@ -447,7 +454,7 @@ static void drum_key(uint32_t k)                /* the drum pages: a white key s
 static const uint8_t P_CC[NP] = {
     14, 15, 16, 17,         /* VCO-1: wave, range, cross mod, PW */
     18, 19, 20, 21,         /* VCO-2: wave, range, fine, sync */
-    22, 23, 24, 25,         /* VCO MOD: LFO, ENV-1, destination, PWM source */
+    22, 23, 24, 25,         /* VCO MOD: LFO, ENV-3, destination, PWM source */
     26, 27, 28, 29,         /* MIX: VCO-1, VCO-2, HPF, level */
     74, 71, 30, 31,         /* VCF: cutoff, resonance, slope, env mod */
     85, 86, 87, 88,         /* VCF MOD: env, LFO, key follow, velocity */
@@ -460,6 +467,8 @@ static const uint8_t P_CC[NP] = {
     91,                     /* REVERB: amount (the usual reverb send) */
     94,                     /* DELAY: amount */
     3, 9,                   /* PULSE WIDTH: VCO-2's width, PWM */
+    80, 81, 82, 83,         /* ENV-3: A D S R */
+    116, 117, 95, 118,      /* FLANGER: mode, rate, depth, feedback */
 };
 
 static const jp_knob_t *knob_of(uint32_t idx)  /* the patch value's knob, for its range */
@@ -566,16 +575,18 @@ static uint32_t turn_speed(uint32_t id, int32_t arg)
 }
 
 static void val_send(const jp_knob_t *k) { H->midi_send(0xB0u, P_CC[k->idx], (uint32_t)(jp_p[k->idx] * 127 / k->max)); }
-static uint32_t own_first(uint32_t idx)         /* a value that follows another's is about to be turned by hand: it starts where that one is.
-                                                 * Returns the value set beside it, 0: none (never the first value) */
+static void own_set(uint32_t i, uint32_t v, uint32_t turned) { jp_p[i] = (uint8_t)v; edited = 1; if (i != turned) val_send(knob_of(i)); }
+static void own_first(uint32_t idx)             /* a value that follows another's is about to be turned by hand: it starts where that one is */
 {
+    uint32_t i;
     if (jp_p[P_PWM2] == PW2_VCO1 && (idx == P_PW2 || idx == P_PWM2)) {
-        jp_p[P_PW2] = jp_p[P_PW];
-        if (idx == P_PWM2) return P_PW2;
-        jp_p[P_PWM2] = (uint8_t)(PW2_MAN + (jp_p[P_PWMSRC] > PWM_ENV1 ? PWM_MAN : jp_p[P_PWMSRC]));
-        return P_PWM2;
+        own_set(P_PWM2, PW2_MAN + (jp_p[P_PWMSRC] > PWM_ENV3 ? PWM_MAN : jp_p[P_PWMSRC]), idx);
+        own_set(P_PW2, jp_p[P_PW], idx);
     }
-    return 0;
+    if (!jp_p[P_A3] && idx >= P_A3 && idx <= P_R3) {
+        for (i = P_D3; i <= P_R3; i++) own_set(i, jp_p[i - P_A3 + P_A1], idx);
+        own_set(P_A3, jp_p[P_A1] ? jp_p[P_A1] : 1u, idx);
+    }
 }
 
 static void knob(const jp_knob_t *k, uint32_t id, int32_t arg)
@@ -593,10 +604,8 @@ static void knob(const jp_knob_t *k, uint32_t id, int32_t arg)
     if (k->kind == K_PM && ((v < 64 && t > 64) || (v > 64 && t < 64))) t = 64;   /* stops at its middle */
     if (t < 0) t = 0;
     if (t > (int32_t)k->max) t = k->max;
-    if (!k->glob && t != v) {
-        uint32_t with = own_first(k->idx);
-        if (with) val_send(knob_of(with));
-    }
+    if (!k->glob && k->idx == P_A3 && !jp_p[P_A3] && arg < 0) return;     /* =ENV-1 is furthest to the left */
+    if (!k->glob && t != v) own_first(k->idx);
     valset(k, t);
     if (!k->glob && k->max && t != v) val_send(k);
 }
@@ -768,6 +777,7 @@ static char *put_u(char *b, uint32_t v)
 
 static void val_text(const jp_knob_t *k, uint8_t v, char *b)
 {
+    if (k->idx == P_A3 && !k->glob && !jp_p[P_A3]) { put(b, "=ENV-1"); return; }
     switch (k->kind) {
     case K_ENUM: put(b, k->names[v > k->max ? k->max : v]); break;
     case K_BPM:
@@ -1312,7 +1322,7 @@ static int store_write(uint32_t second)         /* 1: a copy of all that libx ha
     for (i = 0; i < JP_PATCHES; i++) {
         uint32_t ck = libr[i] ? sound_check(i) : 0u;
         libbank.x.s[i].ck[0] = (uint8_t)ck; libbank.x.s[i].ck[1] = (uint8_t)(ck >> 8);
-        for (j = 0; j < ST_VALS; j++) libbank.x.s[i].v[j] = !ck ? 0u : j < NX ? libx[i][j] : j < sizeof NEW0 ? NEW0[j] : 0u;
+        for (j = 0; j < ST_VALS; j++) libbank.x.s[i].v[j] = !ck ? 0u : j < NX ? libx[i][j] : 0u;
     }
     if (!HB_HOST_HAS(H, bank_save_n) || H->bank_save_n(2u + st_at, &libbank.x, sizeof libbank.x) < 0) return 0;
     st_have |= (uint8_t)(1u << st_at);
@@ -1374,7 +1384,11 @@ static int lib_put(uint32_t i, const volatile uint8_t *v, const char *name)
     if (store) {
         libr[i] = R_ANY | R_FITS;
         if (!store_write(room > need)) goto no;
-        if (!lib_save(b)) { lib[i] = was; for (j = 0; j < NX; j++) libx[i][j] = wasx[j]; libr[i] = wasr; store_write(0); return 0; }
+        if (!lib_save(b)) {
+            lib[i] = was; for (j = 0; j < NX; j++) libx[i][j] = wasx[j]; libr[i] = wasr;
+            if (store_write(0)) store_done(); else st_n++;      /* (its number is used: the next copy has to be newer) */
+            return 0;
+        }
         store_done();
         return 1;
     }
@@ -1461,8 +1475,8 @@ static void release(void)
     uint32_t i;
     for (i = 0; i < JP_NV; i++) {
         jv[i].gate = jv[i].lgate = 0;
-        jv[i].st1 = jv[i].st2 = 0;
-        jv[i].e1 = jv[i].e2 = jv[i].amp = 0.0f;
+        jv[i].st1 = jv[i].st2 = jv[i].st3 = 0;
+        jv[i].e1 = jv[i].e2 = jv[i].e3 = jv[i].amp = 0.0f;
         jv[i].nev = 0;
     }
     LA[0].nstack = LA[1].nstack = 0;
