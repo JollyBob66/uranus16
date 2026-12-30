@@ -202,5 +202,9 @@ EXPORT uint32_t jp_cpu_shown(void) { return jp_cpu; }
 EXPORT uint32_t jp_dirty(void) { uint32_t d = dirty; dirty = 0; return d; }
 EXPORT uint32_t jp_saves(void) { return saves; }
 EXPORT uint32_t jp_cur(void) { return cur; }
+/* the editor (web/editor.html): a value set, a slot's values, a plain sound's */
+EXPORT void jp_set(uint32_t i, uint32_t v) { const jp_knob_t *k = i < NP ? knob_of(i) : 0; if (k) valset(k, (int32_t)v); }
+EXPORT const uint8_t *jp_slot(uint32_t i) { return lib[i % JP_PATCHES].p; }
+EXPORT const uint8_t *jp_blank(void) { return INIT_PATCH.p; }
 EXPORT const char *jp_name(uint32_t i) { return lib[i % JP_PATCHES].name; }   /* up to 12 characters */
 EXPORT void jp_sound(uint32_t i) { if (demo) jp_demo(0); save_mode = 0; if (DRUM_PAGE) page = PG_VCO1; patch_load(i); }   /* the keys play again */

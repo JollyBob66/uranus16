@@ -10,12 +10,37 @@ NF = re.search(r"JP_FACTORY (\d+)u", S)[1]
 groups = re.search(r"/\* (1 CLASSICS.*?) \*/", S)[1]
 groups = [[int(a), {"CLASSICS": "Classics", "80S": "80s", "KEYS & BELLS": "Keys & bells"}.get(n, n.capitalize())]
           for a, n in (g.split(" ", 1) for g in groups.split(", "))]
-t = (R / "web/template.html").read_text()
-for k, v in {"__MICHROMA__": b64("web/fonts/michroma-latin-400-normal.woff2"), "__BARLOW400__": b64("web/fonts/barlow-condensed-latin-400-normal.woff2"),
-             "__BARLOW600__": b64("web/fonts/barlow-condensed-latin-600-normal.woff2"), "__WASM__": b64("build/uranus88.wasm"),
-             "__GROUPS__": json.dumps(groups), "__NF__": NF,
-             "__CHEATLINK__": '<a href="cheatsheet.html">Cheat sheet</a>. ' if (R / "site/cheatsheet.html").exists() else ""}.items():
-    assert k in t, k
-    t = t.replace(k, v)
-(R / "site/index.html").write_text(t)
-print("site/index.html", len(t) // 1024, "KB")
+C = (R / "modules/uranus88/uranus88.c").read_text(); H = (R / "modules/uranus88/jp_params.h").read_text()
+FONTS = {"__MICHROMA__": b64("web/fonts/michroma-latin-400-normal.woff2"), "__BARLOW400__": b64("web/fonts/barlow-condensed-latin-400-normal.woff2"),
+         "__BARLOW600__": b64("web/fonts/barlow-condensed-latin-600-normal.woff2"), "__WASM__": b64("build/uranus88.wasm"), "__GROUPS__": json.dumps(groups), "__NF__": NF}
+
+
+def page(src, dst, more):
+    t = (R / src).read_text()
+    for k, v in {**FONTS, **more}.items():
+        assert k in t, k
+        t = t.replace(k, v)
+    (R / dst).write_text(t)
+    print(dst, len(t) // 1024, "KB")
+
+
+page("web/template.html", "site/index.html", {"__CHEATLINK__": '<a href="editor.html">Sound editor</a>. ' + ('<a href="cheatsheet.html">Cheat sheet</a>. ' if (R / "site/cheatsheet.html").exists() else "")})
+
+# the editor's panel: every page's controls that belong to a sound, in the firmware's own order, with its names and CCs
+names = {m[1]: re.findall(r'"([^"]*)"', m[2]) for m in re.finditer(r"static const char \*const (N_\w+)\[[^\]]*\] = \{(.*?)\};", C, re.S)}
+params = re.findall(r"\bP_\w+", re.sub(r"/\*.*?\*/", "", H[H.index("enum {"):H.index("NP\n")], flags=re.S))
+blk = C[C.index("P_CC[NP] = {") + 12:]
+cc = [int(x) for x in re.findall(r"\b\d+(?=,)", re.sub(r"/\*.*?\*/", "", blk[:blk.index("};")]))]
+assert len(params) == len(cc), (len(params), len(cc))
+par, secs = {}, []
+for m in re.finditer(r'\{"([^"]+)", CO_(\w+), \{(.*?)\}\}\}', C[C.index("PAGES[NPAGES] = {"):C.index("enum { PG_VCO1")], re.S):
+    ix = []
+    for g, p, mx, kind, label, nm in re.findall(r'\{(\d), ([^,]+), ([^,]+), (K_\w+), "([^"]*)", (\w+)', m[3] + "}"):
+        if g != "0":
+            continue
+        i = params.index(p); ix.append(i)
+        par[i] = {"id": p[2:], "cc": cc[i], "max": int(mx), "kind": kind, "label": label, **({"names": names[nm]} if kind == "K_ENUM" else {})}
+    if ix:
+        secs.append({"title": re.sub(r"\s+", " ", m[1]), "color": m[2].lower(), "ix": ix})
+assert sorted(par) == list(range(len(params))), "a value without a knob"
+page("web/editor.html", "site/editor.html", {"__SECS__": json.dumps(secs), "__PAR__": json.dumps([par[i] for i in range(len(params))]), "__CHORD__": json.dumps(names["N_CHORD"])})
