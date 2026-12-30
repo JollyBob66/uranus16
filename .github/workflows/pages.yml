@@ -25,6 +25,9 @@ jobs:
           git clone -q https://github.com/joakimeriksson/fm1-dock.git fm1-dock
           git -C fm1-dock checkout -q "$(sed -n 's/.*fm1-dock checkout \([0-9a-f]*\)$/\1/p' .github/workflows/build.yml)"
           sh web/build.sh
+          # the picture of the editor in the READMEs, always of this version
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=1280,1025 --virtual-time-budget=4000 \
+              --screenshot="$PWD/site/editor.png" "file://$PWD/site/editor.html" || true
           ls -l site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
