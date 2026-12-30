@@ -44,7 +44,7 @@ for m in re.finditer(r'\{"([^"]+)", CO_(\w+), \{(.*?)\}\}\}', C[C.index("PAGES[N
         s["ix"] = [i for i in s["ix"] if i not in ix]
     if ix:
         secs.append({"title": re.sub(r"\s+", " ", m[1]), "color": m[2].lower(), "ix": ix})
-for t, after in (("PULSE WIDTH", "VCO-2"),):         # the new pages are last in the firmware: here where their button has them
+for t, after in (("PULSE WIDTH", "VCO-2"), ("ENV-3", "ENV-2 (VCA)"), ("FLANGER", "CHORUS")):         # the new pages are last in the firmware: here where their button has them
     s = secs.pop(next(i for i, s in enumerate(secs) if s["title"] == t)); secs.insert(1 + next(i for i, s in enumerate(secs) if s["title"] == after), s)
 assert sorted(par) == list(range(len(params))), "a value without a knob"
 bank = (R / "web/fm1bank.js").read_text()

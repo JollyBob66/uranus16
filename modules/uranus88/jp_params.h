@@ -22,6 +22,8 @@ enum {
     P_DLYSEND,                                  /* DELAY: the same */
     NS,                                         /* so many are in the banks 0 and 1, as before 1.1; the rest is in the store */
     P_PW2 = NS, P_PWM2,                         /* PULSE WIDTH: VCO-2's own (P_PWM2 0: as VCO-1) */
+    P_A3, P_D3, P_S3, P_R3,                     /* ENV-3, for pitch and pulse width (P_A3 0: all four as ENV-1's) */
+    P_FLMODE, P_FLRATE, P_FLDEPTH, P_FLFB,      /* FLANGER (P_FLFB 64: no feedback) */
     NP
 };
 #define NX (NP - NS)
@@ -44,11 +46,12 @@ enum {
 enum { W1_TRI, W1_SAW, W1_PULSE, W1_SQR };
 enum { W2_SIN, W2_SAW, W2_PULSE, W2_NOISE };
 enum { MD_VCO1, MD_BOTH, MD_VCO2 };
-enum { PWM_MAN, PWM_LFO, PWM_ENV1 };
+enum { PWM_MAN, PWM_LFO, PWM_ENV3 };
 enum { PW2_VCO1, PW2_MAN, PW2_LFO, PW2_ENV };   /* P_PWM2 */
 enum { VE_ENV1, VE_ENV2, VE_NEG1 };             /* what moves the VCF: ENV-1, ENV-2, ENV-1 inverted */
 enum { LW_TRI, LW_SAW, LW_SQR, LW_RND, LW_KEY };   /* KEY: a new random value with every key */
 enum { CH_OFF, CH_I, CH_II, CH_I_II };
+enum { FL_OFF, FL_FLANGER, FL_PHASER };
 enum { RV_OFF, RV_ROOM, RV_HALL, RV_PLATE };
 enum { DL_CENTER, DL_PONG };
 #define DL_TIMES 8

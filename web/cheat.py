@@ -17,10 +17,10 @@ pages = []
 for m in re.finditer(r'\{"([^"]+)", (CO_\w+), \{(.*?)\}\}\}', blk, re.S):
     ks = re.findall(r'\{(\d), ([^,]+), ([^,]+), (K_\w+), "([^"]*)", (\w+)', m[3] + "}")
     pages.append((m[1], m[2][3:].lower(), ks))
-assert len(pages) == 23 and all(len(k) == 4 for _, _, k in pages), [(n, len(k)) for n, _, k in pages]
+assert len(pages) == 25 and all(len(k) == 4 for _, _, k in pages), [(n, len(k)) for n, _, k in pages]
 P = {n: (c, k) for n, c, k in pages}
-WAY = [("EDIT", ["VCO-1", "VCO-2", "PULSE WIDTH", "VCO MODULATOR", "SOURCE MIX"]), ("SEL", ["VCF", "VCF MODULATION", "VCA / KEYBOARD"]), ("ENV", ["ENV-1", "ENV-2  (VCA)"]),
-       ("LFO", ["LFO"]), ("FX", ["CHORUS", "DELAY", "REVERB", "LOW COMP"]), ("GLO", ["KEY ASSIGN", "GLOBAL", "KEY MODE", "LIGHTS"]),
+WAY = [("EDIT", ["VCO-1", "VCO-2", "PULSE WIDTH", "VCO MODULATOR", "SOURCE MIX"]), ("SEL", ["VCF", "VCF MODULATION", "VCA / KEYBOARD"]), ("ENV", ["ENV-1", "ENV-2  (VCA)", "ENV-3"]),
+       ("LFO", ["LFO"]), ("FX", ["CHORUS", "FLANGER", "DELAY", "REVERB", "LOW COMP"]), ("GLO", ["KEY ASSIGN", "GLOBAL", "KEY MODE", "LIGHTS"]),
        ("ARP", ["ARPEGGIO"]), ("SEQ", ["SEQUENCER", "DRUM MACHINE", "DRUM KIT"])]
 assert sorted(p for _, l in WAY for p in l) == sorted(P)
 RANGE = {"FINE": "±1 semitone", "SPLIT": "note", "LOWER": "sound 1–256", "BEND": "0–12 semitones", "TEMPO": "40–240 BPM", "LENGTH": "1–16 steps", "PATTERN": "1–8", "SCREEN": "1–8", "LOW OCT": "−2 to +1"}
