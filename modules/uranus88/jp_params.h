@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 16: the parameters. A patch is 50 values (0..max each) and a name; the global values (arpeggiator,
+/* URANUS 16: the parameters. A sound is NP values (0..max each) and a name: the NS a bank has always held, then what 1.1 brought; the global values (arpeggiator,
  * sequencer, voices) are kept apart, in the settings record. Each page shows four of them on KNOB1..4. */
 #ifndef JP_PARAMS_H
 #define JP_PARAMS_H
@@ -20,8 +20,11 @@ enum {
     P_ASSIGN, P_VDEPTH, P_BEND, P_WHEEL,        /* KEY ASSIGN (VOICE DEPTH: was the unison's detune) */
     P_REVSEND,                                  /* REVERB: how much of this sound goes into it */
     P_DLYSEND,                                  /* DELAY: the same */
+    NS,                                         /* so many are in the banks 0 and 1, as before 1.1; the rest is in the store */
+    P_PW2 = NS, P_PWM2,                         /* PULSE WIDTH: VCO-2's own (P_PWM2 0: as VCO-1) */
     NP
 };
+#define NX (NP - NS)
 
 enum {
     G_ARPMODE, G_ARPRANGE, G_TEMPO, G_HOLD,
@@ -42,6 +45,7 @@ enum { W1_TRI, W1_SAW, W1_PULSE, W1_SQR };
 enum { W2_SIN, W2_SAW, W2_PULSE, W2_NOISE };
 enum { MD_VCO1, MD_BOTH, MD_VCO2 };
 enum { PWM_MAN, PWM_LFO, PWM_ENV1 };
+enum { PW2_VCO1, PW2_MAN, PW2_LFO, PW2_ENV };   /* P_PWM2 */
 enum { VE_ENV1, VE_ENV2, VE_NEG1 };             /* what moves the VCF: ENV-1, ENV-2, ENV-1 inverted */
 enum { LW_TRI, LW_SAW, LW_SQR, LW_RND, LW_KEY };   /* KEY: a new random value with every key */
 enum { CH_OFF, CH_I, CH_II, CH_I_II };
@@ -63,9 +67,9 @@ enum { DR_BD, DR_SD, DR_LT, DR_CP, DR_RS, DR_CB, DR_CH, DR_OH, DR_AC, DR_ROWS };
 
 #define JP_NAME 12
 typedef struct {
-    uint8_t p[NP];
+    uint8_t p[NS];
     char name[JP_NAME];
-} jp_patch_t;                                   /* 62 bytes */
+} jp_patch_t;                                   /* 62 bytes, as a bank has it: never another size */
 
 #define JP_PATCHES 256                          /* 1..256, kept in flash as two banks of 128 */
 #define JP_STEPS 16
