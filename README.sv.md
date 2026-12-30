@@ -74,6 +74,7 @@ En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs 
 - **Anslut FM-1** med USB och tryck på **Connect the FM-1** (Chrome eller Edge). Det du vrider på skärmen vrids på synten, och tvärtom. Namnet följer med, och ett ljud du väljer med PRESETS öppnas i editorn.
 - **Spara ett ljud på FM-1** genom att trycka SAVE två gånger. Ett nytt ljud visar `---` tills dess, och SAVE föreslår den första lediga platsen, eller platsen som redan har samma namn. Med PRESETS väljer du en annan.
 - **Ditt bibliotek** sparas i just den webbläsaren. **Back up mine** sparar allt i en fil. Ett enstaka ljud kan sparas som fil eller skickas som länk.
+- **Alla ljud som är sparade på FM-1** kan läggas i en fil: öppna **Library** och tryck på **Back up all sounds** (med USB, i Chrome eller Edge). **Restore from file** visar vilka platser som ändras innan något skrivs, och gör först en fil av FM-1 som den är. Det fungerar med alla versioner sedan 1.0. Sequencer, trummönster och inställningar följer inte med i filen.
 - REVERB, DELAY och LOW COMP har inställningar som är gemensamma för alla ljud. De finns bara på FM-1.
 
 ## MIDI
@@ -125,7 +126,7 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 
 Säkerhetsnät från fm1-dock:
 - Håll **OCT−** när du slår på FM-1 för att starta USB-räddningen, där du kan installera vilken firmware som helst.
-- [The Firmware Hub](https://thefirmwarehub.com/#official) tar dig tillbaka till originalets V15. Dina ljud i URANUS 16 sparas där V15 har sina 128 ljud, så ljudnamnen i V15 kan se ut som rappakalja, och V15:s egen *Reset Patches* hjälper inte. M-VAVE:s [FM1 Workbench](https://open.m-vave.com/fm1-workbench) lägger tillbaka dem (Chrome, *Device update* › *Restore factory voices*, med V15 igång). **Det skriver över dina egna ljud i URANUS 16, så gör en hel säkerhetskopia först.**
+- [The Firmware Hub](https://thefirmwarehub.com/#official) tar dig tillbaka till originalets V15. Dina ljud i URANUS 16 sparas där V15 har sina 128 ljud, så ljudnamnen i V15 kan se ut som rappakalja, och V15:s egen *Reset Patches* hjälper inte. M-VAVE:s [FM1 Workbench](https://open.m-vave.com/fm1-workbench) lägger tillbaka dem (Chrome, *Device update* › *Restore factory voices*, med V15 igång). **Det skriver över dina egna ljud i URANUS 16, så spara dem först med Back up all sounds i [ljudeditorn](https://jollybob66.github.io/uranus16/editor.html).** Då måste URANUS 16 finnas på FM-1: gör det innan du går tillbaka till V15. Om V15 redan är på den installerar du URANUS 16 igen, gör en backup och går sedan tillbaka.
 - URANUS 16 läser inte andra firmwares ljud, projekt eller samplingar.
 - Batteriet visas uppe till höger: tre streck, två, ett, och rött med LOW BATTERY när det är dags att ladda. Under laddning visar det mer än vad batteriet har. Ladda FM-1 innan du installerar något.
 
