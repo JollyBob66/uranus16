@@ -108,7 +108,7 @@ typedef struct {
 /* what the render derives from the patch once per block (shared by both cores, read only while they run) */
 typedef struct {
     float tune, bend, wheel;
-    float lfo_vco, env_vco, xmod, pw, pwm_lfo, pwm_env, pwm_man;
+    float lfo_vco, env_vco, xmod, pwm_lfo, pwm_env, pwm_man, pw2_lfo, pw2_env, pw2_man;
     uint8_t w1, w2, dest, sync, slope, vcfenv, nv, uni, keyr;   /* uni: UNISON; keyr: the LFO is KEY */
     float r1, r2, fine;
     float m1, m2, hp_k, level;
@@ -206,7 +206,7 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
     const jp_ctl_t *c = &jcl[v->layer];
 
     for (sb = 0; sb < nsb; sb++) {
-        float lfo, kf, a1, d1, r1, a2, d2, r2, semi, n1, n2, inc1, inc2, pw, oct, fc, g, G, b, G2, G3, G4;
+        float lfo, kf, a1, d1, r1, a2, d2, r2, semi, n1, n2, inc1, inc2, pw, pw2, oct, fc, g, G, b, G2, G3, G4;
         float k, inv, amp_to, damp, comp, tmp;
         uint32_t i;
         while (ei < v->nev && v->ev[ei].sb <= sb)
@@ -253,6 +253,9 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
         pw = c->pwm_man + c->pwm_lfo * (0.5f + 0.5f * lfo) * v->fade + c->pwm_env * v->e1;
         if (pw > 0.48f) pw = 0.48f;
         pw = 0.5f - pw;                         /* 0.5 (square) .. 0.02 */
+        pw2 = c->pw2_man + c->pw2_lfo * (0.5f + 0.5f * lfo) * v->fade + c->pw2_env * v->e1;     /* VCO-2's */
+        if (pw2 > 0.48f) pw2 = 0.48f;
+        pw2 = 0.5f - pw2;
 
         /* VCF */
         oct = c->cut + c->envmod * (c->vcfenv ? v->e2 : v->e1) + c->vcflfo * lfo * v->fade
@@ -302,9 +305,9 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
             switch (c->w2) {
             case W2_SAW: o2 = 2.0f * p2 - 1.0f - jp_blep(p2, inc2); break;
             case W2_PULSE: {
-                float t2 = p2 - pw;
+                float t2 = p2 - pw2;
                 if (t2 < 0.0f) t2 += 1.0f;
-                o2 = (p2 < pw ? 1.0f : -1.0f) + jp_blep(p2, inc2) - jp_blep(t2, inc2);
+                o2 = (p2 < pw2 ? 1.0f : -1.0f) + jp_blep(p2, inc2) - jp_blep(t2, inc2);
                 break;
             }
             case W2_NOISE:
@@ -975,7 +978,7 @@ static uint32_t eng_under;
 static float sm[2][NP];
 static uint8_t sm_ok[2];
 static const uint8_t SMOOTH[] = {P_XMOD, P_PW, P_V2FINE, P_MIX1, P_MIX2, P_HPF, P_LEVEL, P_CUTOFF, P_RES, P_ENVMOD,
-                                 P_VCFLFO, P_KEYFLW, P_VCFVEL, P_LFOVCO, P_ENVVCO, P_TREM, P_S1, P_S2};
+                                 P_VCFLFO, P_KEYFLW, P_VCFVEL, P_LFOVCO, P_ENVVCO, P_TREM, P_S1, P_S2, P_PW2};
 
 static void derive(uint32_t L, uint32_t nsb)
 {
@@ -992,6 +995,7 @@ static void derive(uint32_t L, uint32_t nsb)
             q[SMOOTH[i]] = sm_ok[L] ? q[SMOOTH[i]] + (t - q[SMOOTH[i]]) * k : t;
         }
         sm_ok[L] = 1;
+        if (p[P_PWM2] == PW2_VCO1) q[P_PW2] = q[P_PW];      /* it follows, and takes over from there */
     }
     c->tune = ((float)jp_g[G_TUNE] - 64.0f) * (1.0f / 64.0f) * 0.5f;
     c->bend = bend_v * (float)p[P_BEND];
@@ -1008,6 +1012,11 @@ static void derive(uint32_t L, uint32_t nsb)
     c->pwm_man = p[P_PWMSRC] == PWM_MAN ? x : 0.0f;
     c->pwm_lfo = p[P_PWMSRC] == PWM_LFO ? x : 0.0f;
     c->pwm_env = p[P_PWMSRC] == PWM_ENV1 ? x : 0.0f;
+    x = q[P_PW2] * (0.46f / 127.0f);
+    i = p[P_PWM2] == PW2_VCO1 ? p[P_PWMSRC] : p[P_PWM2] - 1u;       /* as PWM_ */
+    c->pw2_man = i == PWM_MAN ? x : 0.0f;
+    c->pw2_lfo = i == PWM_LFO ? x : 0.0f;
+    c->pw2_env = i == PWM_ENV1 ? x : 0.0f;
     c->r1 = RANGE[p[P_V1RANGE] > 5u ? 5u : p[P_V1RANGE]];
     c->r2 = RANGE2[p[P_V2RANGE] > 8u ? 8u : p[P_V2RANGE]];
     c->fine = (q[P_V2FINE] - 64.0f) * (1.0f / 64.0f);
