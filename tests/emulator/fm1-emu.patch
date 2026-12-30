@@ -1,0 +1,15 @@
+diff --git a/crates/fm1-emu/src/main.rs b/crates/fm1-emu/src/main.rs
+index 6fe331f..a8979f0 100644
+--- a/crates/fm1-emu/src/main.rs
++++ b/crates/fm1-emu/src/main.rs
+@@ -1107,6 +1107,10 @@ fn parse_key_script(item: &str, board: fm1_soc::Board) -> Option<Vec<(u64, fm1_s
+         let bytes: Option<Vec<u8>> = (0..hex.len() & !1).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok()).collect();
+         return Some(bytes?.into_iter().map(|b| (t0, Action::Midi { b })).collect());
+     }
++    if what.eq_ignore_ascii_case("batt") {
++        let v = arg.as_deref().and_then(|a| a.parse::<u16>().ok())?;
++        return Some(vec![(t0, Action::Adc { ch: 3, value: v })]);
++    }
+     if what.eq_ignore_ascii_case("pot") {
+         let v: u16 = arg?.parse().ok()?;
+         return Some(vec![(t0, Action::Adc { ch: 4, value: v })]);
