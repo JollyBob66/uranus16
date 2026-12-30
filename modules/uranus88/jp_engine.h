@@ -93,6 +93,7 @@ typedef struct {
     jp_vev_t ev[6];
     /* the voice */
     uint8_t note, gate, st1, st2, layer, llayer;   /* its layer, as playing and as assigned */
+    float krnd;                                 /* LFO KEY: this note's random value */
     uint8_t clean;                              /* its phases and filter were set for a clean start: take them up */
     uint8_t lkey;                               /* the key that started it (DUO, CHORD, the subs: not its note) */
     float vlev;
@@ -108,7 +109,7 @@ typedef struct {
 typedef struct {
     float tune, bend, wheel;
     float lfo_vco, env_vco, xmod, pw, pwm_lfo, pwm_env, pwm_man;
-    uint8_t w1, w2, dest, sync, slope, vcfenv, nv, uni;   /* uni: UNISON */
+    uint8_t w1, w2, dest, sync, slope, vcfenv, nv, uni, keyr;   /* uni: UNISON; keyr: the LFO is KEY */
     float r1, r2, fine;
     float m1, m2, hp_k, level;
     float cut, res_k, comp, envmod, vcflfo, keyflw, vcfvel;
@@ -140,6 +141,7 @@ static inline float par_time(uint8_t v)         /* 0..127 -> 1 ms .. 12 s */
     return 0.001f * jp_exp2((float)v * 0.10669f);
 }
 
+static float key_rnd[2];                        /* LFO KEY: the last key's random value, per layer */
 static void voice_event(jp_voice_t *v, const jp_vev_t *e)
 {
     const jp_ctl_t *c;
@@ -154,6 +156,7 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
     if (e->type == EV_ON) v->layer = e->layer;  /* (a voice keeps its layer for the note's whole life) */
     v->uni = e->uni;
     v->vlev = e->vlev;
+    v->krnd = key_rnd[v->layer & 1u];
     c = &jcl[v->layer];
     v->target = (float)e->note;
     if (e->type != EV_ON && v->gate) {          /* on from the note before: its pitch and its envelopes go on */
@@ -214,7 +217,7 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
             amp = 0.0f;
             continue;
         }
-        lfo = c->lfo[sb];
+        lfo = c->keyr ? v->krnd : c->lfo[sb];
 
         /* envelopes (key follow shortens them up the keyboard) */
         if (c->envkf > 0.0f) {                  /* key follow: this note's own coefficients */
@@ -240,7 +243,7 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
 
         /* pitch */
         semi = v->pitch + c->tune + c->bend + v->uni + v->drift * c->analog * 0.03f + c->vib[sb];
-        tmp = lfo * (v->fade * c->lfo_vco + c->wheel) + v->e1 * c->env_vco;
+        tmp = lfo * v->fade * c->lfo_vco + c->lfo[sb] * c->wheel + v->e1 * c->env_vco;
         n1 = semi + c->r1 + (c->dest != MD_VCO2 ? tmp : 0.0f);
         n2 = semi + c->r2 + c->fine + v->det_off * c->analog + (c->dest != MD_VCO1 ? tmp : 0.0f);
         inc1 = inc0 * jp_exp2((n1 - 69.0f) * (1.0f / 12.0f));
@@ -445,6 +448,7 @@ static void la_on(uint32_t L, uint8_t note, uint8_t vel, uint8_t sb)
     uint32_t i, nv = a->nv;
     float d = la_depth(L);
     if (note > 127u || !nv) return;
+    key_rnd[L] = jp_randf();
     a->held[note >> 3] |= (uint8_t)(1u << (note & 7u));
     a->sus[note >> 3] &= (uint8_t)~(1u << (note & 7u));
     if (a->mode == AS_UNISON || a->mode == AS_SOLO) {
@@ -1038,11 +1042,12 @@ static void derive(uint32_t L, uint32_t nsb)
     /* the LFO, one value per control step */
     lr = 0.05f * jp_exp2((float)p[P_LFORATE] * (9.2f / 127.0f));
     inc = lr * JP_SUBT;
+    c->keyr = p[P_LFOWAVE] == LW_KEY;
     for (i = 0; i < nsb; i++) {
         float v;
         lf_ph[L] += inc;
         if (lf_ph[L] >= 1.0f) { lf_ph[L] -= 1.0f; lf_rnd[L] = jp_randf(); }
-        switch (p[P_LFOWAVE] & 3u) {
+        switch (p[P_LFOWAVE]) {                 /* (KEY: a triangle for the wheel's vibrato) */
         case LW_SAW: v = 1.0f - 2.0f * lf_ph[L]; break;
         case LW_SQR: v = lf_ph[L] < 0.5f ? 1.0f : -1.0f; break;
         case LW_RND: v = lf_rnd[L]; break;

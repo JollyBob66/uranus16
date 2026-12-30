@@ -43,7 +43,7 @@ enum { W2_SIN, W2_SAW, W2_PULSE, W2_NOISE };
 enum { MD_VCO1, MD_BOTH, MD_VCO2 };
 enum { PWM_MAN, PWM_LFO, PWM_ENV1 };
 enum { VE_ENV1, VE_ENV2, VE_NEG1 };             /* what moves the VCF: ENV-1, ENV-2, ENV-1 inverted */
-enum { LW_TRI, LW_SAW, LW_SQR, LW_RND };
+enum { LW_TRI, LW_SAW, LW_SQR, LW_RND, LW_KEY };   /* KEY: a new random value with every key */
 enum { CH_OFF, CH_I, CH_II, CH_I_II };
 enum { RV_OFF, RV_ROOM, RV_HALL, RV_PLATE };
 enum { DL_CENTER, DL_PONG };

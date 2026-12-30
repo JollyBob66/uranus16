@@ -70,7 +70,7 @@ static const char *const N_DEST[] = {"VCO-1", "BOTH", "VCO-2"};
 static const char *const N_PWM[] = {"MAN", "LFO", "ENV-1"};
 static const char *const N_SLOPE[] = {"24 DB", "12 DB"};
 static const char *const N_ENVSEL[] = {"ENV-1", "ENV-2", "-ENV-1"};
-static const char *const N_LW[] = {"TRI", "SAW", "SQR", "RAND"};
+static const char *const N_LW[] = {"TRI", "SAW", "SQR", "RAND", "KEY"};
 static const char *const N_CH[] = {"OFF", "I", "II", "I+II"};
 static const char *const N_AS[] = {"POLY1", "POLY2", "UNISON", "SOLO", "CHORD", "UNI TR", "SOLO TR"};
 static const char *const N_CHORD[14] = {"5TH", "SUS2", "M", "MAJ", "SUS4", "M7", "7", "7SUS4", "MAJ7", "AUG", "DIM",
@@ -108,7 +108,7 @@ static const jp_page_t PAGES[NPAGES] = {
     {"ENV-2  (VCA)", CO_YELLOW, {{0, P_A2, 127, K_10, "ATTACK", 0}, {0, P_D2, 127, K_10, "DECAY", 0},
                                  {0, P_S2, 127, K_10, "SUSTAIN", 0}, {0, P_R2, 127, K_10, "RELEASE", 0}}},
     {"LFO", CO_WHITE, {{0, P_LFORATE, 127, K_10, "RATE", 0}, {0, P_LFODELAY, 127, K_10, "DELAY", 0},
-                       {0, P_LFOWAVE, 3, K_ENUM, "WAVE", N_LW}, {0, P_TREM, 127, K_10, "VCA MOD", 0}}},
+                       {0, P_LFOWAVE, 4, K_ENUM, "WAVE", N_LW}, {0, P_TREM, 127, K_10, "VCA MOD", 0}}},
     {"CHORUS", CO_BLUE, {{0, P_CHMODE, 3, K_ENUM, "MODE", N_CH}, {0, P_CHDEPTH, 127, K_10, "DEPTH", 0},
                          {0, P_CHRATE, 127, K_PM, "RATE", 0}, {0, P_CHMIX, 127, K_10, "MIX", 0}}},
     {"VCA / KEYBOARD", CO_WHITE, {{0, P_VCAVEL, 127, K_10, "VELO", 0}, {0, P_ENVKF, 127, K_10, "ENV KEY", 0},

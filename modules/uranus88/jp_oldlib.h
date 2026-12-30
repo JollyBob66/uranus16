@@ -33,6 +33,6 @@ static const uint8_t OLD_REV[OLD_FACTORY] = {
     32, 46, 46, 32, 32, 46, 32, 46, 46, 32, 32,
 };
 /* sounds of the list of 80 that were corrected since: slot and hash of the first version */
-static const struct { uint8_t slot; uint16_t hash; } FIXED[] = {{57, 0xF7EA}, {59, 0x1AAE}, {63, 0xA626}, {77, 0x0C6C}};   /* SQUARE LEAD, RESO LEAD, PLUCK BASS, ITALO BASS */
+static const struct { uint8_t slot; uint16_t hash; } FIXED[] = {{57, 0xF7EA}, {59, 0x1AAE}, {63, 0xA626}, {77, 0x0C6C}, {80, 0x14DD}};   /* SQUARE LEAD, RESO LEAD, PLUCK BASS, ITALO BASS */
 
 #endif
