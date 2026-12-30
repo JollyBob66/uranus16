@@ -24,16 +24,18 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **VCO-1**: triangle, saw, pulse and square, with cross mod from VCO-2.
 - **VCO-2**: sine, saw, pulse and noise, with sync to VCO-1 and fine tune.
 - **Ranges**: 64'–2' for both VCOs.
-- **VCO modulator**: LFO and ENV-1 bend VCO-1, VCO-2 or both. PWM by hand, by the LFO or by ENV-1.
+- **VCO modulator**: LFO and ENV-3 bend VCO-1, VCO-2 or both.
+- **Pulse width**, one for each VCO: set by hand, or moved by the LFO or by ENV-3. VCO-2's is `=VCO-1`, the same as VCO-1's, until you turn it.
 - **Filter**: a non-resonant HPF, then a resonant 4-pole low-pass (24 dB, or a 12 dB tap) with soft saturation. It self-oscillates at full resonance.
 - **Filter modulation**: ENV-1 or ENV-2, LFO, key follow and velocity.
 - **Velocity**: a firm press is louder and brighter than a soft one, most on keys, basses and brass, little on pads, not at all on organs. Set it with VELO on VCA/KEY and VCF MOD. On the FM-1's own keys the two lower rows feel it; the top row (the seven highest keys) always plays the same.
-- **Two ADSRs**, with key follow on the times. ENV-2 drives the VCA.
+- **Three ADSRs**, with key follow on the times: ENV-1 for the filter, ENV-2 for the VCA, ENV-3 for pitch and pulse width. With ATTACK all the way down ENV-3 is `=ENV-1`: it follows ENV-1, as on the original. Turn any of its knobs and it goes its own way, from where ENV-1 was.
 - **LFO**: triangle, saw, square, random and KEY (a new random value with every key), with a per-voice delay and VCA modulation (tremolo).
 - **ANALOG**: pitch and filter drift a little differently in every voice.
 - **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento. In UNISON and SOLO keys that overlap play legato; **UNI TR** and **SOLO TR** are the same with an attack on every key.
 - **VCO-2 intervals** (a fourth or a fifth from VCO-1) and an **inverted ENV-1** for the filter (−ENV-1), for the classic fifths and reversed sweeps.
 - **Stereo chorus**, BBD style, modes I, II and I+II.
+- **Flanger and phaser** (not on the original), in stereo, with RATE, DEPTH and feedback either way (F.BACK, 0 in the middle). They sit before the chorus, so both can be on. Saved with the sound.
 - **Delay** in time with the tempo or the MIDI clock (not on the original): 1/32 to 1/4 with triplets and dotted notes, in the centre or ping-pong, darker with every repeat. Its AMOUNT is saved with the sound.
 - **Reverb** (not on the original): ROOM, HALL or PLATE, with TIME and TONE. How much each sound gets (AMOUNT) is saved with the sound: none on the basses, more on pads and bells.
 - **LOW COMP**, last before the output: lifts the low end and holds it, with one GAIN knob, a needle that shows how hard it works, and a choice to send the drums through it. Off until you turn it up.
@@ -42,7 +44,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 1–256, with its own octave.
 - **Two sequencer tracks**: track 1 plays like the keys (through the split), track 2 always plays the LOWER sound. REC records track 1, REC again track 2.
 - **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). MIDI channel 10 plays the drums.
-- **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 33 of URANUS 16's own, and 175 slots of your own on 82–256 (see *The sounds* below). Turn PRESETS fast to jump.
+- **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 33 of URANUS 16's own, and 175 slots of your own on 82–256 (see *The sounds* below). Turn PRESETS fast to jump. Sounds saved with an earlier version stay as they were. Should you go back to 1.0.x, your sounds are still there, without what came with 1.1.
 - **Knobs that follow your hand**: one click is one step where a control has steps (waves, ranges, modes). Where it is stepless, slow turns are fine and quick ones cover the whole range in about a turn.
 - **Smooth knobs**: cutoff, resonance, PW, mixer, level and more glide over about 30 ms instead of stepping, from the panel and over MIDI.
 - **Aftertouch**: a hard press gives a gentle vibrato of its own (5.5 Hz, up to 20 cents). Normal playing leaves the pitch alone.
@@ -69,10 +71,10 @@ Updating never overwrites sounds of your own: a new factory sound only goes into
 
 ## The sound editor
 
-The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in the browser, with nothing to install. All 50 controls that a sound is made of are on one panel, and you hear it there or on your FM-1.
+The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in the browser, with nothing to install. All 60 controls that a sound is made of are on one panel, and you hear it there or on your FM-1.
 
 - **Connect the FM-1** by USB (Chrome or Edge). What you turn on the screen turns on the synth, and the other way round. The name follows too, and a sound you choose with PRESETS opens in the editor.
-- **To keep a sound on the FM-1**, press SAVE twice. A new sound shows `---` until then, and SAVE suggests the first free slot, or the slot that already has its name. PRESETS chooses another.
+- **To keep a sound on the FM-1**, press SAVE twice. A new sound shows `---` until then, and SAVE suggests the first free slot, or the slot that already has its name. PRESETS chooses another. `NOT SAVED: NO ROOM` means that other synths' sounds fill the FM-1: they all share nine places, and URANUS 16 uses up to four.
 - **Your library** is kept in that browser. **Back up mine** saves all of it in one file. A single sound can be saved as a file or sent as a link.
 - **All sounds saved on the FM-1** can be kept in a file: open **Library** and press **Back up all sounds** (by USB, in Chrome or Edge). **Restore from file** shows which slots will change before anything is written, and first makes a file of the FM-1 as it is. It works with every version since 1.0. Sequences, drum patterns and settings are not in the file.
 - REVERB, DELAY and LOW COMP have settings that all sounds share. Those are on the FM-1 only.
@@ -87,14 +89,17 @@ The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in th
 | --- | --- | --- | --- | --- |
 | VCO-1 | 14 wave | 15 range | 16 cross mod | 17 PW |
 | VCO-2 | 18 wave | 19 range | 20 fine | 21 sync |
-| VCO MOD | 22 LFO | 23 ENV-1 | 24 destination | 25 PWM source |
+| PULSE WIDTH | 17 width 1 | 25 PWM 1 | 3 width 2 | 9 PWM 2 |
+| VCO MOD | 22 LFO | 23 ENV-3 | 24 destination | 25 PWM source |
 | MIXER | 26 VCO-1 | 27 VCO-2 | 28 HPF | 29 level |
 | VCF | 74 cutoff | 71 resonance | 30 slope | 31 env mod |
 | VCF MOD | 85 env | 86 LFO | 87 key follow | 88 velocity |
 | ENV-1 | 102 A | 103 D | 104 S | 105 R |
 | ENV-2 | 73 A | 75 D | 79 S | 72 R |
+| ENV-3 | 80 A | 81 D | 82 S | 83 R |
 | LFO | 76 rate | 78 delay | 89 wave | 90 tremolo |
 | CHORUS | 106 mode | 107 depth | 108 rate | 93 mix |
+| FLANGER | 116 mode | 117 rate | 95 depth | 118 feedback |
 | VCA / KEY | 109 velocity | 110 env key follow | 5 portamento | 111 analog |
 | KEY ASSIGN | 112 mode | 113 voice depth | 114 bend | 115 wheel |
 | DELAY | | | | 94 amount |
@@ -107,14 +112,14 @@ The CC value 0–127 is scaled to the knob's range, so CC 14, for example, choos
 | | |
 | --- | --- |
 | KNOB 1–4 | the page's four controls |
-| SELECT | next page (22 pages) |
+| SELECT | next page (25 pages) |
 | ALGORITHM | the filter cutoff, on every page |
 | PRESETS | sounds 1–256 (turn fast to jump) |
-| EDIT | VCO-1 › VCO-2 › VCO MOD › MIXER |
+| EDIT | VCO-1 › VCO-2 › PULSE WIDTH › VCO MOD › MIXER |
 | SEL | VCF › VCF MOD › VCA/KEY |
-| ENV | ENV-1 / ENV-2 |
+| ENV | ENV-1 › ENV-2 › ENV-3 |
 | LFO | LFO |
-| FX | CHORUS › DELAY › REVERB › LOW COMP |
+| FX | CHORUS › FLANGER › DELAY › REVERB › LOW COMP |
 | GLO | KEY ASSIGN › GLOBAL (voices, tuning, the sequencer's key mode, stereo width) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER sound, split point, octave) › LIGHTS (screen, buttons, keys, dimming) |
 | ARP | arpeggiator on/off |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. On the drum pages the 16 white keys are steps and the black keys choose the instrument (BD SD LT CP RS CB CH OH AC). |

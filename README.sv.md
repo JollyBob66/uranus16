@@ -24,16 +24,18 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **VCO-1**: triangel, såg, puls och fyrkant. Har cross mod från VCO-2.
 - **VCO-2**: sinus, såg, puls och brus. Har sync till VCO-1 och fininställning.
 - **Lägen**: 64'–2' för båda VCO:erna.
-- **VCO-modulator**: LFO och ENV-1 styr tonhöjden för VCO-1, VCO-2 eller båda. PWM styrs manuellt, av LFO eller av ENV-1.
+- **VCO-modulator**: LFO och ENV-3 styr tonhöjden för VCO-1, VCO-2 eller båda.
+- **Pulsbredd**, en för varje VCO: ställs för hand eller styrs av LFO eller ENV-3. VCO-2:ans är `=VCO-1`, alltså samma som VCO-1:ans, tills du vrider på den.
 - **Filter**: ett icke-resonant HPF följt av ett resonant 4-poligt lågpassfilter (24 dB, eller ett uttag på 12 dB) med mjuk mättning. Filtret självsvänger på högsta resonans.
 - **Filtermodulation**: ENV-1 eller ENV-2, LFO, key follow och anslag.
 - **Anslag**: ett hårt tryck låter starkare och ljusare än ett löst, mest på klaviaturljud, basar och brass, lite på mattor och inte alls på orglar. Ställs med VELO på VCA/KEY och VCF MOD. På FM-1:ans egna tangenter känner de två nedre raderna av det; den översta (de sju högsta tangenterna) spelar alltid lika.
-- **Två ADSR**, med key follow på tiderna. ENV-2 styr VCA:n.
+- **Tre ADSR**, med key follow på tiderna: ENV-1 till filtret, ENV-2 till VCA:n och ENV-3 till tonhöjd och pulsbredd. Med ATTACK längst ner står ENV-3 på `=ENV-1`: den följer ENV-1, som på originalet. Vrid på någon av dess rattar så går den sin egen väg, från där ENV-1 var.
 - **LFO**: triangel, såg, fyrkant, slump och KEY (ett nytt slumpvärde för varje ton), med fördröjning per röst och VCA-modulation (tremolo).
 - **ANALOG**: låter tonhöjd och filter glida lite olika i varje röst.
 - **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento. I UNISON och SOLO spelas toner som överlappar legato. **UNI TR** och **SOLO TR** är samma sak men med ny ansats på varje tangent.
 - **Intervall på VCO-2** (en kvart eller kvint från VCO-1) och en **omvänd ENV-1** till filtret (−ENV-1), för de klassiska kvinterna och bakvända svepen.
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
+- **Flanger och phaser** (fanns inte på originalet) i stereo, med RATE, DEPTH och återkoppling åt båda hållen (F.BACK, 0 i mitten). De ligger före chorusen, så båda kan vara på samtidigt. Sparas med ljudet.
 - **Delay** i takt med tempot eller MIDI-klockan (fanns inte på originalet): 1/32 till 1/4 med trioler och punkterade noter, i mitten eller ping-pong, mörkare för varje upprepning. AMOUNT sparas med ljudet.
 - **Reverb** (fanns inte på originalet): ROOM, HALL eller PLATE, med TIME och TONE. Hur mycket varje ljud får (AMOUNT) sparas med ljudet: inget på baserna, mer på pads och klockor.
 - **LOW COMP**, sist före utgången: lyfter basen och håller i den, med en GAIN-ratt, en nål som visar hur hårt den jobbar och ett val om trummorna ska gå genom den. Avstängd tills du vrider upp den.
@@ -42,7 +44,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
 - **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 33 av URANUS 16:s egna och 175 egna platser på 82–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa.
+- **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 33 av URANUS 16:s egna och 175 egna platser på 82–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa. Ljud som är sparade med en tidigare version är som de var. Går du tillbaka till 1.0.x finns dina ljud kvar, men utan det som kom med 1.1.
 - **Rattar som följer handen**: ett klick är ett steg där reglaget har steg (vågformer, lägen). Där det är steglöst ger långsam vridning finlir, och snabb vridning tar hela området på ungefär ett varv.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
 - **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
@@ -69,10 +71,10 @@ En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs 
 
 ## Ljudeditorn
 
-[Ljudeditorn](https://jollybob66.github.io/uranus16/editor.html) körs i webbläsaren, utan att något behöver installeras. Alla 50 reglage som ett ljud består av finns på en panel, och du hör ljudet där eller på din FM-1.
+[Ljudeditorn](https://jollybob66.github.io/uranus16/editor.html) körs i webbläsaren, utan att något behöver installeras. Alla 60 reglage som ett ljud består av finns på en panel, och du hör ljudet där eller på din FM-1.
 
 - **Anslut FM-1** med USB och tryck på **Connect the FM-1** (Chrome eller Edge). Det du vrider på skärmen vrids på synten, och tvärtom. Namnet följer med, och ett ljud du väljer med PRESETS öppnas i editorn.
-- **Spara ett ljud på FM-1** genom att trycka SAVE två gånger. Ett nytt ljud visar `---` tills dess, och SAVE föreslår den första lediga platsen, eller platsen som redan har samma namn. Med PRESETS väljer du en annan.
+- **Spara ett ljud på FM-1** genom att trycka SAVE två gånger. Ett nytt ljud visar `---` tills dess, och SAVE föreslår den första lediga platsen, eller platsen som redan har samma namn. Med PRESETS väljer du en annan. `NOT SAVED: NO ROOM` betyder att andra syntars ljud fyller FM-1: alla delar på nio platser, och URANUS 16 använder upp till fyra.
 - **Ditt bibliotek** sparas i just den webbläsaren. **Back up mine** sparar allt i en fil. Ett enstaka ljud kan sparas som fil eller skickas som länk.
 - **Alla ljud som är sparade på FM-1** kan läggas i en fil: öppna **Library** och tryck på **Back up all sounds** (med USB, i Chrome eller Edge). **Restore from file** visar vilka platser som ändras innan något skrivs, och gör först en fil av FM-1 som den är. Det fungerar med alla versioner sedan 1.0. Sequencer, trummönster och inställningar följer inte med i filen.
 - REVERB, DELAY och LOW COMP har inställningar som är gemensamma för alla ljud. De finns bara på FM-1.
@@ -87,14 +89,17 @@ En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs 
 | --- | --- | --- | --- | --- |
 | VCO-1 | 14 vågform | 15 läge | 16 cross mod | 17 PW |
 | VCO-2 | 18 vågform | 19 läge | 20 fin | 21 sync |
-| VCO MOD | 22 LFO | 23 ENV-1 | 24 mål | 25 PWM-källa |
+| PULSE WIDTH | 17 bredd 1 | 25 PWM 1 | 3 bredd 2 | 9 PWM 2 |
+| VCO MOD | 22 LFO | 23 ENV-3 | 24 mål | 25 PWM-källa |
 | MIXER | 26 VCO-1 | 27 VCO-2 | 28 HPF | 29 nivå |
 | VCF | 74 cutoff | 71 resonans | 30 lutning | 31 env mod |
 | VCF MOD | 85 env | 86 LFO | 87 key follow | 88 anslag |
 | ENV-1 | 102 A | 103 D | 104 S | 105 R |
 | ENV-2 | 73 A | 75 D | 79 S | 72 R |
+| ENV-3 | 80 A | 81 D | 82 S | 83 R |
 | LFO | 76 takt | 78 fördröjning | 89 vågform | 90 tremolo |
 | CHORUS | 106 läge | 107 djup | 108 takt | 93 mix |
+| FLANGER | 116 läge | 117 takt | 95 djup | 118 återkoppling |
 | VCA / KEY | 109 anslag | 110 env key follow | 5 portamento | 111 analog |
 | KEY ASSIGN | 112 läge | 113 voice depth | 114 bend | 115 hjul |
 | DELAY | | | | 94 mängd |
@@ -107,14 +112,14 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 | | |
 | --- | --- |
 | KNOB 1–4 | sidans fyra reglage |
-| SELECT | byter sida (22 sidor) |
+| SELECT | byter sida (25 sidor) |
 | ALGORITHM | filtrets cutoff, på alla sidor |
 | PRESETS | ljud 1–256 (vrid snabbt för att hoppa) |
-| EDIT | VCO-1 › VCO-2 › VCO MOD › MIXER |
+| EDIT | VCO-1 › VCO-2 › PULSE WIDTH › VCO MOD › MIXER |
 | SEL | VCF › VCF MOD › VCA/KEY |
-| ENV | ENV-1 / ENV-2 |
+| ENV | ENV-1 › ENV-2 › ENV-3 |
 | LFO | LFO |
-| FX | CHORUS › DELAY › REVERB › LOW COMP |
+| FX | CHORUS › FLANGER › DELAY › REVERB › LOW COMP |
 | GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |

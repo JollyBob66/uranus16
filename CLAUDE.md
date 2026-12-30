@@ -7,7 +7,7 @@ the README exists in both languages and both must say the same.
 
 ## Where things are
 - `modules/uranus88/`: the firmware module (the old project name lives on in the paths; do not rename it, saved sounds depend on the identity).
-  `jp_engine.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_params.h` the 50 values of a sound with their CCs,
+  `jp_engine.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_params.h` the 60 values of a sound,
   `jp_presets.h` factory sounds (**generated**: edit `tools/make_presets.py` and `tools/classic_sounds.py`, run the former).
 - `web/`: `wasm.c` stand-in host, `template.html` player, `editor.html` editor and library, `cheat.py` cheat sheet (must stay at two
   A4 pages), `make.py` puts them together from the firmware's own source.
@@ -17,7 +17,7 @@ the README exists in both languages and both must say the same.
 
 ## Run it
     sh tests/setup.sh          # once: fm1-dock at the pinned commit, and the splash
-    sh tests/run.sh            # native tests under ASan/UBSan, 18 modes, the last line must be "editor ok"
+    sh tests/run.sh            # native tests under ASan/UBSan, 22 modes, the last line must be "editor ok"
     sh web/build.sh            # site/
     sh tests/editor/run.sh     # editor tests in Chrome (playwright)
 A push to `main` builds the firmware (the run's `packages` artifact is a test build) and publishes the site when `web/` or the module changed.
@@ -34,9 +34,10 @@ in a directory that has `work/`. It takes about four minutes. The splash shows f
 - Push test builds freely, but **release only when the owner has said yes**, and he tries it on his FM-1 first.
 - The FM-1's own firmware is never in this repo. Licence GPL-3.0-only, like fm1-dock. No maker's sounds are copied: every sound is programmed here.
 - Not affiliated with any synth maker: "in the spirit of the Roland Jupiter-8", never its logo or name on the device.
-- A bank is 128 sounds of 62 bytes and may be 8176 bytes at most, so there is room for **one** more value per sound as it is stored now.
+- With its new values at their defaults (`NEW0`) a sound is what it was in 1.0.3, **sample for sample**: `tests/same.c`, the first thing `run.sh` does.
+- A list value never gets longer: a CC is scaled to the length of its list, so one more choice would change what every CC means. Use a new value, 0 = as before.
 - `midi_send` has a queue of 64 messages and drops what does not fit: send a few per `draw()`.
-- The FM-1 calls itself "Felucca" on USB. The editor never picks a device it does not recognise: 50 CCs would wreck another synth's sound.
+- The FM-1 calls itself "Felucca" on USB. The editor never picks a device it does not recognise: 60 CCs would wreck another synth's sound.
 - SAVE cannot be pressed over MIDI.
 
 ## The editor and the synth: CC 119
@@ -58,40 +59,43 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
   thrown away). Whatever talks to it has to ask again, and a list has to be checked against the count in its end, or a backup is half without a word.
 - After a name's 0 the real FM-1 sends whatever was in its memory; fm1-dock's simulated device sends zeros.
 - Not in the file: sounds that were never saved, sequences, drum patterns, settings. Those need new firmware.
+- Known and left: a SAVE or a restore cut off by the power, and the very next one cut off too, can cost one slot what it had new in 1.1 (never its 50 values or its name).
 - Known and left: with two FM-1s connected only the first can be used; when all nine bank places are taken, a new bank takes the place of one whose synth is
   no longer installed (as SAVE does); on 1.0 to 1.0.2 the list shows slot 81 as 1.0.3 would.
 - Tests: `tests/editor/backup.py` (and `backup.py lost`) against the simulated device, and against a finished `.fwsc` in fm1-emu:
   `node tests/emulator/backup.mjs FM1-LIVE FILE.fwsc` (about 20 s; run it on every released file when `fm1bank.js` changes).
-- **When 1.1 stores sounds in a new way:** add its magic and size to `KINDS` in `fm1bank.js`, raise `version` in `module.cfg`, and refuse to write a
-  1.1 bank to an older version (the file and LIST both carry the version). An older synth would not understand the bank and would start empty.
+- With 1.1 a file can hold four banks. A restore writes the store first, then the halves (`storeFor` in `editor.html`, `jp_merge` in `web/wasm.c`, which is the
+  firmware's own loading), so that a cut anywhere leaves each slot as the old sound or the new one, whole. It writes no store when the halves come right without.
+
+## The storage from 1.1 on ("The store" in uranus88.c)
+- Banks 0 and 1 are as they always were: 128 sounds of 62 bytes (`NS` = 50 values, 12 letters), readable by every version. **Never change them.**
+- What a sound has more (`NX` values, from `P_PW2` on) is in the store: all 256 in one bank of 7944 bytes, in two copies, banks 2 and 3, written by turns with a
+  counter. A record holds a check of the 62 bytes it belongs to: one that does not fit its sound (saved by 1.0.x in between, or a cut) is not used.
+- SAVE writes the store first and then the bank, and the store only when the sound has something new, or had. Room is asked for first (`bank_free`), and a refused
+  SAVE changes nothing. All the synths on an FM-1 share nine places, and this one takes at most four.
+- 29 values fit in a record and 10 are used, so **19 are free**. A new one: last in the enum in `jp_params.h`, its default last in `NEW0`, its CC last in `P_CC`, on a page that is
+  last in `PAGES` (the settings store the page's number; `make.py` puts it in its place on the web). In a record saved before it came its place holds 0 and not the
+  default, so either 0 means "as before" or `store_load` has to know the difference.
+- CC 119: `4` from the editor asks for 1.1, and `6` is its yes. An older synth says nothing, and the editor then says once that it does not hear the new controls.
 
 ## What the owner has decided
 - Few but really good sounds in each group, the classics first, numbered straight through. Few *effect* sounds (that is not about chorus, delay or flanger).
 - Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
 - "Jupiter" has to be in the hub card's text, so that a search for it finds this. The editor has to be easy to find everywhere.
 - Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
+- 256 slots stay (1.1), and what is new is off by itself. VCO-1's width, ENV-1 and the chorus work as before until one of the new knobs is turned.
 
-## Next (ideas, nothing is decided)
+## Next: version 1.2, a new look (the owner said yes to the sketches; build it when 1.1 is out)
+Nothing a knob or a button does changes, and no sound does.
+- **The FM-1's screen.** The sound in one short band at the top (number, name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
+  it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
+  wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
+- **The editor.** Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, and Everything: the whole panel as before), with large
+  pictures and a line of plain words. Library, the sound, Undo, Redo, Name and Keep on top, the rest under More. A tab and the keyboard fit a laptop without scrolling.
+- The player on the web shows the same screen, so the owner can judge it there first.
+
+## Later (ideas, nothing is decided)
+- Also wished for or thought of: soft overdrive, a random sound, an oscilloscope.
 - Editor: a panel for what all sounds share: LOW COMP (GAIN, DRUMS), REVERB (TYPE, TIME, TONE), DELAY (TIME, REPEATS, MODE). The synth must learn to receive those
   over USB. LOW COMP is not heard in the browser until then, so the bass can sound thinner there than on the synth.
 - STL files of the desk stand on the web page, once it has been printed and fits.
-
-### Version 1.1 (wished for: pulse width for VCO-2, an envelope for the filter alone, fewer slots with more in each, a flanger)
-**Storage first, and once**, before the new functions. A sound is 62 bytes (50 values, 12 letters), and only one more value fits as it is now. Factory sounds
-taken away save nothing: an empty slot is as large. Two ways:
-- *192 slots* (suggested): 96 a bank, 23 more values a sound. Program changes can keep their numbers: bank 0 = 1-128, bank 1 = 129-192.
-- *7-bit values*: 8 more values, 256 slots stay.
-
-All of the larger choices below take 10 values: ENV-3 four, PW 2 one, flanger four, overdrive one.
-- **VCO-2 pulse width.** Small: SQR as a fifth wave on VCO-2, last in the list so that old sounds are untouched; no new value. Larger: a page PULSE WIDTH
-  with P.WIDTH, PW 2 (the difference, 0 = as today) and PWM; one value.
-- **Envelope.** The filter keeps ENV-1, pitch and pulse width get their own. Small: one knob MOD DECAY, 0 follows ENV-1; one value. Larger (suggested): a whole ENV-3.
-- **Flanger/phaser.** Suggested: a page of its own under FX, MODE (OFF, FLANGER, PHASER), RATE, DEPTH, FEEDBACK, beside the chorus. Small: more modes on the chorus page,
-  without feedback and never together with the chorus.
-- Also: soft overdrive, a random sound, an oscilloscope.
-
-To remember when it is built:
-- Old sounds are converted by themselves at the first start. Test with real banks from 1.0 to 1.0.3 (`tests/emulator/backup.mjs` reads them out).
-- Own sounds in 193-256 move to free slots, and the screen says so if they do not all fit. The LOWER sound in the settings can point there and has to follow.
-- Editor files and the library keep values by name: a new value needs a default when an old file is opened. New values need CCs of their own (119 is taken).
-- Both READMEs, the cheat sheet (two pages) and the hub card say how many slots and sounds there are.
