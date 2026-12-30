@@ -1,0 +1,20 @@
+#!/bin/sh
+# the browser editor in Chrome: its controls, its library, and the whole of it against a running copy of the firmware
+#   FM1_DOCK=path/to/fm1-dock tests/editor/run.sh      (after web/build.sh; needs python3 with playwright, and google-chrome)
+set -e
+cd "$(dirname "$0")/../.."
+D="${FM1_DOCK:-fm1-dock}"; mkdir -p build/editor
+# the firmware again, with a midi_send that can be read: the test's FM-1
+sed 's|^static void f_midi_send(.*|static uint8_t mq[8192]; static uint32_t mqn; static void f_midi_send(uint32_t a, uint32_t b, uint32_t c) { if (mqn < 8100u) { mq[mqn++] = (uint8_t)a; mq[mqn++] = (uint8_t)b; mq[mqn++] = (uint8_t)c; } }\nEXPORT uint8_t *t_q(void) { return mq; }\nEXPORT uint32_t t_n(void) { uint32_t n = mqn; mqn = 0; return n; }|' web/wasm.c > web/wasm_t.c
+trap 'rm -f web/wasm_t.c' EXIT
+clang --target=wasm32 -O2 -std=c99 -ffreestanding -fno-builtin -nostdlib -fvisibility=hidden -I"$D/firmware/dock" -I"$D/firmware/gen" -Imodules/uranus88 \
+    -Wl,--no-entry -Wl,--export-dynamic -Wl,--initial-memory=1048576 -o build/editor/synth.wasm web/wasm_t.c
+cat > build/editor/c.c <<'C'
+#include <stdint.h>
+#include <stdio.h>
+#include "hb_module.h"
+int main(void) { FILE *f = fopen("build/editor/enc", "w"); fprintf(f, "%u", (unsigned)(HB_EV_ENC | HB_ENC_PRESETS)); fclose(f);
+    f = fopen("build/editor/save", "w"); fprintf(f, "%u", (unsigned)(HB_EV_BTN_DOWN | HB_BTN_SAVE)); fclose(f); return 0; }
+C
+cc -w -I"$D/firmware/dock" build/editor/c.c -o build/editor/c && build/editor/c
+for t in sounds library synth; do python3 tests/editor/$t.py > build/editor/$t.log 2>&1 || true; grep -q KLART build/editor/$t.log && echo "$t ok" || { cat build/editor/$t.log; exit 1; }; done

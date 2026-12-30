@@ -1,0 +1,9 @@
+build/
+out/
+fm1-dock/
+host
+wav/
+__pycache__/
+site/
+web/fonts/
+modules/uranus88/jp_splash.h
