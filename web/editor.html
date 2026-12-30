@@ -148,7 +148,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
   <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. <b>Back up mine</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too.</p></div>
   <div><h2>Turn things</h2><p>Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p></div>
   <div><h2>Play while you turn</h2><p><b>Hold keys</b> keeps a note sounding, <b>Repeat</b> strikes it again and again. The letters <kbd>A</kbd> to <kbd>;</kbd> are white keys, <kbd>W</kbd> to <kbd>P</kbd> black ones, <kbd>Z</kbd> and <kbd>X</kbd> shift the octave.</p></div>
-  <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. It is in the FM-1's sound as an edit: press SAVE on the FM-1 to keep it. The panel follows version 1.0.3; before that, LFO WAVE has no KEY and RAND may come out as SQR.</p>
+  <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. The name follows too, and a sound chosen with PRESETS on the FM-1 opens here. To keep one there, press SAVE on the FM-1 twice: a new sound goes to the first free slot, or turn PRESETS to another before the second press. This needs version 1.0.3. Before that the FM-1 keeps showing its own sound's name and SAVE starts at that sound's slot, LFO WAVE has no KEY, and RAND may come out as SQR.</p>
     <p><a href="https://github.com/JollyBob66/uranus16">Source and manual</a> (GPL-3.0). An independent project, not affiliated with M-VAVE or any synth maker.</p></div>
 </section>
 
@@ -189,7 +189,11 @@ registerProcessor("uranus-ed", Uranus);
   /* ---- MIDI out: a value as its CC, as the FM-1 itself sends it */
   const FM1 = /felucca|fm-?1|harbor|m-?vave|dinghy|uranus/i;      /* on USB the FM-1 calls itself Felucca */
   let out = null, here = true;
-  const cc = i => { if (out) out.send([0xB0, PAR[i].cc, Math.round(S.v[i] * 127 / PAR[i].max)]); };
+  const cc = i => { if (out) out.send([0xB0, PAR[i].cc, Math.floor(S.v[i] * 127 / PAR[i].max)]); };
+  /* which sound is on, on CC 119 (from 1.0.3): 0, the letters, then 1 (a sound: its values came first) or 5 (only renamed); 3: the editor listens */
+  const ED = 119, ed = v => { if (out) out.send([0xB0, ED, v]); }, sayName = end => { if (!out || !S.name) return; follow = null; ed(0); for (const c of S.name) ed(c.charCodeAt(0)); ed(end); };
+  let follow = null;                              /* a sound on its way from the FM-1 */
+  setInterval(() => ed(3), 2000);
 
   /* ---- one place where a value changes */
   const snap = () => ({ v: S.v.slice(), o: S.o.slice(), name: S.name, slot: S.slot, lib: S.lib });
@@ -200,7 +204,7 @@ registerProcessor("uranus-ed", Uranus);
     S.v[i] = v; call("jp_set", i, v); if (from !== "midi") cc(i); draw(i); if (PAR[i].id === "ASSIGN") draw(IX.VDEPTH); keep();
   }
   function turn(i, v, g, from) { v = Math.max(0, Math.min(PAR[i].max, Math.round(v))); if (v === S.v[i]) return; if (cmp) { cmp = null; $("cmp").setAttribute("aria-pressed", "false"); } mark(g); put(i, v, from); buttons(); }
-  function whole(n) { S = { v: S.v, o: n.o.slice(), name: n.name, slot: n.slot, lib: n.lib && mine.some(m => m.id === n.lib) ? n.lib : null }; n.v.forEach((v, i) => put(i, v)); all(); }
+  function whole(n, from) { const same = n.name === S.name && n.slot === S.slot && n.lib === S.lib; S = { v: S.v, o: n.o.slice(), name: n.name, slot: n.slot, lib: n.lib && mine.some(m => m.id === n.lib) ? n.lib : null }; n.v.forEach((v, i) => put(i, v, "midi")); all(); if (from !== "midi") sendAll(same ? 5 : 1); }
   function load(slot) { mark(); const u = [...new Uint8Array(x.memory.buffer, x.jp_slot(slot), NP)]; whole({ v: u, o: u, name: names[slot], slot, lib: null }); calm(); }
   const calm = () => { call("jp_midi", 0xB0, 120, 0); if (out) out.send([0xB0, 120, 0]); };
   let kt = 0; const keepNow = () => { if (!kt) return; clearTimeout(kt); kt = 0; try { localStorage.setItem("uranus16.edit", JSON.stringify(snap())); } catch (e) { /* private window */ } };
@@ -279,7 +283,7 @@ registerProcessor("uranus-ed", Uranus);
 
   /* ---- files and links */
   const clean = s => s.toUpperCase().replace(/[^ -_]/g, "").slice(0, 12).trim();
-  $("name").addEventListener("input", e => { S.name = clean(e.target.value); keep(); });
+  $("name").addEventListener("input", e => { S.name = clean(e.target.value); keep(); sayName(5); });
   function sound() { return { format: "uranus16-sound", version: 1, name: S.name || "MY SOUND", values: vals(S.v) }; }
   const vals = v => Object.fromEntries(PAR.map((p, i) => [p.id, v[i]]));
   const fromVals = o => PAR.map((p, i) => { const n = o[p.id] === undefined || o[p.id] === null ? NaN : Number(o[p.id]); return Number.isFinite(n) ? Math.max(0, Math.min(p.max, Math.round(n))) : blankOf[i]; });
@@ -336,7 +340,7 @@ registerProcessor("uranus-ed", Uranus);
   function keepAs(id) {
     const name = S.name || "MY SOUND", old = mine.find(m => m.id === id);
     if (old) { old.name = name; old.values = vals(S.v); } else { id = newId(); mine.unshift({ id, name, values: vals(S.v) }); }
-    S.o = S.v.slice(); S.name = name; S.lib = id; cmp = null; $("cmp").setAttribute("aria-pressed", "false"); store(); all(); keep(); say(name + (old ? " updated" : " is") + " in your library.");
+    S.o = S.v.slice(); if (S.name !== name) { S.name = name; sayName(5); } S.lib = id; cmp = null; $("cmp").setAttribute("aria-pressed", "false"); store(); all(); keep(); say(name + (old ? " updated" : " is") + " in your library.");
   }
   $("keep").addEventListener("click", () => keepAs(S.lib)); $("knew").addEventListener("click", () => keepAs(null));
   function drawer(on) { $("drawer").hidden = !on; $("lib").setAttribute("aria-pressed", String(on)); if (on) { rows(); here2(true); } }
@@ -355,7 +359,7 @@ registerProcessor("uranus-ed", Uranus);
     for (const m of my) {
       const d = item("m" + m.id, "", m.name), act = (t, l, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = l; b.setAttribute("aria-label", l + " " + m.name); b.addEventListener("click", f); d.append(b); };
       act("✎", "Rename", () => { const i = document.createElement("input"), g = d.querySelector(".go"); i.value = m.name; i.maxLength = 12; i.setAttribute("aria-label", "New name"); g.replaceWith(i); i.focus(); i.select(); let done = false;
-        const end = ok => { if (done) return; done = true; const n = clean(i.value); if (ok && n) { m.name = n; if (S.lib === m.id) { S.name = n; $("name").value = n; keep(); } store(); } else rows(); here2(); }; i.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") end(true); if (e.key === "Escape") end(false); }); i.addEventListener("blur", () => end(true)); });
+        const end = ok => { if (done) return; done = true; const n = clean(i.value); if (ok && n) { m.name = n; if (S.lib === m.id) { S.name = n; $("name").value = n; keep(); sayName(5); } store(); } else rows(); here2(); }; i.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") end(true); if (e.key === "Escape") end(false); }); i.addEventListener("blur", () => end(true)); });
       act("✕", "Delete", () => { const at = mine.indexOf(m); mine.splice(at, 1); const was = S.lib === m.id; if (was) { S.lib = null; S.slot = -1; } store(); all(); lsay(m.name + " deleted.", () => { mine.splice(Math.min(at, mine.length), 0, m); if (was && !S.lib) S.lib = m.id; store(); all(); lsay(m.name + " is back."); }); });
       if (!q.length) { d.draggable = true; d.addEventListener("dragstart", e => { moving = m; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", m.name); }); d.addEventListener("dragend", () => { moving = null; });
         d.addEventListener("dragover", e => { if (moving && moving !== m) { e.preventDefault(); d.classList.add("over"); } }); d.addEventListener("dragleave", () => d.classList.remove("over"));
@@ -426,12 +430,19 @@ registerProcessor("uranus-ed", Uranus);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx && ctx.state !== "running") ctx.resume(); });
 
   /* ---- the FM-1 */
-  const sendAll = () => { if (!out) return; S.v.forEach((v, i) => cc(i)); };
+  const sendAll = (end = 1) => { if (!out) return; S.v.forEach((v, i) => cc(i)); sayName(end); ed(3); };
+  function chosen() {                             /* another sound was chosen on the FM-1: show it here */
+    const { v, name } = follow, eq = u => v.every((a, i) => a === u[i]); follow = null; cmp = null; $("cmp").setAttribute("aria-pressed", "false");
+    let slot = -1; for (let i = 0; i < NF && slot < 0; i++) if (names[i] === name && eq(new Uint8Array(x.memory.buffer, x.jp_slot(i), NP))) slot = i;
+    const m = slot < 0 && mine.find(m => m.name === name && eq(fromVals(m.values)));
+    mark(); whole({ v, o: v, name, slot, lib: m ? m.id : null }, "midi"); keep(); say(name + " was chosen on the FM-1.");
+  }
   function ear(h) { for (const n of [...sounding.keys()]) still(n); here = h; $("lb").setAttribute("aria-pressed", String(h)); $("lf").setAttribute("aria-pressed", String(!h)); if (!beat) sync(); }
   $("lb").addEventListener("click", () => ear(true)); $("lf").addEventListener("click", () => ear(false)); $("send").addEventListener("click", () => { sendAll(); say("Sent. Press SAVE on the FM-1 to keep it there."); });
   const midiIn = (m, synth = true) => {      /* another keyboard only plays; the FM-1 moves the faders too */
     const [st, d, v] = m.data, k = st & 0xF0;
-    if (k === 0xB0) { const i = synth ? PAR.findIndex(p => p.cc === d) : -1; if (i >= 0) { turn(i, Math.floor((v * PAR[i].max * 2 + 127) / 254), "m" + d, "midi"); return; } if (d === 1 || d === 64) { if (here) call("jp_midi", st, d, v); } }
+    if (synth && k === 0xB0 && d === ED) { if (v === 2) follow = { v: S.v.slice(), name: "" }; else if (follow) { if (v === 0) follow.name = ""; else if (v >= 32) follow.name += String.fromCharCode(v); else if (v === 1 && follow.name) chosen(); } return; }
+    if (k === 0xB0) { const i = synth ? PAR.findIndex(p => p.cc === d) : -1; if (i >= 0) { const n = Math.floor((v * PAR[i].max * 2 + 127) / 254); if (follow) follow.v[i] = n; else turn(i, n, "m" + d, "midi"); return; } if (d === 1 || d === 64) { if (here) call("jp_midi", st, d, v); } }
     else if (k === 0x90 || k === 0x80) { if (here) { start(); call("jp_midi", st, d, v || 0); } else if (!synth && out) out.send([st, d, v || 0]); }
     else if (k === 0xE0 || k === 0xD0) { if (here) call("jp_midi", st, d, v || 0); }
   };
