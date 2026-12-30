@@ -43,4 +43,6 @@ for m in re.finditer(r'\{"([^"]+)", CO_(\w+), \{(.*?)\}\}\}', C[C.index("PAGES[N
     if ix:
         secs.append({"title": re.sub(r"\s+", " ", m[1]), "color": m[2].lower(), "ix": ix})
 assert sorted(par) == list(range(len(params))), "a value without a knob"
-page("web/editor.html", "site/editor.html", {"__SECS__": json.dumps(secs), "__PAR__": json.dumps([par[i] for i in range(len(params))]), "__CHORD__": json.dumps(names["N_CHORD"])})
+bank = (R / "web/fm1bank.js").read_text()
+assert re.search(r"#define LIB_MAGIC (0x\w+)u", C)[1] in bank, "fm1bank.js: KINDS lacks the bank the firmware saves"
+page("web/editor.html", "site/editor.html", {"__SECS__": json.dumps(secs), "__PAR__": json.dumps([par[i] for i in range(len(params))]), "__CHORD__": json.dumps(names["N_CHORD"]), "__FM1BANK__": bank.rstrip()})
