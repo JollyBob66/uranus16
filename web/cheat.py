@@ -109,7 +109,8 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 <div><h2>MIDI</h2>
 <p>Program change picks sounds 1–128; after CC 0 = 1 it picks 129–256.</p>
 <p>Mod wheel CC 1, sustain CC 64, pitch bend, aftertouch. Channel 10 plays the drums.</p>
-<p>MIDI clock over USB or Bluetooth drives the arpeggio, sequencer, drums and delay.</p></div></div>
+<p>MIDI clock over USB or Bluetooth drives the arpeggio, sequencer, drums and delay.</p>
+<p><b>Sound editor</b>, in the browser and over USB:<br><b>jollybob66.github.io/uranus16/editor.html</b></p></div></div>
 <h2 style="margin-top:3mm">Drum machine: press <kbd>SEQ</kbd> twice, then the keys are the steps</h2>
 <div class="kb">{kb}</div>
 <p>White keys switch steps 1–16 for the drum you chose. Black keys choose the drum: {", ".join(f"{d} {FULL[d]}" for d in DR)}. DRUM KIT has TUNE, DECAY and LEVEL for each.</p>

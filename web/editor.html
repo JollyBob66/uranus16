@@ -85,7 +85,6 @@ output { font-weight: 600; font-size: 15px; line-height: 1.2; margin-top: 5px; c
 .it > button.go { flex: 1; min-width: 0; text-align: left; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .it .go i { display: inline-block; width: 30px; font-style: normal; font-weight: 400; color: var(--dim); }
 .it:hover { background: #222428; } .it.cur { background: #3a1509; } .it.cur .go { color: var(--amber); } .it.over { border-top-color: var(--yellow); }
 .it > button:hover { color: var(--yellow); } .it input { flex: 1; min-width: 0; min-height: 30px; background: #0a0a0b; border: 1px solid var(--yellow); color: var(--amber); padding: 0 6px; text-transform: uppercase; }
-.beta { font: 600 13px/1 var(--label); color: #141414; background: var(--yellow); border-radius: 3px; padding: 3px 6px; margin-left: 4px; letter-spacing: .04em; }
 
 /* playing */
 /* always at hand, however far down the panel is (where there is room) */
@@ -112,7 +111,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
   <div class="cheek"></div>
   <div class="body">
     <div class="deck">
-      <h1>URANUS 16 <small>Editor</small></h1><span class="beta" title="New: not yet tried on every FM-1">beta</span>
+      <h1>URANUS 16 <small>Editor</small></h1>
       <div class="bar"><button type="button" id="lib" aria-pressed="false" aria-controls="drawer">Library</button></div>
       <div class="sound"><button type="button" id="prev" aria-label="Previous sound">&#9664;</button><select id="sound" aria-label="Sound"></select><button type="button" id="next" aria-label="Next sound">&#9654;</button><i class="edited" id="edited" title="Changed since it was loaded"></i></div>
       <div class="bar">
@@ -149,7 +148,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
   <div><h2>Turn things</h2><p>Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p></div>
   <div><h2>Play while you turn</h2><p><b>Hold keys</b> keeps a note sounding, <b>Repeat</b> strikes it again and again. The letters <kbd>A</kbd> to <kbd>;</kbd> are white keys, <kbd>W</kbd> to <kbd>P</kbd> black ones, <kbd>Z</kbd> and <kbd>X</kbd> shift the octave.</p></div>
   <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. The name follows too, and a sound chosen with PRESETS on the FM-1 opens here. To keep one there, press SAVE on the FM-1 twice: a new sound goes to the first free slot, or turn PRESETS to another before the second press. This needs version 1.0.3. Before that the FM-1 keeps showing its own sound's name and SAVE starts at that sound's slot, LFO WAVE has no KEY, and RAND may come out as SQR.</p>
-    <p><a href="https://github.com/JollyBob66/uranus16">Source and manual</a> (GPL-3.0). An independent project, not affiliated with M-VAVE or any synth maker.</p></div>
+    <p><a href="https://github.com/JollyBob66/uranus16/releases/latest">Get the firmware</a>. <a href="./">Play the whole FM-1 version</a>. <a href="cheatsheet.html">Cheat sheet</a>. <a href="https://github.com/JollyBob66/uranus16">Source and manual</a> (GPL-3.0). An independent project, not affiliated with M-VAVE or any synth maker.</p></div>
 </section>
 
 <script id="worklet" type="text/plain">
