@@ -7,7 +7,7 @@ the README exists in both languages and both must say the same.
 
 ## Where things are
 - `modules/uranus88/`: the firmware module (the old project name lives on in the paths; do not rename it, saved sounds depend on the identity).
-  `jp_voice.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_params.h` the 50 values of a sound with their CCs,
+  `jp_engine.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_params.h` the 50 values of a sound with their CCs,
   `jp_presets.h` factory sounds (**generated**: edit `tools/make_presets.py` and `tools/classic_sounds.py`, run the former).
 - `web/`: `wasm.c` stand-in host, `template.html` player, `editor.html` editor and library, `cheat.py` cheat sheet (must stay at two
   A4 pages), `make.py` puts them together from the firmware's own source.
