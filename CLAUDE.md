@@ -11,6 +11,7 @@ the README exists in both languages and both must say the same.
   `jp_presets.h` factory sounds (**generated**: edit `tools/make_presets.py` and `tools/classic_sounds.py`, run the former).
 - `web/`: `wasm.c` stand-in host, `template.html` player, `editor.html` editor and library, `cheat.py` cheat sheet (must stay at two
   A4 pages), `make.py` puts them together from the firmware's own source.
+- `web/fm1bank.js`: the FM-1's banks over USB and the `.hbk` file, for the editor's **My FM-1** (`make.py` puts it in the page).
 - `tests/`: `host.c` holds all native tests, one mode each, on the stand-in FM-1 in `host_fm1.h`. `tests/editor/` drives the editor in Chrome.
 - `fmhub.json`: the hub's card. `what` is cut at 300 characters and may hold no links; `play`, `editor`, `cheat` are link fields.
 
@@ -43,10 +44,54 @@ in a directory that has `work/`. It takes about four minutes. The splash shows f
 second means that it listens. Only then does the synth send `2`, all values and the name, when another sound is chosen on it.
 A sound that no slot has shows `---`; SAVE then starts at the slot with that name, or the first free one.
 
+## Backup of the FM-1's sounds (editor, Library, My FM-1)
+fm1-dock itself hands out and takes a module's banks over USB (SysEx `F0 7D 48 42`: LIST 0x02, BANKS 0x24, READ 0x25, WRITE 0x26), so it works
+with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-dock's own preset file, the same as its page and `tools/dock.py` make.
+- Restore: file checked, FM-1 read and **made into a file**, the slots that change shown, and only after a yes: read again (changed since: a new list),
+  written, read back, compared. Only a bank that differs is written, and right before the order to write (`E`) the unit's list is asked once more, so that a
+  SAVE pressed meanwhile is never written over. Never use BANK_ERASE (0x27). Keep it like that.
+- A page cannot know that a file was really made (Cancel in the save dialog, downloads blocked). So never say that it was, and what a restore writes over
+  is kept in the browser too (localStorage `uranus16.before`, the last five).
+- The write starts the module again: what the settings had not stored yet is lost, and it then tells the editor which sound it has. `wr` in `editor.html`
+  makes the editor deaf and silent until it has sent its own sound again.
+- **fm1-dock loses about one message in a hundred that comes to it** (`platform_poll`: one that arrives between its own look and `ota_service`'s is
+  thrown away). Whatever talks to it has to ask again, and a list has to be checked against the count in its end, or a backup is half without a word.
+- After a name's 0 the real FM-1 sends whatever was in its memory; fm1-dock's simulated device sends zeros.
+- Not in the file: sounds that were never saved, sequences, drum patterns, settings. Those need new firmware.
+- Known and left: with two FM-1s connected only the first can be used; when all nine bank places are taken, a new bank takes the place of one whose synth is
+  no longer installed (as SAVE does); on 1.0 to 1.0.2 the list shows slot 81 as 1.0.3 would.
+- Tests: `tests/editor/backup.py` (and `backup.py lost`) against the simulated device, and against a finished `.fwsc` in fm1-emu:
+  `node tests/emulator/backup.mjs FM1-LIVE FILE.fwsc` (about 20 s; run it on every released file when `fm1bank.js` changes).
+- **When 1.1 stores sounds in a new way:** add its magic and size to `KINDS` in `fm1bank.js`, raise `version` in `module.cfg`, and refuse to write a
+  1.1 bank to an older version (the file and LIST both carry the version). An older synth would not understand the bank and would start empty.
+
+## What the owner has decided
+- Few but really good sounds in each group, the classics first, numbered straight through. Few *effect* sounds (that is not about chorus, delay or flanger).
+- Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
+- "Jupiter" has to be in the hub card's text, so that a search for it finds this. The editor has to be easy to find everywhere.
+- Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
+
 ## Next (ideas, nothing is decided)
-- Editor: a panel for what all sounds share (LOW COMP, reverb, delay). The synth must learn to receive those.
-- The whole bank to and from the synth over USB, as a backup (the host has a `data()` hook, 512-byte SysEx frames, computer to module only).
-- Version 1.1 needs a new way to store sounds: 192 slots (96 per bank) give 23 more values per sound. Do that once, before the new functions:
-  pulse width for VCO-2, an ENV-3 for pitch and pulse width so that the filter has ENV-1 to itself, flanger/phaser on a page of its own
-  (MODE, RATE, DEPTH, FEEDBACK), soft overdrive. Also: a random sound, an oscilloscope.
+- Editor: a panel for what all sounds share: LOW COMP (GAIN, DRUMS), REVERB (TYPE, TIME, TONE), DELAY (TIME, REPEATS, MODE). The synth must learn to receive those
+  over USB. LOW COMP is not heard in the browser until then, so the bass can sound thinner there than on the synth.
 - STL files of the desk stand on the web page, once it has been printed and fits.
+
+### Version 1.1 (wished for: pulse width for VCO-2, an envelope for the filter alone, fewer slots with more in each, a flanger)
+**Storage first, and once**, before the new functions. A sound is 62 bytes (50 values, 12 letters), and only one more value fits as it is now. Factory sounds
+taken away save nothing: an empty slot is as large. Two ways:
+- *192 slots* (suggested): 96 a bank, 23 more values a sound. Program changes can keep their numbers: bank 0 = 1-128, bank 1 = 129-192.
+- *7-bit values*: 8 more values, 256 slots stay.
+
+All of the larger choices below take 10 values: ENV-3 four, PW 2 one, flanger four, overdrive one.
+- **VCO-2 pulse width.** Small: SQR as a fifth wave on VCO-2, last in the list so that old sounds are untouched; no new value. Larger: a page PULSE WIDTH
+  with P.WIDTH, PW 2 (the difference, 0 = as today) and PWM; one value.
+- **Envelope.** The filter keeps ENV-1, pitch and pulse width get their own. Small: one knob MOD DECAY, 0 follows ENV-1; one value. Larger (suggested): a whole ENV-3.
+- **Flanger/phaser.** Suggested: a page of its own under FX, MODE (OFF, FLANGER, PHASER), RATE, DEPTH, FEEDBACK, beside the chorus. Small: more modes on the chorus page,
+  without feedback and never together with the chorus.
+- Also: soft overdrive, a random sound, an oscilloscope.
+
+To remember when it is built:
+- Old sounds are converted by themselves at the first start. Test with real banks from 1.0 to 1.0.3 (`tests/emulator/backup.mjs` reads them out).
+- Own sounds in 193-256 move to free slots, and the screen says so if they do not all fit. The LOWER sound in the settings can point there and has to follow.
+- Editor files and the library keep values by name: a new value needs a default when an old file is opened. New values need CCs of their own (119 is taken).
+- Both READMEs, the cheat sheet (two pages) and the hub card say how many slots and sounds there are.
