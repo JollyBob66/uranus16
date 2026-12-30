@@ -1139,6 +1139,8 @@ static void lib_load(void)
             q->p[P_LEVEL] = FACTORY[BEFORE_UNI[j].slot].p[P_LEVEL]; q->p[P_ASSIGN] = FACTORY[BEFORE_UNI[j].slot].p[P_ASSIGN];
         }
     }
+    for (j = JP_LIST_1_0; j < JP_FACTORY; j++)  /* a library saved before the list grew: the new sounds, in slots still free */
+        if (slot_free(j)) lib[j] = FACTORY[j];
 }
 
 static void library_defaults(void)
