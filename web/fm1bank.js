@@ -4,12 +4,13 @@
  * its docs/dock.js by Joakim Eriksson. web/make.py puts it into the editor.
  *   a frame  F0 7D 48 42 cmd seq pack7(payload, its CRC-32) F7;  a reply: cmd | 0x40, the same seq, a status first
  *   a file   .hbk: "HBKF", u16 format 1, u16 count, 8 bytes; per bank the module's name[24], u16 idx, u16, u32 version, u32 length, u32 CRC, the bytes
- * A bank here: { idx: 0 (slots 1..128) or 1 (129..256), version, data }. There is a command that erases a bank: it is not used. */
+ * A bank here: { idx: 0 (slots 1..128), 1 (129..256) or 2, 3 (from 1.1: two copies of what is new in all 256 sounds), version, data }. There is a command that erases a bank: it is not used. */
 const FM1Bank = (() => {
   "use strict";
   const NAME = "URANUS 16", MAX = 8176, C = { LIST: 2, BANKS: 0x24, READ: 0x25, WRITE: 0x26 };
   /* the banks this version's firmware can load, by their first word: their length (uranus88.c, LIB_MAGIC and the older ones) */
   const KINDS = { 0x4A50424F: 7940, 0x4A50424E: 7812, 0x4A50424D: 7812, 0x4A50424C: 7684 };
+  const STORE = 0x4A505831; KINDS[STORE] = 7944;  /* (ST_MAGIC) */
   const TAB = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
   const crc32 = b => { let c = 0xFFFFFFFF; for (const x of b) c = TAB[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   const u16 = v => [v & 255, v >> 8 & 255], u32 = v => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24 & 255];
@@ -37,6 +38,7 @@ const FM1Bank = (() => {
     return out;
   }
   const known = d => d.length > 4 && KINDS[r32(d, 0)] === d.length;
+  const inPlace = b => b.idx < 4 && known(b.data) && (b.idx > 1) === (r32(b.data, 0) === STORE);     /* one this version can load, where it looks for it */
   const same = (a, b) => a.length === b.length && a.every(p => b.some(q => q.idx === p.idx && q.data.length === p.data.length && q.data.every((x, i) => x === p.data[i])));
 
   /* ---- the unit */
@@ -66,9 +68,9 @@ const FM1Bank = (() => {
      * it (platform_poll: one between its own look and the updater's), and a backup must never be half of what is there without a word */
     async table(cmd, whole) { for (let t = 0; t < 4; t++) { const rows = new Map(); let end = null; await this.send(cmd, [], 700, d => { if (d[1] === 0xFF) { end = d; return true; } rows.set(d[1], d); return false; }); const out = [...rows.values()]; if (end && whole(out, end)) return out; } throw new Error(SILENT); }
     /* URANUS 16's version on the unit, null: there is none on it (said twice) */
-    async version() { let no = 0; const l = (await this.table(C.LIST, l => l.some(d => ours(d, 16)) || ++no === 2)).filter(d => ours(d, 16)); return l.length ? r32(l[0], 4) : null; }
-    /* its banks. The end says how many the unit has [2] and how many of those no module here owns [3] */
-    async list() { return (await this.table(C.BANKS, (l, end) => l.filter(d => d[2] !== 0xFF).length === end[2] - end[3])).filter(d => d[2] !== 0xFF && ours(d, 20)).map(d => ({ slot: d[1], idx: r32(d, 16), size: r32(d, 8), crc: r32(d, 12) })); }
+    async version() { let no = 0; const l = (await this.table(C.LIST, l => l.some(d => ours(d, 16)) || ++no === 2)).filter(d => ours(d, 16)); return this.ver = l.length ? r32(l[0], 4) : null; }
+    /* its banks, and in .free how many more there is room for. The end says how many the unit has [2] and how many of those no module here owns [3] */
+    async list() { return (await this.table(C.BANKS, (l, end) => { this.free = end[3]; return l.filter(d => d[2] !== 0xFF).length === end[2] - end[3]; })).filter(d => d[2] !== 0xFF && ours(d, 20)).map(d => ({ slot: d[1], idx: r32(d, 16), size: r32(d, 8), crc: r32(d, 12) })); }
     async readAll(progress = () => {}) {
       const l = (await this.list()).sort((a, b) => a.idx - b.idx), version = await this.version(), out = [], all = l.reduce((n, b) => n + b.size, 0); let got = 0;
       for (const b of l) {
@@ -100,5 +102,5 @@ const FM1Bank = (() => {
       throw new Error(SILENT);
     }
   }
-  return { pack, unpack, known, same, Unit, frame, parse, crc32, KINDS };
+  return { pack, unpack, known, inPlace, same, Unit, frame, parse, crc32, KINDS };
 })();

@@ -21,8 +21,8 @@ static uint32_t now_ms, frames, seed = 12345u;
 static uint8_t ledv[64];
 static float fout[2 * 1024];
 static int32_t iout[2 * 1024];
-static uint8_t store_set[256], store_bank[sizeof libbank + 16], store_bank1[sizeof libbank + 16];
-static uint32_t store_set_n, store_bank_n, store_bank1_n, dirty = 1, saves;   /* dirty: the screen was drawn on */
+static uint8_t store_set[256], store_bank[2][4][sizeof libbank + 16];     /* the banks; [1]: those of a file (jp_merge) */
+static uint32_t store_set_n, store_bank_n[2][4], from, dirty = 1, saves;   /* from: which of the two is read; dirty: the screen was drawn on */
 
 static uint32_t f_ms(void) { return now_ms; }
 static uint32_t f_ticks(void) { return 0; }
@@ -97,31 +97,22 @@ static int f_load(void *p, uint32_t n)
 static void f_save(const void *p, uint32_t n) { if (n <= sizeof store_set) { memcpy(store_set, p, n); store_set_n = n; saves++; } }
 static void f_midi_send(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
 static uint32_t f_master(void) { return 4096; }
-static int f_bank_load(void *p, uint32_t n)
-{
-    if (!store_bank_n || store_bank_n != n) return -1;
-    memcpy(p, store_bank, n);
-    return 0;
-}
-static int f_bank_save(const void *p, uint32_t n)
-{
-    if (n > sizeof store_bank) return -1;
-    memcpy(store_bank, p, n);
-    store_bank_n = n; saves++;
-    return 0;
-}
 static int f_bank_load_n(uint32_t i, void *p, uint32_t n)
-{ if (i != 1u || !store_bank1_n || store_bank1_n != n) return -1; memcpy(p, store_bank1, n); return (int)n; }
+{ if (i > 3u || !n || store_bank_n[from][i] != n) return -1; memcpy(p, store_bank[from][i], n); return (int)n; }
 static int f_bank_save_n(uint32_t i, const void *p, uint32_t n)
-{ if (i != 1u || n > sizeof store_bank1) return -1; memcpy(store_bank1, p, n); store_bank1_n = n; saves++; return 0; }
+{ if (i > 3u || n > sizeof store_bank[0][0]) return -1; memcpy(store_bank[0][i], p, n); store_bank_n[0][i] = n; saves++; return 0; }
+static int f_bank_load(void *p, uint32_t n) { return f_bank_load_n(0, p, n) < 0 ? -1 : 0; }
+static int f_bank_save(const void *p, uint32_t n) { return f_bank_save_n(0, p, n); }
+static uint32_t f_bank_free(void) { return 9; }
 static int f_c1_run(void (*fn)(uint32_t), uint32_t arg) { fn(arg); return 1; }
 static int f_c1_wait(void) { return 0; }
 
 static hb_host_t HOST;
 
-EXPORT uint8_t *jp_store(uint32_t which) { return which == 2u ? store_bank1 : which ? store_bank : store_set; }
-EXPORT uint32_t jp_store_n(uint32_t which) { return which == 2u ? store_bank1_n : which ? store_bank_n : store_set_n; }
-EXPORT void jp_store_set_n(uint32_t which, uint32_t n) { if (which == 2u) store_bank1_n = n; else if (which) store_bank_n = n; else store_set_n = n; }
+/* what is kept: 0 the settings, 1..4 the banks 0..3; 5..8 a file's banks, for jp_merge */
+EXPORT uint8_t *jp_store(uint32_t w) { return w ? store_bank[w > 4u][(w - 1u) & 3u] : store_set; }
+EXPORT uint32_t jp_store_n(uint32_t w) { return w ? store_bank_n[w > 4u][(w - 1u) & 3u] : store_set_n; }
+EXPORT void jp_store_set_n(uint32_t w, uint32_t n) { if (w) store_bank_n[w > 4u][(w - 1u) & 3u] = n; else store_set_n = n; }
 
 EXPORT void jp_init(void)
 {
@@ -131,7 +122,7 @@ EXPORT void jp_init(void)
     HOST.cv_line = f_cv_line; HOST.cv_pixel = pset; HOST.cv_text = f_cv_text; HOST.cv_blit = f_cv_blit;
     HOST.led = f_led; HOST.rand = f_rand; HOST.load = f_load; HOST.save = f_save; HOST.midi_send = f_midi_send;
     HOST.master = f_master; HOST.text_w = f_text_w; HOST.bank_load = f_bank_load; HOST.bank_save = f_bank_save;
-    HOST.bank_load_n = f_bank_load_n; HOST.bank_save_n = f_bank_save_n;
+    HOST.bank_load_n = f_bank_load_n; HOST.bank_save_n = f_bank_save_n; HOST.bank_free = f_bank_free;
     HOST.c1_run = f_c1_run; HOST.c1_wait = f_c1_wait;
     hb_module.init(&HOST);
     hb_module.draw(1);
@@ -204,7 +195,40 @@ EXPORT uint32_t jp_saves(void) { return saves; }
 EXPORT uint32_t jp_cur(void) { return cur; }
 /* the editor (web/editor.html): a value set, a slot's values, a plain sound's */
 EXPORT void jp_set(uint32_t i, uint32_t v) { const jp_knob_t *k = i < NP ? knob_of(i) : 0; if (k) valset(k, (int32_t)v); }
-EXPORT const uint8_t *jp_slot(uint32_t i) { return lib[i % JP_PATCHES].p; }
-EXPORT const uint8_t *jp_blank(void) { return INIT_PATCH.p; }
+static uint8_t vals[NP];
+EXPORT const uint8_t *jp_slot(uint32_t i) { uint32_t j; for (j = 0; j < NP; j++) vals[j] = slot_val(i % JP_PATCHES, j); return vals; }
+EXPORT const uint8_t *jp_blank(void) { uint32_t j; for (j = 0; j < NP; j++) vals[j] = j < NS ? INIT_PATCH.p[j] : NEW0[j - NS]; return vals; }
+/* A file's banks (5..8) are to take the place of an FM-1's (1..4): the store that has to be written before them, into its place here. For the
+ * slots of the file's halves it has the file's values; for a slot whose sound in the file has none, but would find some that an FM-1's copy
+ * still has, the defaults; every other record is the FM-1's own. The other copy is left: until a half is written its slots are as they were.
+ * Returns the bank, 2 or 3 */
+EXPORT uint32_t jp_merge(void)
+{
+    static uint8_t v[JP_PATCHES][ST_VALS];
+    static uint16_t ck[JP_PATCHES], left[JP_PATCHES];
+    uint32_t i, j, next, n;
+    jp_init();                                  /* (the host) */
+    library_defaults(); banks_load(); store_load();
+    next = st_next; n = st_n + 1u;
+    for (i = 0; i < JP_PATCHES; i++) { ck[i] = (uint16_t)(libr[i] & R_FITS ? sound_check(i) : 0u); left[i] = 0; for (j = 0; j < NX; j++) v[i][j] = libx[i][j]; }
+    if (st_have >> (next ^ 1u) & 1u && store_read(next ^ 1u))
+        for (i = 0; i < JP_PATCHES; i++) left[i] = (uint16_t)(libbank.x.s[i].ck[0] | libbank.x.s[i].ck[1] << 8);
+    from = 1; library_defaults(); banks_load(); store_load(); from = 0;
+    for (i = 0; i < JP_PATCHES; i++) {
+        uint32_t c = sound_check(i);
+        if (!store_bank_n[1][i / LIB_BANK]) continue;                   /* that half is not in the file */
+        if (libr[i] & R_FITS) for (j = 0; j < NX; j++) v[i][j] = libx[i][j];
+        else if (c == ck[i] || c == left[i]) for (j = 0; j < NX; j++) v[i][j] = NEW0[j];
+        else continue;
+        ck[i] = (uint16_t)c;
+    }
+    libbank.x.magic = ST_MAGIC; libbank.x.n = n;
+    for (i = 0; i < JP_PATCHES; i++) {
+        libbank.x.s[i].ck[0] = (uint8_t)ck[i]; libbank.x.s[i].ck[1] = (uint8_t)(ck[i] >> 8);
+        for (j = 0; j < ST_VALS; j++) libbank.x.s[i].v[j] = !ck[i] ? 0u : j < NX ? v[i][j] : j < sizeof NEW0 ? NEW0[j] : 0u;
+    }
+    f_bank_save_n(2u + next, &libbank.x, sizeof libbank.x);
+    return 2u + next;
+}
 EXPORT const char *jp_name(uint32_t i) { return lib[i % JP_PATCHES].name; }   /* up to 12 characters */
 EXPORT void jp_sound(uint32_t i) { if (demo) jp_demo(0); save_mode = 0; if (DRUM_PAGE) page = PG_VCO1; patch_load(i); }   /* the keys play again */
