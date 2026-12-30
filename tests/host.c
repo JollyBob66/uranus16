@@ -1,0 +1,841 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* URANUS 16 on a computer: a stand-in for fm1-dock's host, to render the patches to .wav and the screen to
+ * .ppm. cc -O2 -Itests -Imodules/uranus88 tests/host.c -o build/host
+ *   build/host wav OUTDIR          every factory patch, a chord or a phrase each
+ *   build/host demo FILE.wav       the arpeggiator and the sequencer
+ *   build/host screens OUTDIR      the screen on a few pages
+ *   build/host bench               render time per block */
+#include "host_fm1.h"
+
+int main(int argc, char **argv)
+{
+    char path[512];
+    if (argc < 2) return 1;
+    hb_module.init(&HOST);
+#ifdef JP_SPLASH
+    splash_on = 0;                              /* the tests start at the pages */
+#endif
+    c1_mode = 1;
+    if (!strcmp(argv[1], "wav")) {
+        for (int i = 0; i < (int)JP_FACTORY; i++) {
+            patch_load((uint32_t)i);
+            peak = 0;
+            phrase(i);
+            snprintf(path, sizeof path, "%s/%d%d %.12s.wav", argv[2], i / 8 + 1, i % 8 + 1, FACTORY[i].name);
+            for (char *q = path + strlen(argv[2]); *q; q++) if (*q == '/' && q != path + strlen(argv[2])) *q = '-';
+            printf("%-14s peak %5.0f (%.1f dBFS)\n", FACTORY[i].name, peak, 20.0 * __builtin_log10(peak / 32767.0 + 1e-9));
+            wav_write(path);
+        }
+    } else if (!strcmp(argv[1], "demo")) {
+        patch_load(pn("ARP PLUCK"));                          /* ARP PLUCK */
+        jp_arp_on = 1; jp_g[G_ARPMODE] = AR_UPDOWN; jp_g[G_ARPRANGE] = 1; jp_g[G_TEMPO] = 82;
+        on(57, 100); on(60, 100); on(64, 100); run_ms(2900); off(57); off(60); off(64);
+        on(53, 100); on(57, 100); on(60, 100); run_ms(2900); off(53); off(57); off(60);
+        jp_arp_on = 0; run_ms(500);
+        patch_load(pn("BASS EIGHT"));                          /* BASS EIGHT, the sequencer, with STRINGS over it later */
+        jp_seq_play = 1; run_ms(5700);
+        jp_seq_play = 0; run_ms(800);
+        wav_write(argv[2]);
+    } else if (!strcmp(argv[1], "screens")) {
+        static const int PG[6] = {PG_VCO1, PG_DRUMS, PG_KIT, PG_CHORUS, PG_ARP, PG_SEQ};
+        patch_load(0);
+        for (int i = 0; i < 6; i++) {
+            page = (uint8_t)PG[i];
+            if (PG[i] == PG_ARP) jp_arp_on = 1;
+            if (PG[i] == PG_SEQ) { jp_arp_on = 0; jp_seq_play = 1; run_ms(800); }
+            on(60, 100); run_ms(30);
+            hb_module.draw(1);
+            snprintf(path, sizeof path, "%s/screen_%d.ppm", argv[2], i);
+            ppm(path);
+            off(60); run_ms(30);
+        }
+        {   /* the preset number: 1, 47 (edited), 256; and LOWER on KEY MODE */
+            static const int PN[3] = {0, 46, 255};
+            for (int i = 0; i < 3; i++) {
+                patch_load((uint32_t)PN[i]); page = PG_VCO1;
+                if (i == 1) edited = 1;
+                hb_module.draw(1);
+                snprintf(path, sizeof path, "%s/preset_%d.ppm", argv[2], PN[i] + 1);
+                ppm(path);
+                edited = 0;
+            }
+        }
+        jp_seq_play = 0;
+        save_mode = 1; save_to = 40; page = PG_VCO2; hb_module.draw(1);
+        snprintf(path, sizeof path, "%s/screen_6.ppm", argv[2]); ppm(path);
+    } else if (!strcmp(argv[1], "drums")) {     /* the drum machine: its patterns, two bars each, then with the bass */
+        patch_load(pn("BASS EIGHT"));
+        jp_g[G_TEMPO] = 80;
+        jp_g[G_PLAYMODE] = PM_DRUMS;
+        jp_seq_play = 1;
+        for (int p = 0; p < 7; p++) {
+            if (p == 4) jp_g[G_PLAYMODE] = PM_BOTH;
+            jp_g[G_PATTERN] = (uint8_t)p;
+            run_ms(4000);
+        }
+        jp_seq_play = 0; run_ms(1500);
+        wav_write(argv[2]);
+    } else if (!strcmp(argv[1], "split")) {     /* SPLIT: BASS EIGHT under C4, STRINGS 88 above; then DUAL; then 2 tracks */
+        patch_load(pn("SPACE STRING"));
+        jp_g[G_KEYMODE] = KM_SPLIT; jp_g[G_LOWER] = (uint8_t)pn("BASS EIGHT"); jp_g[G_SPLIT] = 60; jp_g[G_LOWOCT] = 1;
+        hb_module.draw(1);
+        for (int r = 0; r < 2; r++) {
+            int ch[2][3] = {{64, 67, 72}, {65, 69, 72}}, bs[2] = {57, 53};
+            for (int i = 0; i < 3; i++) on(ch[r][i], 90);
+            for (int k = 0; k < 4; k++) { on(bs[r], 110); run_ms(220); off(bs[r]); run_ms(230); }
+            for (int i = 0; i < 3; i++) off(ch[r][i]);
+        }
+        run_ms(800);
+        jp_g[G_KEYMODE] = KM_DUAL; jp_g[G_LOWER] = (uint8_t)pn("GLASS BELLS"); hb_module.draw(0);   /* strings and bells on each key */
+        on(60, 100); on(64, 100); on(67, 100); run_ms(1500); off(60); off(64); off(67); run_ms(1500);
+        jp_g[G_KEYMODE] = KM_SPLIT; jp_g[G_LOWER] = (uint8_t)pn("BASS EIGHT"); hb_module.draw(0);
+        { uint8_t t2[16] = {45, 45, 57, 45, 45, 57, 45, 55, 41, 41, 53, 41, 43, 43, 55, 43};
+          uint8_t t1[16] = {76, SEQ_TIE, SEQ_TIE, SEQ_TIE, 79, SEQ_TIE, 76, SEQ_TIE, 77, SEQ_TIE, SEQ_TIE, SEQ_TIE, 74, SEQ_TIE, 71, SEQ_TIE};
+          for (int i = 0; i < 16; i++) { jp_seq[i] = t1[i]; jp_seq2[i] = t2[i]; } }
+        jp_g[G_SEQLEN] = 15; jp_g[G_PLAYMODE] = PM_BOTH; jp_g[G_TEMPO] = 80; jp_seq_play = 1;
+        page = PG_SEQ; run_ms(4000); hb_module.draw(1); ppm("out/screens/split_seq.ppm");
+        page = PG_KEYMODE; hb_module.draw(1); ppm("out/screens/split_key.ppm");
+        run_ms(4000); jp_seq_play = 0; run_ms(1500);
+        wav_write(argv[2]);
+    } else if (!strcmp(argv[1], "chords")) {    /* every factory patch as chords: Am7, Fmaj7, C, G (a mono patch: POLY1) */
+        static const int CH[4][4] = {{57, 60, 64, 67}, {53, 57, 60, 64}, {55, 60, 64, 67}, {55, 59, 62, 67}};
+        for (int i = 0; i < (int)JP_FACTORY; i++) {
+            int sh = 0;
+            patch_load((uint32_t)i);
+            if (jp_p[P_ASSIGN] >= AS_UNISON) jp_p[P_ASSIGN] = AS_POLY1;
+            if (jp_p[P_V1RANGE] <= 2u) sh = 12;        /* 16' and lower: the chords an octave up */
+            for (int c = 0; c < 4; c++) {
+                for (int k = 0; k < 4; k++) on(CH[c][k] + sh, 92);
+                run_ms(c == 3 ? 1300 : 850);
+                for (int k = 0; k < 4; k++) off(CH[c][k] + sh);
+                if (c < 3) run_ms(20);
+            }
+            run_ms(1400);
+        }
+        wav_write(argv[2]);
+    } else if (!strcmp(argv[1], "vdepth")) {    /* VOICE DEPTH: POLY off / DUO, SOLO subs, UNISON detune, CHORD types */
+        int ch[3] = {57, 60, 64};
+        patch_load(pn("ARENA BRASS"));                          /* WARM POLY: off, then DUO half, then full */
+        for (int d = 0; d < 3; d++) {
+            jp_p[P_VDEPTH] = (uint8_t)(d * 63);
+            for (int k = 0; k < 3; k++) on(ch[k], 92);
+            run_ms(1400); for (int k = 0; k < 3; k++) off(ch[k]); run_ms(300);
+        }
+        patch_load(pn("SQUARE LEAD"));                          /* SQUARE LEAD (SOLO): no sub, -1 octave, -2 octaves */
+        for (int d = 0; d < 3; d++) {
+            jp_p[P_VDEPTH] = (uint8_t)(d * 63 + (d ? 1 : 0));
+            on(69, 100); run_ms(500); on(72, 100); off(69); run_ms(500); on(76, 100); off(72); run_ms(600); off(76); run_ms(300);
+        }
+        patch_load(pn("UNISON LEAD"));                           /* UNISON LEAD: 0, 25, 50 cents */
+        for (int d = 0; d < 3; d++) { jp_p[P_VDEPTH] = (uint8_t)(d * 63 + (d == 2)); on(64, 100); run_ms(1000); off(64); run_ms(250); }
+        patch_load(pn("ARP PLUCK"));                           /* ARP PLUCK in CHORD: min7 then maj7, one key each */
+        jp_p[P_ASSIGN] = AS_CHORD;
+        { int nts[4] = {57, 53, 60, 55}, dd[4] = {46, 82, 82, 55};
+          for (int i = 0; i < 4; i++) { jp_p[P_VDEPTH] = (uint8_t)dd[i]; on(nts[i], 100); run_ms(600); off(nts[i]); run_ms(200); } }
+        page = PG_ASSIGN; hb_module.draw(1); ppm("out/screens/vdepth.ppm");
+        run_ms(1500);
+        wav_write(argv[2]);
+    } else if (!strcmp(argv[1], "newsounds")) { /* newsounds OUT FROM TO: factory sounds FROM..TO (1-based), each in its role */
+        int from = argc > 3 ? atoi(argv[3]) - 1 : 0, to = argc > 4 ? atoi(argv[4]) : (int)JP_FACTORY;
+        for (int i = from; i < to && i < (int)JP_FACTORY; i++) {
+            const jp_patch_t *f = &FACTORY[i];
+            patch_load((uint32_t)i); run_ms(30);
+            fprintf(stderr, "sound %d %.12s %zu\n", i + 1, f->name, wav_n);
+            if (has(f->name, "BASS")) {
+                static const int bl[16] = {33, 45, 33, 45, 36, 48, 36, 43, 29, 41, 29, 41, 31, 43, 31, 38};
+                for (int k = 0; k < 16; k++) { on(bl[k], 105); run_ms(130); off(bl[k]); run_ms(80); }
+            } else if (f->p[P_ASSIGN] == AS_SOLO || f->p[P_ASSIGN] == AS_UNISON) {
+                static const int ml[8] = {69, 72, 76, 74, 72, 71, 69, 64}, dl[8] = {300, 300, 600, 300, 300, 300, 700, 600};
+                for (int k = 0; k < 8; k++) { on(ml[k], 100); run_ms((uint32_t)dl[k] - 40); off(ml[k]); run_ms(40); }
+            } else {
+                static const int ch[2][4] = {{57, 60, 64, 67}, {53, 57, 60, 64}};
+                int slow = f->p[P_A2] > 60;
+                for (int c = 0; c < 2; c++) {
+                    for (int k = 0; k < 4; k++) on(ch[c][k], 100);
+                    run_ms(slow ? 1700 : 700);
+                    for (int k = 0; k < 4; k++) off(ch[c][k]);
+                    run_ms(slow ? 300 : 400);
+                }
+            }
+            run_ms(900);
+        }
+        wav_write(argv[2]);
+    } else if (!strcmp(argv[1], "card")) {      /* the Firmware Hub's card: POLY SWEEP on the VCF page, a chord held */
+        patch_load(pn("POLY SWEEP")); jp_g[G_VOICES] = VO_16;
+        page = PG_VCF;
+        for (int k = 0; k < 12; k++) on(48 + k * 2, 100);
+        run_ms(400); hb_module.draw(1); run_ms(30); hb_module.draw(0);
+        ppm(argv[2]);
+    } else if (!strcmp(argv[1], "saves")) {     /* the settings: written only in a pause, only when changed */
+        int fails = 0;
+        #define IDLE(ms) for (int t_ = 0; t_ < (ms); t_ += 6) { block(); hb_module.draw(0); }
+        IDLE(4000); saves = 0;
+        hb_module.ui(HB_EV_KEY_DOWN | 7u, 100);  /* a key held ... */
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_OCT_UP, 0);
+        IDLE(8000);
+        CHECK(saves == 0, "a key held 8 s after OCT+: no write (%d)", saves);
+        hb_module.ui(HB_EV_KEY_UP | 7u, 0);
+        IDLE(1500);
+        CHECK(saves == 0, "1.5 s after the key: still none (%d)", saves);
+        IDLE(6000);
+        CHECK(saves == 1, "a pause: one write (%d)", saves);
+        saves = 0;
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_PLAY, 0);   /* the sequencer runs ... */
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_OCT_DOWN, 0);
+        IDLE(10000);
+        CHECK(saves == 0, "sequencer running 10 s after OCT-: no write (%d)", saves);
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_PLAY, 0);
+        IDLE(8000);
+        CHECK(saves == 1, "stopped: one write (%d)", saves);
+        saves = 0;
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_OCT_UP, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_OCT_DOWN, 0);
+        IDLE(8000);
+        CHECK(saves == 0, "OCT+ then OCT-: as stored, no write (%d)", saves);
+        printf("%s\n", fails ? "SAVE TESTS FAILED" : "all save tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "revdemo")) {   /* revdemo OUT: a phrase and a chord dry, then ROOM, HALL, PLATE */
+        static const uint8_t T[4] = {RV_OFF, RV_ROOM, RV_HALL, RV_PLATE};
+        static const int PH[8] = {60, 63, 67, 70, 72, 70, 67, 63};
+        for (int t = 0; t < 4; t++) {
+            jp_g[G_REVTYPE] = T[t];
+            patch_load(pn("ARP PLUCK")); jp_p[P_REVSEND] = 70; run_ms(200);
+            for (int i = 0; i < 8; i++) { on(PH[i], 100); run_ms(150); off(PH[i]); run_ms(100); }
+            run_ms(900);
+            patch_load(pn("POLY SWEEP")); run_ms(100);
+            on(48, 90); on(55, 90); on(58, 90); on(63, 90); run_ms(1600);
+            off(48); off(55); off(58); off(63); run_ms(2600);
+        }
+        wav_write(argv[2]);
+        return 0;
+    } else if (!strcmp(argv[1], "reverb")) {    /* the reverb: its tail, OFF, stable at the longest TIME, the FX
+                                                 * button, CC 91, and the sounds and settings from before it */
+        int fails = 0;
+        float tail[4];
+        static const uint8_t TYPES[4] = {RV_OFF, RV_ROOM, RV_HALL, RV_PLATE};
+        for (int t = 0; t < 4; t++) {           /* a short pluck, then how loud 1 s after it */
+            patch_load(pn("ARP PLUCK")); jp_p[P_DLYSEND] = 0; jp_p[P_REVSEND] = 90; jp_g[G_REVTYPE] = TYPES[t]; jp_g[G_REVTIME] = 70;
+            run_ms(3000);
+            on(60, 110); run_ms(60); off(60); run_ms(300);
+            size_t a = wav_n; run_ms(300);
+            double e = 0; for (size_t i = a; i < wav_n; i++) e += (double)wav[i] * wav[i];
+            tail[t] = (float)sqrt(e / (double)(wav_n - a));
+        }
+        CHECK(tail[0] < 2.0f, "OFF: silence 0.3 s after a pluck (%.1f)", tail[0]);
+        CHECK(tail[1] > 20.0f && tail[2] > tail[1] && tail[3] > 20.0f, "ROOM / HALL / PLATE: a tail (%.0f %.0f %.0f)",
+              tail[1], tail[2], tail[3]);
+        patch_load(pn("ARP PLUCK")); jp_p[P_DLYSEND] = 0; jp_p[P_REVSEND] = 0; jp_g[G_REVTYPE] = RV_HALL; run_ms(9000);
+        on(60, 110); run_ms(60); off(60); run_ms(300);
+        { size_t a = wav_n; run_ms(300); double e = 0; for (size_t i = a; i < wav_n; i++) e += (double)wav[i] * wav[i];
+          CHECK(sqrt(e / (double)(wav_n - a)) < 2.0, "AMOUNT 0: no tail"); }
+        patch_load(pn("SPACE STRING")); jp_p[P_REVSEND] = 127; jp_g[G_REVTIME] = 127; jp_g[G_REVTONE] = 127;
+        on(48, 127); on(55, 127); on(60, 127); on(64, 127); run_ms(20000);
+        peak = 0; run_ms(3000);
+        CHECK(peak < 32767.0f, "8 s HALL, full amount, 20 s of a chord: no runaway (peak %.0f)", peak);
+        off(48); off(55); off(60); off(64); run_ms(40000);
+        peak = 0; run_ms(1000);
+        CHECK(peak < 50.0f, "and it dies away (peak %.0f after 40 s)", peak);
+        page = PG_VCO1;
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
+        CHECK(page == PG_CHORUS, "FX: CHORUS");
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
+        CHECK(page == PG_DELAY, "FX again: DELAY");
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
+        CHECK(page == PG_REVERB, "FX again: REVERB");
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
+        CHECK(page == PG_LOWCOMP, "FX again: LOW COMP");
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
+        CHECK(page == PG_CHORUS, "and back");
+        hb_module.midi(0xB0, 91, 127);
+        CHECK(jp_p[P_REVSEND] == 127, "CC 91: the amount (%u)", jp_p[P_REVSEND]);
+        /* an older version's banks: its untouched factory sounds give way to the new list; the user's own stay in
+         * their slots, or move to the first free one where the list now is. Both kinds of old bank. */
+        for (int kind = 0; kind < 2; kind++) {
+            static struct { uint32_t magic; uint8_t p[128][60]; } ob;
+            static struct { uint32_t magic; uint8_t p[128][61]; } nb;
+            int pl = kind ? 48 : 49;
+            ob.magic = LIB_MAGIC_PREV; nb.magic = LIB_MAGIC_171;
+            for (int bk = 0; bk < 2; bk++) {
+                for (int i = 0; i < 128; i++) {
+                    uint8_t *d = kind ? ob.p[i] : nb.p[i];
+                    int n = bk * 128 + i;
+                    jp_patch_t q;
+                    if (n < (int)OLD_FACTORY) { memcpy(q.p, OLD_LIST[n].p, 49); q.p[P_DLYSEND] = 0; memcpy(q.name, OLD_LIST[n].name, 12); } else user_patch(&q, (uint32_t)n);
+                    if (n == 9) q.p[P_CUTOFF] = 7;          /* an edited factory sound, under the new list */
+                    if (n == 99) q.p[P_CUTOFF] = 8;         /* one after it */
+                    if (n == 199) { q.p[P_CUTOFF] = 9; memcpy(q.name, "MY OWN 200\0", 12); }
+                    memcpy(d, q.p, (size_t)pl); memcpy(d + pl, q.name, 12);
+                }
+                if (kind) memcpy(fbank[bk], &ob, sizeof ob); else memcpy(fbank[bk], &nb, sizeof nb);
+                fbank_len[bk] = (int32_t)(kind ? sizeof ob : sizeof nb);
+            }
+            hb_module.init(&HOST);
+            int same = 1;
+            for (uint32_t i = 0; i < JP_FACTORY; i++) if (memcmp(&lib[i], &FACTORY[i], sizeof(jp_patch_t))) same = 0;
+            CHECK(same, "old banks (%s): the new list on 1..%u", kind ? "60 B" : "61 B", JP_FACTORY);
+            CHECK(lib[JP_FACTORY].p[P_CUTOFF] == 7 && !memcmp(lib[JP_FACTORY].name, OLD_LIST[9].name, 12), "the edited sound 10 moved to %u (%.12s)", JP_FACTORY + 1u, lib[JP_FACTORY].name);
+            CHECK(lib[99].p[P_CUTOFF] == 8 && lib[199].p[P_CUTOFF] == 9, "the user's 100 and 200 where they were");
+            CHECK(slot_free(JP_FACTORY + 1u) && slot_free(150) && slot_free(255), "the rest free (%.12s)", lib[150].name);
+            fbank_writes[0] = fbank_writes[1] = 0;
+            patch_load(199); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+            CHECK(fbank_writes[0] == 1 && fbank_writes[1] == 1, "the first save writes both banks anew");
+            hb_module.init(&HOST);
+            CHECK(!lib_old && lib[JP_FACTORY].p[P_CUTOFF] == 7 && lib[199].p[P_CUTOFF] == 9, "and they come back");
+            fbank_len[0] = fbank_len[1] = -1;
+        }
+        hb_module.init(&HOST);
+        /* the settings from before REVERB: kept, the reverb at its defaults */
+        {
+            static jp_settings_prev_t o;
+            memset(&o, 0, sizeof o);
+            o.magic = SET_MAGIC_PREV;
+            for (int i = 0; i < (int)NG_PREV; i++) o.g[i] = jp_g[i];
+            o.g[G_TEMPO] = 133; o.cur = 7; o.octave = 3;
+            memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o;
+            jp_g[G_REVTYPE] = RV_OFF;
+            hb_module.init(&HOST);
+            CHECK(jp_g[G_TEMPO] == 133 && cur == 0 && octave == 3, "old settings: kept, but sound 1 (tempo %u, sound %u)", jp_g[G_TEMPO], cur + 1u);
+            CHECK(jp_g[G_REVTYPE] == RV_HALL && jp_g[G_REVTIME] == 80, "and the reverb at HALL (%u)", jp_g[G_REVTYPE]);
+            ld_len = -1;
+        }
+        /* the settings of the list of 80, before LOW COMP: everything kept, the sound too */
+        {
+            static jp_settings_80_t o;
+            memset(&o, 0, sizeof o);
+            o.magic = SET_MAGIC_80;
+            for (int i = 0; i < (int)NG_80; i++) o.g[i] = jp_g[i];
+            o.g[G_TEMPO] = 91; o.g[G_REVTYPE] = RV_PLATE; o.cur = 52; o.octave = 1; o.seq[3] = 44; o.dk[2][7] = 33;
+            memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o;
+            jp_g[G_LOWC] = 99; jp_g[G_LOWCDR] = 0;
+            hb_module.init(&HOST);
+            CHECK(jp_g[G_TEMPO] == 91 && jp_g[G_REVTYPE] == RV_PLATE && cur == 52 && octave == 1 && jp_seq[3] == 44
+                  && jp_dk[2][7] == 33, "the settings before LOW COMP: all kept (sound %u)", cur + 1u);
+            CHECK(jp_g[G_LOWC] == 0 && jp_g[G_LOWCDR] == 1, "and LOW COMP off");
+            ld_len = -1; hb_module.init(&HOST);
+        }
+        /* LOW COMP */
+        {
+            float lo[3]; static const uint8_t AMT[3] = {0, 64, 127};
+            patch_load(pn("BASS EIGHT")); jp_g[G_REVTYPE] = RV_OFF; run_ms(300);
+            for (int t = 0; t < 3; t++) {
+                jp_g[G_LOWC] = AMT[t]; run_ms(500);
+                on(33, 100); run_ms(500); size_t a = wav_n; run_ms(1000);
+                double e = 0; for (size_t i = a; i < wav_n; i++) e += (double)wav[i] * wav[i];
+                lo[t] = (float)(10 * log10(e / (double)(wav_n - a))); if (t == 2) CHECK(meter_pos() < 12 && meter_pos() > 0, "the meter moves (%u of 12)", meter_pos());
+                off(33); run_ms(400);
+            }
+            CHECK(lo[1] > lo[0] + 3 && lo[2] > lo[1] + 1, "a held bass note: %+.1f dB at half, %+.1f dB at full", lo[1] - lo[0], lo[2] - lo[0]);
+            jp_g[G_LOWC] = 0; run_ms(600); CHECK(meter_pos() == 12 && lc_amt == 0.0f, "off: at rest");
+            jp_g[G_VOICES] = VO_16; patch_load(pn("LO STRINGS")); jp_g[G_LOWC] = 127; jp_g[G_LOWCDR] = 1; jp_g[G_PLAYMODE] = PM_DRUMS; jp_seq_play = 1;
+            for (int i = 0; i < 16; i++) on(24 + i * 2, 127);
+            run_ms(1000); peak = 0; run_ms(4000);
+            CHECK(peak < 32767.0f, "16 low voices and the drums through it at full: no overflow (%.0f)", peak);
+            jp_seq_play = 0; for (int i = 0; i < 16; i++) off(24 + i * 2);
+            page = PG_REVERB; hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); CHECK(page == PG_LOWCOMP, "FX after REVERB: LOW COMP");
+            jp_g[G_LOWC] = 50; hb_module.ui(HB_EV_ENC | HB_ENC_KNOB4, 1); hb_module.ui(HB_EV_ENC | HB_ENC_KNOB3, -1);
+            CHECK(jp_g[G_LOWC] == 50, "no knob under the meter");
+        }
+        printf("%s\n", fails ? "REVERB TESTS FAILED" : "all reverb tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "bassdemo")) {  /* bassdemo OUT: the default sequence on three basses, dry, then ITALO BASS in the hall */
+        static const char *const N[4] = {"ITALO BASS", "PLUCK BASS", "SUB BASS", "ITALO BASS"};
+        jp_g[G_TEMPO] = 78; jp_g[G_PLAYMODE] = PM_SEQ; jp_g[G_REVTYPE] = RV_HALL; jp_g[G_REVTIME] = 80;
+        for (int i = 0; i < 4; i++) { patch_load(pn(N[i])); jp_p[P_REVSEND] = i == 3 ? 80 : 0; jp_seq_play = 1; run_ms(4068); jp_seq_play = 0; run_ms(i == 3 ? 2500 : 500); }
+        wav_write(argv[2]);
+        return 0;
+    } else if (!strcmp(argv[1], "meter")) {     /* meter DIR: the LOW COMP page, off and working */
+        patch_load(pn("BASS EIGHT")); page = PG_LOWCOMP; hb_module.draw(1); snprintf(path, sizeof path, "%s/m0.ppm", argv[2]); ppm(path);
+        jp_g[G_LOWC] = 80; on(33, 110); run_ms(900); hb_module.draw(1); snprintf(path, sizeof path, "%s/m1.ppm", argv[2]); ppm(path);
+        return 0;
+    } else if (!strcmp(argv[1], "cutoff")) {    /* cutoff DIR: ALGORITHM on the first page: the sound's cutoff, and it shows */
+        int fails = 0; static uint16_t was[240 * 34]; int moved = 0, shown = 0;
+        patch_load(pn("ITALO BASS")); page = PG_VCO1; hb_module.draw(1);
+        for (int i = 0; i < 12; i++) {
+            int v = jp_p[P_CUTOFF]; memcpy(was, fb + 240 * 206, sizeof was);
+            hb_module.ui(HB_EV_ENC | HB_ENC_ALGORITHM, 1); run_ms(320); hb_module.draw(0);
+            moved += jp_p[P_CUTOFF] == v + 1; shown += memcmp(was, fb + 240 * 206, sizeof was) != 0;
+        }
+        CHECK(moved == 12 && shown >= 9, "ALGORITHM: every click moves the cutoff (%d of 12), and it shows (%d; 0..127 is shown as 0.0..10.0)", moved, shown);
+        snprintf(path, sizeof path, "%s/c0.ppm", argv[2]); ppm(path);
+        run_ms(1500); hb_module.draw(0); CHECK(!(msg && H->ms() < msg_until), "and the line comes back");
+        page = PG_VCF; msg = 0; hb_module.ui(HB_EV_ENC | HB_ENC_ALGORITHM, 1); CHECK(!msg, "not on the VCF page");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "splash")) {    /* splash DIR: the picture at start, gone after its time or at a touch */
+        int fails = 0; static uint16_t pic[240 * 240];
+#ifdef JP_SPLASH
+        hb_module.init(&HOST); run_ms(100); hb_module.draw(1); memcpy(pic, fb, sizeof pic);
+        snprintf(path, sizeof path, "%s/splash.ppm", argv[2]); ppm(path);
+        CHECK(splash_on == 2, "the picture at start");
+        { int bad = 0; for (int i = 0; i < 240 * 240; i++) if (pic[i] != SPLASH_PAL[SPLASH[i]]) bad++; CHECK(!bad, "every pixel of it (%d wrong)", bad); }
+        run_ms(1500); hb_module.draw(0); CHECK(!memcmp(pic, fb, sizeof pic), "still there after 1.6 s");
+        run_ms(900); hb_module.draw(0); CHECK(!splash_on && memcmp(pic, fb, sizeof pic), "then the first page"); memcpy(pic, fb, sizeof pic);
+        hb_module.draw(1); CHECK(!memcmp(pic, fb, 240 * 206 * 2), "all of it");
+        hb_module.init(&HOST); run_ms(50); hb_module.draw(1); size_t a = wav_n; on(60, 100); run_ms(100); hb_module.draw(0);
+        float pk = 0; for (size_t i = a; i < wav_n; i++) if (abs(wav[i]) > pk) pk = (float)abs(wav[i]);
+        CHECK(!splash_on && pk > 300, "a key at once: it sounds (%.0f) and the picture goes", pk);
+#else
+        (void)pic; printf("no picture in this build\n");
+#endif
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "touch")) {     /* touch: how much louder a firm press is than a soft one, in every sound; the peak of a hard chord */
+        int fails = 0; jp_g[G_REVTYPE] = RV_OFF; jp_g[G_LOWC] = 0;
+        for (int i = 0; i < (int)JP_FACTORY; i++) {
+            static const int VEL[3] = {45, 80, 120}; double e[3]; float pk; char nm[13] = {0}; memcpy(nm, FACTORY[i].name, 12); int lo = !strstr(nm, "BASS") ? 60 : 36;
+            for (int k = 0; k < 3; k++) {
+                patch_load((uint32_t)i); jp_p[P_DLYSEND] = 0; jp_p[P_ANALOG] = 0; run_ms(2500);
+                size_t a = wav_n; e[k] = 0; on(lo, VEL[k]); run_ms(1200); for (size_t j = a; j < wav_n; j++) e[k] += (double)wav[j] * wav[j]; e[k] = 10 * __builtin_log10(e[k] + 1); off(lo); run_ms(1500);
+                wav_n = 0;
+            }
+            peak = 0; { static const int CH[4] = {48, 60, 64, 67}; for (int k = 0; k < 4; k++) on(CH[k], 127); run_ms(900); for (int k = 0; k < 4; k++) off(CH[k]); run_ms(300); } pk = peak; wav_n = 0;
+            printf("%-13s vca %3d vcf %2d  45>80 %4.1f dB  45>120 %4.1f dB  e80 %.1f  chord %.1f dBFS\n", nm, FACTORY[i].p[P_VCAVEL], FACTORY[i].p[P_VCFVEL], e[1] - e[0], e[2] - e[0], e[1], 20 * __builtin_log10(pk / 32767.0 + 1e-9));
+            if (FACTORY[i].p[P_VCAVEL] >= 60 && e[2] - e[0] < 2.0) { fails++; printf("FAIL: too little\n"); }
+        }
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "keylights")) { /* LIGHTS > KEYS: what each choice lights, with one key held; on SEQUENCER its steps */
+        int fails = 0;
+        static const int LIT[5] = {0, 1, 1, 1, 26}, DIMMED[5] = {0, 0, 0, 26, 0}, HELD[5] = {0, 1, 1, 1, 0};
+        for (int m = 0; m < 5; m++) {
+            page = PG_LIGHTS; jp_g[G_KEYLT] = (uint8_t)m; hb_module.ui(HB_EV_KEY_DOWN | 5, 90); hb_module.draw(0);
+            int a = 0, b = 0; for (int k = 0; k < 27; k++) { a += ledstate[HB_LED_KEY(k)] == 1; b += ledstate[HB_LED_KEY(k)] == 2; }
+            CHECK(a == LIT[m] && b == DIMMED[m] && ledstate[HB_LED_KEY(5)] == HELD[m], "%s: %d lit, %d dim", N_KEYLT[m], a, b);
+            hb_module.ui(HB_EV_KEY_UP | 5, 0); hb_module.draw(0);
+        }
+        { int a = 0; for (int k = 0; k < 27; k++) a += ledstate[HB_LED_KEY(k)] == 1; CHECK(a == 27, "ALL, nothing held: all %d", a); }
+        page = PG_DRUMS; hb_module.draw(0); { int a = 0; for (int k = 0; k < 27; k++) a += ledstate[HB_LED_KEY(k)] == 1; CHECK(a <= 2, "ALL on the drum page: the steps stay readable (%d lit)", a); }
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "battery")) {   /* battery DIR: the symbol, its steps, the warning; nothing without a reading */
+        int fails = 0, warned; static uint16_t was[240 * 20];
+#define BT(sec) do { for (int i_ = 0; i_ < (sec) * 4; i_++) { run_ms(250); hb_module.draw(0); } } while (0)
+#define SAID (msg && !strncmp(msg, "LOW BATTERY", 11) && H->ms() < msg_until)
+        batt_avg = -1; batt_ms = 0; batt_fake = -1; page = PG_VCO1; hb_module.draw(1); memcpy(was, fb, sizeof was);
+        BT(3); CHECK(!memcmp(was, fb, sizeof was) && !SAID, "no reading: no symbol and no warning");
+        batt_fake = 620; BT(1); CHECK(batt_lvl == 3 && memcmp(was, fb, sizeof was), "full: 3 bars, at once");
+        snprintf(path, sizeof path, "%s/batt3.ppm", argv[2]); ppm(path);
+        batt_fake = BATT_T[0] - 60; BT(1); CHECK(batt_lvl == 3 && !SAID, "a second's dip (a loud chord) changes nothing");
+        batt_fake = BATT_T[1] + 8; BT(60); CHECK(batt_lvl == 2, "2 bars (%d)", batt_lvl);
+        batt_fake = BATT_T[0] + 8; BT(60); CHECK(batt_lvl == 1 && !SAID, "1 bar (%d)", batt_lvl);
+        snprintf(path, sizeof path, "%s/batt1.ppm", argv[2]); ppm(path);
+        { int ch = 0, l = batt_lvl; for (int i = 0; i < 240; i++) { batt_fake = BATT_T[0] + (i / 8 % 2 ? 2 : -1); run_ms(250); hb_module.draw(0); ch += l != batt_lvl; l = batt_lvl; }
+          CHECK(ch <= 1, "wavering at a step: %d change", ch); }
+        batt_fake = BATT_T[0] - 12; warned = 0;
+        for (int i = 0, on_ = 0; i < 190 * 4; i++) { run_ms(250); hb_module.draw(0); int n = SAID; warned += n && !on_; on_ = n; if (warned == 2 && n) { snprintf(path, sizeof path, "%s/batt0.ppm", argv[2]); ppm(path); } }
+        CHECK(batt_lvl == 0 && warned >= 2 && warned <= 4, "low: said %d times in 190 s", warned);
+        batt_fake = 640; BT(60); CHECK(batt_lvl == 3 && !SAID, "charged: the symbol full, no warning");
+        memcpy(was, fb, sizeof was); hb_module.draw(1); CHECK(!memcmp(was, fb, sizeof was), "the same drawn anew");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "onset")) {     /* onset NAME OUT [MIDI note]: 12 notes, dry, for a look at how they start */
+        int k = argc > 4 ? atoi(argv[4]) : 36;
+        patch_load(pn(argv[2])); jp_p[P_DLYSEND] = 0; jp_p[P_REVSEND] = argc > 5 ? (uint8_t)atoi(argv[5]) : 0;
+        if (argc > 6) jp_p[P_ENVMOD] = (uint8_t)atoi(argv[6]);
+        run_ms(100);
+        for (int i = 0; i < 12; i++) { on(k, 100); run_ms(250); off(k); run_ms(350); }
+        wav_write(argv[3]);
+        return 0;
+    } else if (!strcmp(argv[1], "dlydemo")) {   /* dlydemo OUT_ARP OUT_LEAD SCREEN: each first without the delay, then with it */
+        static const int CH[4][3] = {{57, 60, 64}, {53, 57, 60}, {55, 60, 64}, {55, 59, 62}};
+        static const int ML[14][2] = {{76, 3}, {74, 1}, {72, 2}, {69, 6}, {0, 4}, {72, 2}, {74, 2}, {76, 3}, {79, 1}, {74, 6}, {0, 4}, {71, 2}, {72, 4}, {0, 8}};
+        int s16 = 60000 / 110 / 4;
+        jp_g[G_TEMPO] = 70;
+        for (int w = 0; w < 3; w++) {           /* dry, centre, ping-pong */
+            patch_load(pn("ARP PLUCK")); if (!w) jp_p[P_DLYSEND] = 0; jp_g[G_DLYMODE] = w == 2; jp_arp_on = 1; jp_g[G_ARPRANGE] = 1; jp_g[G_ARPMODE] = AR_UPDOWN;
+            for (int c = 0; c < 4; c++) { for (int k = 0; k < 3; k++) on(CH[c][k], 100); run_ms(s16 * 8); for (int k = 0; k < 3; k++) off(CH[c][k]); }
+            jp_arp_on = 0; run_ms(w ? 2600 : 1200);
+        }
+        wav_write(argv[2]); wav_n = 0;
+        for (int w = 0; w < 3; w++) {
+            patch_load(pn("SQUARE LEAD")); if (!w) jp_p[P_DLYSEND] = 0; jp_g[G_DLYMODE] = w == 2; jp_g[G_DLYTIME] = 6;
+            for (int i = 0; i < 14; i++) { if (ML[i][0]) on(ML[i][0], 100); run_ms(s16 * ML[i][1] - 30); if (ML[i][0]) off(ML[i][0]); run_ms(30); }
+        }
+        wav_write(argv[3]);
+        patch_load(pn("SQUARE LEAD")); page = PG_DELAY; hb_module.draw(1); ppm(argv[4]);
+        return 0;
+    } else if (!strcmp(argv[1], "delay")) {     /* the delay: in time, its sides, stable, silent when off, and the
+                                                 * sounds and settings from before it */
+        int fails = 0;
+        static const float B[8] = {0.125f, 0.25f, 1.0f / 3, 0.375f, 0.5f, 2.0f / 3, 0.75f, 1.0f};
+        CHECK(sizeof(jp_settings_prev_t) == 236 && sizeof(jp_settings_80_t) == 236 && sizeof(jp_settings_lc_t) == 240
+              && sizeof(jp_settings_t) == 240 && sizeof(jp_patch_t) == 62, "the records' sizes");
+        jp_g[G_REVTYPE] = RV_OFF; jp_g[G_TEMPO] = 80; jp_g[G_DLYFB] = 100;   /* 120 BPM */
+        for (int m = 0; m < 2; m++)
+            for (int t = 0; t < 8; t++) {       /* one click straight into it: where do the echoes land? */
+                static float l[256], r[256]; int at[2] = {-1, -1}; float pk[2] = {0, 0}, want = B[t] * 0.5f * 44100.0f;
+                jp_p[P_DLYSEND] = 127; jp_g[G_DLYMODE] = (uint8_t)m; jp_g[G_DLYTIME] = (uint8_t)t;
+                memset(dl_line, 0, sizeof dl_line); dl_still = DL_LN; dl_send = 1.0f;
+                for (int b = 0; b < (int)(want * 1.4f) / 256; b++) {
+                    memset(l, 0, sizeof l); memset(r, 0, sizeof r); if (!b) l[0] = l[1] = r[0] = r[1] = 1.0f;
+                    delay(l, r, 256);
+                    for (int i = 0; i < 256; i++) if (b * 256 + i > 100) {
+                        if (fabsf(l[i]) > pk[0]) { pk[0] = fabsf(l[i]); at[0] = b * 256 + i; }
+                        if (fabsf(r[i]) > pk[1]) { pk[1] = fabsf(r[i]); at[1] = b * 256 + i; } }
+                }
+                CHECK(fabsf((float)at[0] - want) < 60 && (m ? pk[1] < 1e-4f : pk[1] == pk[0]), "%s %s at 120: %.1f ms (%.1f)",
+                      N_DLM[m], N_DLT[t], at[0] / 44.1, want / 44.1);
+            }
+        jp_g[G_TEMPO] = 0; jp_g[G_DLYTIME] = 7; CHECK(dl_time() == 16537 && dl_time() < DL_LN / 2, "1/4 at 40 BPM: halved to fit (%u)", dl_time());
+        jp_g[G_TEMPO] = 80; CHECK(dl_time() == 11025, "1/4 at 120: whole");
+        jp_g[G_DLYTIME] = 6; jp_g[G_DLYFB] = 60; jp_g[G_DLYMODE] = DL_PONG;
+        for (int a = 0; a < 2; a++) {           /* a pluck, how loud after it; and the work stops when the line is empty */
+            patch_load(pn("ARP PLUCK")); jp_p[P_DLYSEND] = a ? 90 : 0; run_ms(6000);
+            on(60, 110); run_ms(60); off(60); run_ms(290);
+            size_t s0 = wav_n; run_ms(1200); double e = 0; for (size_t i = s0; i < wav_n; i++) e += (double)wav[i] * wav[i];
+            e = sqrt(e / (double)(wav_n - s0));
+            CHECK(a ? e > 100 : e < 2, "AMOUNT %d: %.1f after a pluck", a ? 90 : 0, e);
+        }
+        jp_p[P_DLYSEND] = 0; run_ms(20000); { uint32_t w = dl_w; run_ms(200); CHECK(w == dl_w && dl_still == DL_LN, "AMOUNT 0 and rung out: at rest"); }
+        patch_load(pn("SPACE STRING")); jp_p[P_DLYSEND] = 127; jp_p[P_REVSEND] = 127; jp_g[G_DLYFB] = 127; jp_g[G_REVTYPE] = RV_HALL; jp_g[G_REVTIME] = 100;
+        for (int m = 0; m < 2; m++) {
+            jp_g[G_DLYMODE] = (uint8_t)m; jp_g[G_DLYTIME] = 0;
+            on(48, 127); on(55, 127); on(60, 127); on(64, 127); run_ms(20000); peak = 0; run_ms(2000);
+            CHECK(peak < 32767.0f, "%s, all up, 20 s of a chord: no runaway (%.0f)", N_DLM[m], peak);
+            for (int i = 0; i < 8; i++) { jp_g[G_DLYTIME] = (uint8_t)i; run_ms(30 + 20 * i); }
+            off(48); off(55); off(60); off(64); run_ms(60000); peak = 0; run_ms(1000);
+            CHECK(peak < 50.0f, "and it dies away (%.0f)", peak);
+        }
+        {   /* a click when TIME moves? a held sine-ish tone: the largest step between samples, still and while turning */
+            float st[2] = {0, 0};
+            patch_load(pn("FLUTE")); jp_p[P_DLYSEND] = 100; jp_p[P_REVSEND] = 0; jp_g[G_DLYFB] = 60; jp_g[G_DLYMODE] = DL_CENTER; jp_g[G_DLYTIME] = 4;
+            on(60, 100); run_ms(3000);
+            for (int k = 0; k < 2; k++) {
+                size_t s0 = wav_n; for (int i = 0; i < 16; i++) { if (k) jp_g[G_DLYTIME] = (uint8_t)(i % 8); run_ms(120); }
+                for (size_t i = s0 + 4; i < wav_n; i++) { float d = fabsf((float)wav[i] - 2.0f * wav[i - 2] + wav[i - 4]); if (d > st[k]) st[k] = d; }   /* the sharpest corner: a click is one, a louder tone hardly */
+            }
+            CHECK(st[1] < st[0] * 1.6f, "turning TIME: no click (sharpest corner %.0f, still %.0f)", st[1], st[0]);
+            off(60); run_ms(500);
+        }
+        {   /* a 16 kHz tone in: its fold at 6050 Hz, in dB under it */
+            static float l[256], r[256]; double ph = 0, c = 0, d = 0, w = 6.283185307 * 6050.0 / 44100.0; int k = 0;
+            jp_p[P_DLYSEND] = 127; jp_g[G_DLYFB] = 0; jp_g[G_DLYMODE] = DL_CENTER; jp_g[G_DLYTIME] = 4;
+            for (int b = 0; b < 600; b++) {
+                float dry[256]; for (int i = 0; i < 256; i++) { ph += 6.283185307 * 16000.0 / 44100.0; l[i] = r[i] = dry[i] = 0.3f * (float)sin(ph); }
+                delay(l, r, 256);
+                if (b >= 300) for (int i = 0; i < 256; i++, k++) { c += (l[i] - dry[i]) * cos(w * k); d += (l[i] - dry[i]) * sin(w * k); }
+            }
+            float db = 20.0f * log10f((float)(2.0 * sqrt(c * c + d * d) / k / 0.3) + 1e-9f);
+            CHECK(db < -50.0f, "overtones do not fold back as false tones (%.0f dB)", db);
+            jp_g[G_DLYFB] = 60; run_ms(3000);
+        }
+        hb_module.midi(0xB0, 94, 127); CHECK(jp_p[P_DLYSEND] == 127, "CC 94: the amount");
+        page = PG_CHORUS; hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); CHECK(page == PG_DELAY, "FX after CHORUS: DELAY");
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); CHECK(page == PG_REVERB, "then REVERB");
+        jp_ext = 1; dl_bpm = 0.0f; jp_ext_bpm = 100.0f; jp_g[G_DLYTIME] = 7; CHECK(dl_time() == 13230, "a MIDI clock's tempo"); jp_ext = 0;
+        {   /* a clock as it comes from a synth, a tick late by up to 1, 3 and 5 blocks (6, 17, 29 ms: a cable, USB, Bluetooth): the echoes keep their time; then another tempo */
+            static const int J[3] = {1, 3, 5};
+            patch_load(pn("ARP PLUCK")); jp_p[P_DLYSEND] = 100; jp_g[G_DLYTIME] = 6;
+            for (int j = 0; j < 3; j++) {
+                double next = 0, per = 918.75; uint32_t fr = 0, was = 0; int pend = 0, moved = 0, wait = 0;
+                run_ms(800); hb_module.draw(0); srand(7);
+                for (int b = 0; b < 172 * 18; b++) {
+                    if (b == 172 * 10) { moved = 0; per = 918.75 * 120 / 90; }
+                    while (next <= fr) { pend++; next += per; }
+                    if (--wait <= 0) { wait = 1 + rand() % J[j]; while (pend) { hb_module.midi(0xF8, 0, 0); pend--; } }
+                    block(); fr += 256; if (b > 172 * 4 && dl_new != was) moved++; was = dl_new;
+                    if (b == 172 * 10 - 1) CHECK(moved <= 1 && fabsf((float)dl_new - 8268.75f) < (j == 2 ? 420 : 90), "MIDI clock, 120 BPM, ticks up to %d blocks late: the echo stays (%d moves, %u)", J[j], moved, dl_new);
+                }
+                CHECK(moved >= 1 && moved <= 4 && fabsf((float)dl_new - 11025.0f) < (j == 2 ? 560 : 120), "then 90 BPM: it follows (%d moves, %u)", moved, dl_new);
+            }
+            run_ms(1000); hb_module.draw(0); CHECK(!jp_ext, "no clock: TEMPO again");
+        }
+        /* the banks from the version before: every slot stays, untouched factory sounds take the list's delay */
+        {
+            static struct { uint32_t magic; uint8_t p[128][61]; } b;
+            for (int bk = 0; bk < 2; bk++) {
+                b.magic = 0x4A50424Eu;
+                for (int i = 0; i < 128; i++) {
+                    int n = bk * 128 + i; jp_patch_t q;
+                    if (n < 80) q = OLD80[n]; else user_patch(&q, (uint32_t)n);
+                    if (n == 68) q.p[P_CUTOFF] = 7;
+                    if (n == 90 || n == 200) { q.p[P_CUTOFF] = 9; memcpy(q.name, "MINE\0\0\0\0\0\0\0", 12); }
+                    memcpy(b.p[i], q.p, 49); memcpy(b.p[i] + 49, q.name, 12);
+                }
+                memcpy(fbank[bk], &b, sizeof b); fbank_len[bk] = (int32_t)sizeof b;
+            }
+            hb_module.init(&HOST);
+            int same = 1; for (uint32_t i = 0; i < JP_FACTORY; i++) if (i != 68 && memcmp(&lib[i], &FACTORY[i], sizeof(jp_patch_t))) same = 0;
+            CHECK(same && lib[69].p[P_DLYSEND] > 0, "banks before DELAY: the factory sounds, with their delay (%u)", lib[69].p[P_DLYSEND]);
+            CHECK(lib[68].p[P_CUTOFF] == 7 && lib[68].p[P_DLYSEND] == 0, "an edited one where it was, no delay");
+            CHECK(lib[90].p[P_CUTOFF] == 9 && lib[200].p[P_CUTOFF] == 9 && !memcmp(lib[200].name, "MINE", 5) && slot_free(255), "the user's own too");
+            patch_load(200); fbank_writes[0] = fbank_writes[1] = 0;
+            hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+            CHECK(fbank_writes[0] == 1 && fbank_writes[1] == 1, "the first save writes both banks anew");
+            hb_module.init(&HOST); CHECK(!lib_old && lib[68].p[P_CUTOFF] == 7 && lib[200].p[P_CUTOFF] == 9, "and they come back");
+            fbank_len[0] = fbank_len[1] = -1;
+        }
+        {   /* a bank of this version saved before ITALO BASS was corrected: the corrected one; an edited one stays */
+            static struct { uint32_t magic; jp_patch_t p[128]; } b; static const uint8_t IT[NP] = {1,2,0,0,1,1,65,0,0,0,1,0,110,110,0,127,58,50,0,70,0,0,80,50,0,50,0,36,0,60,70,30,64,0,0,0,0,80,64,70,40,0,0,50,1,0,2,50,0,0};
+            hb_module.init(&HOST); b.magic = LIB_MAGIC; for (int i = 0; i < 128; i++) b.p[i] = lib[i];
+            memcpy(b.p[77].p, IT, NP); memcpy(b.p[57].p, FACTORY[57].p, NP); b.p[57].p[P_CUTOFF] = 9;
+            memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
+            CHECK(!memcmp(&lib[77], &FACTORY[77], sizeof(jp_patch_t)) && lib[77].p[P_D1] != IT[P_D1] && lib[57].p[P_CUTOFF] == 9, "a saved ITALO BASS: corrected; an edited lead: kept");
+            {   /* one saved before the VELOCITY was raised follows, with its own reverb; an edited one stays */
+                static const uint8_t ES[NP] = {1, 3, 0, 0, 1, 7, 64, 1, 0, 0, 1, 0, 59, 102, 13, 113, 103, 84, 0, 24, 2, 0, 64, 0, 0, 107, 0, 90, 13, 90, 112, 84, 64, 0, 0, 0, 0, 80, 64, 70, 30, 0, 0, 50, 0, 0, 2, 50, 77, 5};
+                hb_module.init(&HOST); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
+                memcpy(b.p[0].p, ES, NP); memcpy(b.p[1].p, ES, NP); memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
+                CHECK(lib[0].p[P_VCAVEL] == FACTORY[0].p[P_VCAVEL] && lib[0].p[P_VCAVEL] != 30 && lib[0].p[P_REVSEND] == 77 && lib[0].p[P_DLYSEND] == 5 && !memcmp(lib[1].p, ES, NP), "a saved NEG SYNC gets the new velocity and keeps its reverb; an edited sound: kept");
+            }
+            {   /* 1.0's UNISON sounds, saved untouched: the new level, their own delay; an edited one stays */
+                hb_module.init(&HOST); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
+                b.p[62].p[P_ASSIGN] = b.p[79].p[P_ASSIGN] = AS_SOLO; b.p[62].p[P_DLYSEND] = 7;
+                b.p[3].p[P_LEVEL] = b.p[56].p[P_LEVEL] = 80; b.p[56].p[P_DLYSEND] = 9;
+                memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
+                CHECK(lib[3].p[P_LEVEL] == FACTORY[3].p[P_LEVEL] && lib[56].p[P_LEVEL] == FACTORY[56].p[P_LEVEL] && lib[56].p[P_LEVEL] != 80 && lib[56].p[P_DLYSEND] == 9, "1.0's saved UNISON LEAD: the new level, its own delay");
+                CHECK(lib[62].p[P_ASSIGN] == AS_SOLO_TR && lib[62].p[P_DLYSEND] == 7 && lib[79].p[P_ASSIGN] == AS_SOLO_TR, "1.0's saved ACID URANUS and POP SAW LEAD: SOLO TR");
+                /* a library from before 81 was filled: the new sounds come in where nothing was, and only there */
+                for (int i = 80; i < 128; i++) user_patch(&b.p[i], (uint32_t)i);
+                b.p[81] = FACTORY[10]; memcpy(b.p[81].name, "MY OWN\0\0\0\0\0", 12); b.p[82].p[P_CUTOFF] = 33;
+                jp_patch_t mine[128]; memcpy(mine, b.p, sizeof mine); memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                CHECK(!memcmp(&lib[80], &FACTORY[80], sizeof lib[0]) && !memcmp(&lib[81], &mine[81], sizeof lib[0]) && !memcmp(&lib[82], &mine[82], sizeof lib[0])
+                      && !memcmp(&lib[83], &mine[83], 45 * sizeof lib[0]), "a saved library: EYES BASS into the free 81, the user's own 82 and 83 kept, 84.. untouched");
+                {   /* the two sounds only a test build had: free again, but not one that was changed */
+                    static const jp_patch_t HIT = {{1, 2, 0, 0, 1, 3, 69, 0, 0, 0, 1, 0, 85, 85, 26, 127, 62, 6, 0, 39, 0, 0, 80, 70, 22, 80, 33, 36, 36, 88, 37, 61, 19, 0, 0, 0, 0, 80, 64, 70, 60, 0, 0, 127, 0, 0, 2, 50, 0, 0}, "EYES HIT"}, BLIP = {{0, 3, 0, 100, 0, 4, 99, 0, 0, 0, 1, 0, 100, 56, 0, 127, 54, 50, 0, 50, 0, 0, 90, 50, 0, 74, 0, 64, 0, 74, 0, 50, 64, 0, 0, 0, 0, 80, 64, 60, 55, 0, 0, 50, 0, 0, 2, 50, 26, 0}, "EYES BLIP"};
+                    b.p[81] = HIT; b.p[82] = BLIP; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                    CHECK(slot_free(81) && slot_free(82), "a test build's EYES HIT and EYES BLIP: gone");
+                    b.p[81].p[P_CUTOFF] = 5; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                    CHECK(lib[81].p[P_CUTOFF] == 5 && slot_free(82), "a changed one: kept");
+                }
+                b.p[56].p[P_CUTOFF] = 9; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                CHECK(lib[56].p[P_LEVEL] == 80 && lib[56].p[P_CUTOFF] == 9, "an edited one: kept");
+            }
+            fbank_len[0] = -1; hb_module.init(&HOST);
+        }
+        {   /* quick low notes start clean and alike */
+            float hi = 0;                       /* the steepest step in a note's first 2 ms, from its first sample */
+            patch_load(pn("SUB BASS")); jp_g[G_REVTYPE] = RV_OFF; run_ms(3000);
+            for (int i = 0; i < 8; i++) {
+                size_t a = wav_n; on(36, 100); run_ms(30); while (a < wav_n && !wav[a] && !wav[a + 1]) a += 2;
+                for (size_t k = a + 2; k < a + 176; k += 2) { float d = (float)abs(wav[k] - wav[k - 2]); if (d > hi) hi = d; }
+                off(36); run_ms(900 + 37 * i);
+            }
+            CHECK(hi < 150, "a bass note starts without a click (steepest step %.0f)", hi);
+            jp_p[P_ASSIGN] = AS_UNISON; run_ms(3000);
+            { size_t a = wav_n; on(36, 100); run_ms(30); while (a < wav_n && !wav[a] && !wav[a + 1]) a += 2;
+              hi = 0; for (size_t k = a + 2; k < a + 176; k += 2) { float d = (float)abs(wav[k] - wav[k - 2]); if (d > hi) hi = d; } off(36); run_ms(3000); }
+            CHECK(hi < 450, "nor in UNISON (steepest step %.0f)", hi);
+        }
+        {
+            static jp_settings_lc_t o;
+            hb_module.init(&HOST);
+            o.magic = 0x4A50383Fu; for (int i = 0; i < 30; i++) o.g[i] = jp_g[i];
+            o.g[G_TEMPO] = 77; o.g[G_LOWC] = 66; o.cur = 200; o.octave = 1; o.page = 20; o.seq[5] = 41; o.seq2[15] = 42; o.pat[7][8] = 0xA5C3; o.pat[0][0] = 0x1234; o.dk[2][7] = 33; o.dk[0][0] = 11;
+            memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o;
+            jp_g[G_DLYFB] = 1; hb_module.init(&HOST);
+            CHECK(jp_g[G_TEMPO] == 77 && jp_g[G_LOWC] == 66 && cur == 200 && octave == 1 && page == 20 && jp_seq[5] == 41 && jp_seq2[15] == 42
+                  && jp_pat[7][8] == 0xA5C3 && jp_pat[0][0] == 0x1234 && jp_dk[2][7] == 33 && jp_dk[0][0] == 11, "the settings before DELAY: all kept");
+            CHECK(jp_g[G_DLYTIME] == 6 && jp_g[G_DLYFB] == 70 && jp_g[G_DLYMODE] == DL_PONG, "and the delay at its defaults");
+            settings_build(&set_now); memcpy(ld_buf, &set_now, sizeof set_now); ld_len = (int32_t)sizeof set_now;
+            jp_g[G_TEMPO] = 1; hb_module.init(&HOST); CHECK(jp_g[G_TEMPO] == 77 && jp_pat[7][8] == 0xA5C3 && jp_dk[2][7] == 33 && cur == 200, "the new record, there and back");
+            ld_len = -1;
+        }
+        printf("%s\n", fails ? "DELAY TESTS FAILED" : "all delay tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "voices")) {    /* 16 voices: a 16-note chord, split 8 + 8, DUO / TRIO, unison level */
+        int fails = 0;
+        patch_load(pn("SPACE STRING"));                         /* SPACE STRING (62) */
+        jp_g[G_VOICES] = VO_16;
+        for (int k = 0; k < 16; k++) on(40 + k * 3, 100);
+        run_ms(300); hb_module.draw(0);
+        CHECK(jp_active == 16 && jp_nv_now == 16, "16 keys: %u of %u voices sound", jp_active, jp_nv_now);
+        for (int k = 0; k < 16; k++) off(40 + k * 3);
+        run_ms(3000);
+        jp_g[G_KEYMODE] = KM_SPLIT; jp_g[G_SPLIT] = 60; jp_g[G_LOWER] = (uint8_t)pn("BASS EIGHT"); run_ms(50);
+        for (int k = 0; k < 8; k++) { on(36 + k, 100); on(64 + k, 100); }
+        run_ms(300); hb_module.draw(0);
+        CHECK(LA[0].nv == 8 && LA[1].nv == 8 && jp_active == 16, "split: %u + %u voices, %u sound", LA[0].nv, LA[1].nv, jp_active);
+        for (int k = 0; k < 8; k++) { off(36 + k); off(64 + k); }
+        jp_g[G_KEYMODE] = KM_WHOLE; run_ms(3000);
+        jp_p[P_ASSIGN] = AS_POLY1; jp_p[P_VDEPTH] = 127; jp_p[P_R2] = 0; run_ms(3000);   /* a short release: earlier notes gone */
+        on(60, 100); run_ms(100); hb_module.draw(0);
+        CHECK(jp_active == 3, "VOICE DEPTH full, 16 voices: a key plays %u (TRIO)", jp_active);
+        off(60); run_ms(3000);
+        jp_g[G_VOICES] = VO_8; run_ms(50); on(60, 100); run_ms(100); hb_module.draw(0);
+        CHECK(jp_active == 2, "VOICE DEPTH full, 8 voices: a key plays %u (DUO)", jp_active);
+        off(60); run_ms(3000);
+        /* unison loudness: 8 vs 16 voices */
+        { double r[2]; for (int t = 0; t < 2; t++) {
+            jp_g[G_VOICES] = t ? VO_16 : VO_8; jp_p[P_ASSIGN] = AS_UNISON; jp_p[P_VDEPTH] = 60; run_ms(50);
+            on(48, 100); run_ms(200); double acc = 0; long n = 0;
+            for (int b = 0; b < 100; b++) { int32_t o[512]; memset(o, 0, sizeof o); hb_module.render(o, 256); now_ms += 6;
+                for (int i = 0; i < 512; i++) { acc += (double)o[i] * o[i]; n++; } }
+            r[t] = __builtin_sqrt(acc / n); off(48); run_ms(3000); }
+          CHECK(r[1] / r[0] > 0.8 && r[1] / r[0] < 1.5, "unison 16 vs 8 voices: %.2fx as loud", r[1] / r[0]); }
+        /* SOLO / UNISON: keys that overlap play legato; SOLO TR / UNI TR give each its own attack, but not the way back */
+        { static const uint8_t MD[4] = {AS_SOLO, AS_SOLO_TR, AS_UNISON, AS_UNI_TR};
+          for (int m = 0; m < 4; m++) for (int po = 0; po < 2; po++) {
+            patch_load(pn("SQUARE LEAD")); jp_g[G_VOICES] = VO_16; jp_p[P_ASSIGN] = MD[m]; jp_p[P_PORTA] = (uint8_t)(po ? 80 : 0); jp_p[P_S1] = 0; jp_p[P_D1] = 60; run_ms(600);
+            #define E1_MAX(ms) ({ float h_ = 0; for (int i_ = 0; i_ < (ms) / 3; i_++) { run_ms(3); if (jv[LA[0].vl[0]].e1 > h_) h_ = jv[LA[0].vl[0]].e1; } h_; })
+            on(60, 100); run_ms(900); float before = jv[LA[0].vl[0]].e1; on(67, 100); float p0 = jv[LA[0].vl[0]].pitch, hit = E1_MAX(60); float p1 = jv[LA[0].vl[0]].pitch;
+            run_ms(900); off(67); float back = E1_MAX(60); run_ms(900); int nt = jv[LA[0].vl[0]].note; off(60); run_ms(900);
+            CHECK(before < 0.1f && (m & 1 ? hit > 0.2f : hit < 0.1f) && back < 0.1f && nt == 60 && LA[0].nstack == 0 && (po ? p1 > p0 && p1 < 67.0f && p0 < 61.0f : p1 == 67.0f),
+                  "%s, PORTA %d: second key's envelope %.2f, back to the first %.2f, pitch %.1f > %.1f", N_AS[MD[m]], po * 80, hit, back, p0, p1);
+          } }
+        /* LFO KEY: another filter with every key, still while it is held; the wheel's vibrato goes on */
+        { patch_load(pn("EYES BASS")); jp_g[G_VOICES] = VO_16; run_ms(300); float lo = 9, hi = -9; int same = 1, held = 1;
+          CHECK(jp_p[P_LFOWAVE] == LW_KEY, "EYES BASS uses KEY");
+          for (int k = 0; k < 24; k++) { on(49, 100); run_ms(20); int vi = -1; for (int i = 0; i < (int)JP_NV; i++) if (jv[i].gate && jv[i].note == 49) vi = i;
+              float a = vi < 0 ? 99 : jv[vi].krnd; static float was; run_ms(150); if (vi < 0 || jv[vi].krnd != a) held = 0; if (k && a != was) same = 0; was = a; if (a < lo) lo = a; if (a > hi) hi = a; off(49); run_ms(60); }
+          CHECK(!same && held && lo < -0.5f && hi > 0.5f && lo >= -1.0f && hi <= 1.0f, "KEY: %.2f..%.2f, held through a note", lo, hi); }
+        /* unison against one poly voice: about as loud as SOLO (+6 dB), whatever the detune and the number of voices */
+        { static const char *const NM[3] = {"ITALO BASS", "TWIN SAW", "SQUARE LEAD"}; static const int DP[3] = {0, 5, 60};
+          for (int s = 0; s < 3; s++) for (int vo = VO_8; vo <= VO_16; vo += 2) for (int d = 0; d < 4; d++) {
+            static double poly; double acc = 0;
+            patch_load(pn(NM[s])); jp_g[G_VOICES] = (uint8_t)vo; jp_p[P_CHMODE] = CH_OFF; jp_p[P_REVSEND] = jp_p[P_DLYSEND] = 0; jp_p[P_R2] = 0;
+            jp_p[P_ASSIGN] = d ? AS_UNISON : AS_POLY1; jp_p[P_VDEPTH] = (uint8_t)(d ? DP[d - 1] : 0); run_ms(400);
+            for (int k = 0; k < 6; k++) { on(45 + 2 * k, 100);
+                for (int b = 0; b < 60; b++) { int32_t o[512]; memset(o, 0, sizeof o); hb_module.render(o, 256); now_ms += 6;
+                    for (int i = 0; i < 512; i++) acc += (double)o[i] * o[i]; }
+                off(45 + 2 * k); run_ms(150); }
+            acc = __builtin_sqrt(acc);
+            if (!d) poly = acc;
+            else CHECK(acc / poly > 1.5 && acc / poly < 2.8, "%s, %d voices, depth %d: unison %.2fx a poly voice", NM[s], vo == VO_8 ? 8 : 16, DP[d - 1], acc / poly);
+          } }
+        printf("%s\n", fails ? "VOICE TESTS FAILED" : "all voice tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "editor")) {    /* the web editor: the sound's name in, SAVE's slot, the chosen sound out */
+        int fails = 0;
+        #define EDCC(v) hb_module.midi(0xB0, 119, (uint32_t)(v))
+        #define EDNAME(s, end) do { EDCC(0); for (const char *c_ = (s); *c_; c_++) EDCC(*c_); EDCC(end); } while (0)
+        #define EDVALS(P) do { for (uint32_t i_ = 0; i_ < NP; i_++) hb_module.midi(0xB0, P_CC[i_], (uint32_t)(P)[i_] * 127u / knob_of(i_)->max); } while (0)
+        uint8_t v[NP];
+        run_ms(100); patch_load(48); out_ln = 0;
+        for (int i = 0; i < 100; i++) { run_ms(18); hb_module.draw(0); }
+        CHECK(out_ln == 0, "no editor there: nothing is sent (%u)", out_ln);
+        for (uint32_t i = 0; i < JP_FACTORY; i += 7) {
+            patch_load(2); EDVALS(FACTORY[i].p); EDNAME(FACTORY[i].name, 1);
+            if (cur != i || edited || ed_named || memcmp((const void *)jp_p, FACTORY[i].p, NP)) CHECK(0, "factory %u from the editor -> slot %u", i, cur);
+        }
+        CHECK(1, "a factory sound from the editor: its own slot is chosen");
+        patch_load(48); memcpy(v, (const void *)jp_p, NP); v[P_CUTOFF] ^= 5; EDVALS(v); EDNAME("My Own 1", 1);
+        CHECK(!strcmp(name_now(), "MY OWN 1") && ed_new && edited && cur == 48, "a sound of its own: '%s'", name_now());
+        bad_text = 0; hb_module.draw(1); CHECK(!bad_text, "and it draws");
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+        CHECK(save_to == JP_FACTORY, "SAVE starts at the first free slot (%u)", save_to + 1u);
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+        CHECK(cur == JP_FACTORY && !strcmp(lib[cur].name, "MY OWN 1") && !memcmp(lib[cur].p, v, NP) && !ed_named && !edited, "saved there with its name");
+        CHECK(!memcmp(&lib[48], &FACTORY[48], sizeof lib[48]), "slot 49 is as it was");
+        patch_load(3); v[P_RES] ^= 3; EDVALS(v); EDNAME("MY OWN 1", 1); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+        CHECK(save_to == JP_FACTORY, "changed and sent again: back to its slot (%u)", save_to + 1u);
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_HOME, 0);
+        patch_load(JP_FACTORY); EDNAME("NEWNAME", 5); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+        CHECK(!ed_new && save_to == JP_FACTORY && !strcmp(name_now(), "NEWNAME"), "only renamed: the same slot");
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); CHECK(!strcmp(lib[JP_FACTORY].name, "NEWNAME"), "and saved: '%s'", lib[JP_FACTORY].name);
+        patch_load(5); CHECK(!strcmp(name_now(), FACTORY[5].name), "another slot: its own name again");
+        EDCC(65); EDCC(1); EDCC(5); EDCC(0); EDCC(1); CHECK(!ed_named, "stray values name nothing");
+        EDNAME("ABCDEFGHIJKLMNOP", 1); CHECK(!strncmp(ed_name, "ABCDEFGHIJKL", 12), "a long name: 12 letters"); hb_module.draw(1);
+        EDCC(3); out_ln = 0; for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); }
+        CHECK(out_ln == 0, "the editor's own sound is not sent back (%u)", out_ln);
+        for (uint32_t s = 0; s < JP_FACTORY; s++) {
+            char nm[13] = ""; uint32_t n = 0, ok = 1;
+            EDCC(3); out_ln = 0; hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); run_ms(400);
+            for (int i = 0; i < 10; i++) { uint32_t b = out_ln; run_ms(18); hb_module.draw(0); if (out_ln - b > 9u) ok = 0; }
+            if (out_log[0][0] != 119 || out_log[0][1] != 2 || out_log[out_ln - 1][1] != 1) ok = 0;
+            for (uint32_t i = 1; i <= NP; i++) if (out_log[i][0] != P_CC[i - 1] || (out_log[i][1] * knob_of(i - 1)->max * 2u + 127u) / 254u != lib[cur].p[i - 1]) ok = 0;
+            for (uint32_t i = NP + 2; i < out_ln - 1 && n < 12; i++) nm[n++] = (char)out_log[i][1];
+            if (!ok || strncmp(nm, lib[cur].name, 12)) CHECK(0, "slot %u to the editor: '%s'", cur + 1u, nm);
+        }
+        CHECK(1, "PRESETS: every sound goes to the editor whole, a few messages at a time");
+        run_ms(6000); hb_module.draw(0); patch_load(9); out_ln = 0; for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); }
+        CHECK(out_ln == 0, "the editor is gone: silent again");
+        EDCC(3); for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); } CHECK(out_ln > NP, "and back: it hears what was chosen meanwhile");
+        printf("%s\n", fails ? "EDITOR TESTS FAILED" : "all editor tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "midi")) {      /* MIDI clock, CC in and out, the knobs' glide */
+        int fails = 0;
+        for (uint32_t i = 0; i < JP_FACTORY; i++) {     /* every factory name draws whole, the 12-letter ones too */
+            patch_load(i); page = PG_VCO1; bad_text = 0; hb_module.draw(1);
+            if (bad_text) CHECK(0, "sound %u (%.12s) draws a character outside the font", i + 1u, FACTORY[i].name);
+        }
+        CHECK(1, "all factory names draw within the font");
+        patch_load(pn("BASS EIGHT"));
+        for (int i = 0; i < 16; i++) { jp_seq[i] = (uint8_t)(48 + (i & 3)); jp_seq2[i] = SEQ_REST; }
+        jp_g[G_SEQLEN] = 15; jp_g[G_PLAYMODE] = PM_SEQ; jp_g[G_SWING] = 0; jp_g[G_TEMPO] = 0;   /* TEMPO 40: not followed */
+        hb_module.midi(0xFA, 0, 0);
+        uint8_t st0 = ck_step;
+        clock_ticks(192, 100.0);                /* 100 BPM: 192 ticks = 32 sixteenths */
+        CHECK(jp_ext == 1, "clock seen: EXT");
+        CHECK((uint8_t)(ck_step - st0) >= 31 && (uint8_t)(ck_step - st0) <= 33, "32 sixteenths from 192 ticks (%u)", (uint8_t)(ck_step - st0));
+        CHECK(jp_ext_bpm > 97.0f && jp_ext_bpm < 103.0f, "tempo measured %.1f BPM", jp_ext_bpm);
+        { char b[24]; val_text(&PAGES[PG_ARP].k[2], jp_g[G_TEMPO], b); CHECK(!strncmp(b, "EXT", 3), "TEMPO shows '%s'", b); }
+        hb_module.midi(0xFC, 0, 0); run_ms(700); hb_module.draw(0);
+        CHECK(jp_seq_play == 0 && jp_ext == 0, "STOP, then no clock: internal again");
+        jp_g[G_SWING] = 127; hb_module.midi(0xFA, 0, 0); st0 = 0;   /* START: from step 0 */
+        clock_ticks(96, 100.0);
+        CHECK((uint8_t)(ck_step - st0) >= 15 && (uint8_t)(ck_step - st0) <= 17, "swung: still 16 sixteenths in 96 ticks (%u)", (uint8_t)(ck_step - st0));
+        hb_module.midi(0xFC, 0, 0); run_ms(700); hb_module.draw(0); jp_g[G_SWING] = 0;
+        /* CC in */
+        hb_module.midi(0xB0, 74, 0);   CHECK(jp_p[P_CUTOFF] == 0, "CC74 0 -> cutoff 0");
+        hb_module.midi(0xB0, 74, 127); CHECK(jp_p[P_CUTOFF] == 127, "CC74 127 -> cutoff 127");
+        hb_module.midi(0xB0, 14, 127); CHECK(jp_p[P_V1WAVE] == 3, "CC14 127 -> VCO-1 wave %u (SQR)", jp_p[P_V1WAVE]);
+        hb_module.midi(0xB0, 14, 50);  CHECK(jp_p[P_V1WAVE] == 1, "CC14 50 -> VCO-1 wave %u (SAW)", jp_p[P_V1WAVE]);
+        hb_module.midi(0xB0, 112, 127); CHECK(jp_p[P_ASSIGN] == AS_SOLO_TR, "CC112 127 -> assign %u (SOLO TR)", jp_p[P_ASSIGN]);
+        hb_module.midi(0xB0, 112, 0);
+        { int all = 1; for (int i = 0; i < NP; i++) if (!knob_of((uint32_t)i)) { all = 0; printf("  no knob for %d\n", i); }
+          CHECK(all, "every patch value has a knob (and so a CC)"); }
+        { int dup = 0; for (int i = 0; i < NP; i++) for (int j = i + 1; j < NP; j++) if (P_CC[i] == P_CC[j]) dup = 1;
+          CHECK(!dup, "no CC twice"); }
+        /* CC out */
+        page = PG_VCF; out_n = 0; hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, -1);
+        CHECK(out_n == 1 && out_st == 0xB0 && out_d1 == 74 && out_d2 == 126, "a turn sends CC%u %u", out_d1, out_d2);
+        /* the glide */
+        patch_load(pn("BASS EIGHT")); run_ms(200);
+        jp_p[P_CUTOFF] = 0; run_ms(200); float c0 = jcl[0].cut;
+        jp_p[P_CUTOFF] = 127; block(); float c1 = jcl[0].cut; run_ms(250); float c2 = jcl[0].cut;
+        CHECK(c0 < 0.05f && c1 > 0.1f && c1 < 4.0f && c2 > 9.8f, "cutoff glides: %.2f -> %.2f -> %.2f (of 10)", c0, c1, c2);
+        /* the knobs: a click a step where there are steps, further with speed where there are none */
+        #define TURN(n, dir, ms) for (int t_ = 0; t_ < (n); t_++) { hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, dir); run_ms(ms); }
+        {
+            int c;
+            run_ms(600); page = PG_VCF; jp_p[P_CUTOFF] = 0; TURN(6, 1, 300);
+            CHECK(jp_p[P_CUTOFF] == 6, "CUTOFF, 6 slow clicks: %u", jp_p[P_CUTOFF]);
+            jp_p[P_CUTOFF] = 0; run_ms(600); for (c = 0; jp_p[P_CUTOFF] < 127 && c < 200; c++) TURN(1, 1, 60);
+            CHECK(c >= 18 && c <= 38, "CUTOFF 0 to 10 in %d brisk clicks", c);
+            jp_p[P_CUTOFF] = 0; run_ms(600); for (c = 0; jp_p[P_CUTOFF] < 127 && c < 200; c++) TURN(1, 1, 24);
+            CHECK(c >= 12 && c <= 22, "and in %d quick ones", c);
+            hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, -1);
+            CHECK(jp_p[P_CUTOFF] == 126, "turned back: one at first (%u)", jp_p[P_CUTOFF]);
+            run_ms(600); page = PG_VCO1; jp_p[P_V1WAVE] = 0; TURN(2, 1, 12);
+            CHECK(jp_p[P_V1WAVE] == 2, "WAVE, 2 quick clicks: 2 steps (%u)", jp_p[P_V1WAVE]);
+            run_ms(600); page = PG_SEQ; jp_g[G_SEQLEN] = 0;
+            for (c = 0; c < 9; c++) { hb_module.ui(HB_EV_ENC | HB_ENC_KNOB2, 1); run_ms(12); }
+            CHECK(jp_g[G_SEQLEN] == 9, "LENGTH, 9 quick clicks: 9 steps (%u)", jp_g[G_SEQLEN]);
+            run_ms(600); page = PG_VCO2; jp_p[P_V2FINE] = 40;
+            for (c = 0; c < 60 && jp_p[P_V2FINE] < 64; c++) { hb_module.ui(HB_EV_ENC | HB_ENC_KNOB3, 1); run_ms(24); }
+            CHECK(jp_p[P_V2FINE] == 64, "FINE stops at its middle (%u)", jp_p[P_V2FINE]);
+            jp_g[G_SEQLEN] = 15; run_ms(600);
+        }
+        /* 256 slots in two banks: SAVE writes only the slot's bank, both come back; bank select + program change */
+        CHECK(!strcmp(lib[JP_PATCHES - 1].name, "USER 256"), "slot 256: %s", lib[JP_PATCHES - 1].name);
+        patch_load(3); jp_p[P_CUTOFF] = 33;
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+        for (int i = 0; i < 14; i++) { run_ms(18); hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); }
+        CHECK(save_to > 40, "14 quick PRESETS clicks: slot %u", save_to + 1u);
+        run_ms(600); { uint8_t w = save_to; for (int i = 0; i < 5; i++) { hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, -1); run_ms(200); }
+          CHECK(save_to == w - 5, "5 slow ones back: 5 slots"); }
+        save_to = 199;
+        fbank_writes[0] = fbank_writes[1] = 0;
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+        CHECK(fbank_writes[0] == 0 && fbank_writes[1] == 1, "SAVE to 200: only bank 2 written (%d, %d)", fbank_writes[0], fbank_writes[1]);
+        patch_load(5); jp_p[P_CUTOFF] = 44; hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
+        CHECK(fbank_writes[0] == 1 && fbank_writes[1] == 1, "SAVE to 6: only bank 1 written (%d, %d)", fbank_writes[0], fbank_writes[1]);
+        hb_module.init(&HOST);
+        CHECK(lib[199].p[P_CUTOFF] == 33 && lib[5].p[P_CUTOFF] == 44, "both banks back after a restart (%u, %u)", lib[199].p[P_CUTOFF], lib[5].p[P_CUTOFF]);
+        hb_module.midi(0xB0, 0, 1); hb_module.midi(0xC0, 71, 0);
+        CHECK(cur == 199, "bank select 1 + program 71: slot %u (200)", cur + 1u);
+        hb_module.midi(0xB0, 0, 0); hb_module.midi(0xC0, 0, 0);
+        CHECK(cur == 0, "bank select 0 + program 0: slot %u (1)", cur + 1u);
+        { char b[8]; val_text(&PAGES[PG_KEYMODE].k[1], 199, b); CHECK(!strcmp(b, "200"), "LOWER shows %s", b); }
+        printf("%s\n", fails ? "MIDI TESTS FAILED" : "all MIDI tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "bench")) {
+        int nv = argc > 3 ? atoi(argv[3]) : 8;  /* bench [voices]: STRINGS 88, that many keys */
+        patch_load(pn("SPACE STRING"));
+        jp_g[G_VOICES] = nv > 12 ? VO_16 : nv > 8 ? VO_12 : VO_8;
+        if (argc > 4) jp_g[G_REVTYPE] = (uint8_t)atoi(argv[4]);   /* bench [voices] [reverb type] */
+        jp_p[P_DLYSEND] = argc > 5 ? (uint8_t)atoi(argv[5]) : 0;    /* [delay amount] */
+        for (int i = 0; i < nv; i++) on(40 + i * 3, 100);
+        run_ms(200);
+        clock_t t = clock();
+        for (int i = 0; i < 2000; i++) block();
+        double us = (double)(clock() - t) / CLOCKS_PER_SEC * 1e6 / 2000;
+        printf("%d keys, %u voices sounding: %.1f us per 256-frame block on this computer (the block lasts 5805 us)\n",
+               nv, jp_active, us);
+    }
+    return 0;
+}
