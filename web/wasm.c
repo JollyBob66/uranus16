@@ -225,7 +225,7 @@ EXPORT uint32_t jp_merge(void)
     libbank.x.magic = ST_MAGIC; libbank.x.n = n;
     for (i = 0; i < JP_PATCHES; i++) {
         libbank.x.s[i].ck[0] = (uint8_t)ck[i]; libbank.x.s[i].ck[1] = (uint8_t)(ck[i] >> 8);
-        for (j = 0; j < ST_VALS; j++) libbank.x.s[i].v[j] = !ck[i] ? 0u : j < NX ? v[i][j] : j < sizeof NEW0 ? NEW0[j] : 0u;
+        for (j = 0; j < ST_VALS; j++) libbank.x.s[i].v[j] = !ck[i] ? 0u : j < NX ? v[i][j] : 0u;
     }
     f_bank_save_n(2u + next, &libbank.x, sizeof libbank.x);
     return 2u + next;
