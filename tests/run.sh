@@ -14,7 +14,7 @@ run() { l=$1; shift; { ./build/host_asan "$@" >"build/log/$l" 2>&1 || { echo "$l
 p=
 for m in demo drums split chords vdepth; do run $m $m build/rt/$m.wav; done
 run wav wav build/rt/wav; run screens screens out/screens; run cutoff cutoff out/m; run splash splash out/m; run battery battery out/m
-for m in midi voices saves store pw reverb delay touch keylights; do run $m $m x; done
+for m in midi voices saves store pw env3 flanger reverb delay touch keylights; do run $m $m x; done
 bad=0; for q in $p; do wait "$q" || bad=1; done      # (all at once: a quarter of the time)
 [ $bad = 0 ]
 p=; run editor editor; wait $p                       # the last line: "editor ok"

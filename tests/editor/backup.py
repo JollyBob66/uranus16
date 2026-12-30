@@ -158,7 +158,7 @@ with sync_playwright() as p:
         def store(n,recs): return struct.pack('<II',0x4A505831,n)+b''.join(struct.pack('<H',ck16(recs[i][0]))+bytes(recs[i][1]+[0,64,64,64,0,44,90,96]).ljust(29,b'\0') if i in recs else bytes(31) for i in range(256))
         def s62(bk,no): return bk[4+62*((no-1)%128):4+62*((no-1)%128)+62]
         SEE=lambda g,banks:g.evaluate('b=>uranusEd.slotsOf(b.map(([idx,d])=>({idx,data:Uint8Array.from(d)})))',[[i,list(d)] for i,d in banks.items()])
-        neu=lambda g,banks,no:SEE(g,banks)[no-1]['neu']
+        neu=lambda g,banks,no:','.join(SEE(g,banks)[no-1]['neu'].split(',')[:2])
         rec=lambda bk,no,v:{no-1:(s62(bk,no),v)}
         NEW={**ON,'added':[[NAME,90000]]}
         def unit2(ver,*banks,scene=ON): g=unit(scene,*banks); g.evaluate('v=>{const s=dev.reply.bind(dev);dev.reply=(c,q,p,ms)=>{if(c===2&&p[1]!==255&&p[16]===85)p[4]=v;s(c,q,p,ms)}}',ver); return g

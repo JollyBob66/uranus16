@@ -29,5 +29,13 @@ with sync_playwright() as p:
     P=lambda i:g.evaluate('i=>uranusEd.PAR.findIndex(p=>p.id===i)',i); g.select_option('#sound','4'); w(); g.evaluate('([a,b])=>{uranusEd.turn(a,99);uranusEd.turn(b,3)}',[P('PW2'),P('PWM2')]); w(900); ck('needs version' not in st(),'synten kan 1.1: '+st())
     g.fill('#name','BRED TVAA'); w(); g.evaluate(f'fm.jp_ui({SAVE},0)'); w(100); g.evaluate(f'fm.jp_ui({SAVE},0)'); w(); k=cur(); ck(g.evaluate('([k,a,b])=>{const u=new Uint8Array(fm.memory.buffer,fm.jp_slot(k),99);return u[a]===99&&u[b]===3}',[k,P('PW2'),P('PWM2')]),'sparat på synten med nya värden (plats %d)'%(k+1))
     g.evaluate(f'fm.jp_ui({ENC},-1)'); w(700); ck(g.evaluate('i=>uranusEd.S.v[i]',P('PWM2'))==0,'ljudet före: utan'); g.evaluate(f'fm.jp_ui({ENC},1)'); w(700); ck(g.evaluate('([a,b])=>[uranusEd.S.v[a],uranusEd.S.v[b]].join()',[P('PW2'),P('PWM2')])=='99,3','valt igen på synten: editorn får dem')
+    # a value that follows another's, turned on the synth: the editor has what the synth has, also after undo and redo
+    import json; ENV,EDIT,KNOB=json.load(open('build/editor/ev')); ui=lambda e,n=0:(g.evaluate('([e,n])=>fm.jp_ui(e,n)',[e,n]),w(60)); PANEL='()=>{const E=uranusEd,u=new Uint8Array(fm.memory.buffer,fm.t_now(),E.PAR.length);return E.PAR.map((p,i)=>[p.id,u[i],E.S.v[i]]).filter(([k,a,b])=>a!==b).join(" ")}'
+    eq=lambda t:ck(g.evaluate(PANEL)=='',t+': lika på båda '+g.evaluate(PANEL))
+    for (k,t) in ((0,'ATTACK'),(1,'DECAY'),(2,'SUSTAIN'),(3,'RELEASE')):
+        g.select_option('#sound','5'); w(); g.evaluate('fm.t_page(0)'); ui(ENV); ui(ENV); ui(ENV); v0=g.evaluate('uranusEd.S.v.join()'); ui(KNOB+k,1); w(300); ck(g.evaluate('i=>uranusEd.S.v[i]',P('A3'))>0,t+' på ENV-3 vriden på synten'); eq(t)
+        g.click('#undo'); w(300); ck(g.evaluate('uranusEd.S.v.join()')==v0,t+': en ångring räcker'); eq(t+' ångrad'); g.click('#redo'); w(300); eq(t+' gjord om')
+    for k in (2,3):
+        g.select_option('#sound','47'); w(); g.evaluate('fm.t_page(0)'); ui(EDIT); ui(EDIT); ui(KNOB+k,1); w(300); ck(g.evaluate('i=>uranusEd.S.v[i]',P('PWM2'))>0,'VCO-2:s bredd vriden på synten'); eq('ratt %d'%(k+1)); g.click('#undo'); w(300); eq('ångrad')
     ck(not errs,'inga fel %s'%errs); g.screenshot(path='build/editor/e2e.png'); b.close()
 print('KLART' if not bad else bad)
