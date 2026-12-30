@@ -40,13 +40,14 @@ for btn, l in WAY:
     for i, p in enumerate(l):
         c, ks = P[p]
         rows += f'<tr class="{c}{" first" if not i else ""}">' + (f'<th class="btn" rowspan="{len(l)}"><kbd>{btn}</kbd></th>' if not i else "") + f"<th>{e(p.replace('  ', ' '))}</th>" + "".join(cell(k) for k in ks) + "</tr>"
-snd = [m[1] for m in re.finditer(r'\}, "([^"]+)"\},', S)][:80]
+snd = [m[1] for m in re.finditer(r'\}, "([^"]+)"\},', S)]
+NF = int(re.search(r"JP_FACTORY (\d+)u", S)[1]); snd = snd[:NF]
 grp = [(int(a), {"CLASSICS": "Classics", "80S": "80s", "KEYS & BELLS": "Keys & bells"}.get(n, n.capitalize())) for a, n in (g.split(" ", 1) for g in re.search(r"/\* (1 CLASSICS.*?) \*/", S)[1].split(", "))]
 sounds = ""
 for i, (a, n) in enumerate(grp):
-    z = grp[i + 1][0] if i + 1 < len(grp) else 81
+    z = grp[i + 1][0] if i + 1 < len(grp) else NF + 1
     sounds += f'<div class="g{" big" if z - a > 10 else ""}"><h3>{e(n)}</h3><ol start="{a}">' + "".join(f'<li value="{j}">{e(snd[j - 1])}</li>' for j in range(a, z)) + "</ol></div>"
-assert len(snd) == 80
+assert len(snd) == NF
 DR = names["N_DRI"]; FULL = dict(BD="bass drum", SD="snare", LT="low tom", CP="clap", RS="rim shot", CB="cowbell", CH="closed hat", OH="open hat", AC="accent")
 W = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}; BK = [int(x) for x in re.search(r"BLACK_KEY\[DR_ROWS\] = \{([^}]*)\}", C)[1].split(",")]
 kb, w = "", 0
@@ -79,7 +80,7 @@ tbody th, td {{ padding: 1mm 1.4mm; vertical-align: top; }} tbody th:not(.btn) {
 td i {{ font-style: normal; color: #fff; background: #55585c; border-radius: .5mm; padding: 0 1mm; margin-left: 1.2mm; font-size: 9.2pt; }}
 td small {{ font-size: 9.7pt; margin-left: 1.6mm; color: #3d3f42; }} td small span:not(:last-child)::after {{ content: " ·"; }}
 .cols {{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 4mm; }}
-.sounds {{ display: grid; grid-template-columns: repeat(8, 1fr); gap: 2mm 4mm; margin-top: 3.5mm; }} .big {{ grid-column: span 4; grid-row: span 2; }} .big ol {{ columns: 4; column-gap: 4mm; }}
+.sounds {{ display: grid; grid-template-columns: repeat(8, 1fr); gap: .5mm 4mm; margin-top: 2mm; }} .big {{ grid-column: span 4; grid-row: span 2; }} .big ol {{ columns: 4; column-gap: 4mm; }}
 ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1.2; }} li {{ white-space: nowrap; }} li::before {{ content: attr(value) " "; color: #77797c; }}
 .kb {{ position: relative; height: 23mm; margin: 1.5mm 0 1.5mm; }} .kb div {{ position: absolute; text-align: center; font-weight: 600; }}
 .w {{ width: 6.25%; top: 0; bottom: 0; border: .25mm solid #17181a; border-radius: 0 0 1mm 1mm; padding-top: 13.9mm; background: linear-gradient(#fff 84%, var(--c) 84%); }}
@@ -95,7 +96,7 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 <section class="two"><header><h1>URANUS 16</h1><p>Sounds, drums and everyday moves</p></header>
 <div class="sounds">{sounds}</div>
 <div class="cols"><div><h2>Sounds</h2>
-<p><b>PRESETS</b> picks a sound, 1–256. Slots 81–256 are free for your own.</p>
+<p><b>PRESETS</b> picks a sound, 1–256. Slots {NF + 1}–256 are free for your own.</p>
 <p><b>Save:</b> <kbd>SAVE</kbd>, turn PRESETS to a slot, <kbd>SAVE</kbd> again. Any other button cancels.</p>
 <p><b>ALGORITHM</b> is the filter cutoff on every page.</p>
 <p><kbd>OCT −</kbd> <kbd>OCT +</kbd> move the keys. <kbd>HOME</kbd> goes to VCO-1; hold it for the FM-1's menu.</p>

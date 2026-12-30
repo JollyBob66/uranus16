@@ -186,7 +186,7 @@ registerProcessor("uranus", Uranus);
   /* the sixteen: number in the list, a short label */
   const PADS = [[49, "Arena"], [21, "Low brass"], [52, "Stab"], [77, "Hero"], [12, "Mellow EP"], [9, "Clav"], [25, "Organ"], [65, "Glass bells"],
                 [54, "Strings"], [53, "Poly sweep"], [31, "Choir"], [73, "Deep space"], [58, "Square"], [57, "Unison"], [69, "Arp pluck"], [78, "Italo bass"]];
-  const GROUPS = __GROUPS__;
+  const GROUPS = __GROUPS__, NF = __NF__;
   const COL = ["--red", "--yellow", "--green", "--blue"];
 
   let x = null, ctx = null, node = null, script = null, cur = -1, picked = -1, starting = null;
@@ -218,10 +218,10 @@ registerProcessor("uranus", Uranus);
   function list() {
     const s = $("sound"); s.textContent = "";
     const add = (label, from, to) => { const o = document.createElement("optgroup"); o.label = label;
-      for (let i = from; i < to; i++) if (i < 80 || !/^USER \d+$/.test(names[i])) { const e = document.createElement("option"); e.value = i; e.textContent = (i + 1) + "  " + names[i]; o.append(e); }
+      for (let i = from; i < to; i++) if (i < NF || !/^USER \d+$/.test(names[i])) { const e = document.createElement("option"); e.value = i; e.textContent = (i + 1) + "  " + names[i]; o.append(e); }
       if (o.children.length) s.append(o); };
-    GROUPS.forEach(([at, n], i) => add(n, at - 1, i + 1 < GROUPS.length ? GROUPS[i + 1][0] - 1 : 80));
-    add("Your own", 80, 256); show(cur, true);
+    GROUPS.forEach(([at, n], i) => add(n, at - 1, i + 1 < GROUPS.length ? GROUPS[i + 1][0] - 1 : NF));
+    add("Your own", NF, 256); show(cur, true);
   }
   function show(c, force) {
     if (c === cur && !force) return;
