@@ -1,9 +1,9 @@
 # The FM-1's own sounds in a file, and back. The FM-1 is fm1-dock's simulated one (docs/demo.js), which answers the bank commands
-# as its dock.c does; the files are checked with fm1-dock's own tools/hbdeploy.py. In two halves that can go at the same time:
-#   backup.py (the file, back up, put back)    backup.py lost (what gets lost, or is pressed, on the way)
+# as its dock.c does; the files are checked with fm1-dock's own tools/hbdeploy.py. In four parts that can go at the same time:
+#   backup.py (the file, back up, put back)    backup.py lost (what gets lost, or is pressed, on the way)    backup.py store (what 1.1 keeps beside the banks)    backup.py cut (the same, cut off; cut 1, 2 or 3: at that bank)
 import datetime,functools,http.server,json,os,struct,sys,threading,zlib
 from playwright.sync_api import sync_playwright
-LOST=sys.argv[1:]==['lost']; PORT=8126+LOST; T='build/editor/%s-'%('lost' if LOST else 'backup')      # (a port and files of its own)
+PART=(sys.argv[1:] or ['backup'])[0]; LOST=PART=='lost'; STORE=PART in ('store','cut'); CUT=[int(k) for k in sys.argv[2:]] or [1,2,3]; PORT=8126+['backup','lost','store'].index(PART) if PART!='cut' else 8130+CUT[0]; T='build/editor/%s-'%''.join(sys.argv[1:] or ['backup'])      # (a port and files of its own)
 DOCK=os.environ.get('FM1_DOCK','fm1-dock'); sys.path.insert(0,DOCK+'/tools'); import hbdeploy as hb
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self,p): return DOCK+p[5:].split('?')[0] if p.startswith('/dock/') else super().translate_path(p)
@@ -21,7 +21,7 @@ with sync_playwright() as p:
         c=b.new_context(viewport={'width':1440,'height':900},accept_downloads=True,**kw); g=c.new_page(); g.set_default_timeout(8000); g.on('pageerror',lambda e:errs.append(str(e))); return g
     g=page(); g.goto(U); g.wait_for_function('window.uranusEd')
     # ---- a bank as the synth stores it, from the firmware in the page: slots 1..128, 129..256
-    lib=g.evaluate('''()=>{const x=uranusEd.x,o=[];for(let i=0;i<256;i++)o.push([...new Uint8Array(x.memory.buffer,x.jp_slot(i),62)]);return o}''')
+    lib=g.evaluate('''()=>{const x=uranusEd.x,o=[];for(let i=0;i<256;i++)o.push([...new Uint8Array(x.memory.buffer,x.jp_slot(i),50),...new Uint8Array(x.memory.buffer,x.jp_name(i),12)]);return o}''')
     MAGIC=0x4A50424F
     def bank(k,own={}):                             # own: {slot (from 1): (name, {value's place: value})}
         s=[bytes(v) for v in lib[k*128:k*128+128]]
@@ -75,7 +75,7 @@ with sync_playwright() as p:
 
     A2=bank(0,{90:('NYARE',{0:1}),92:('BARA HÄR'.replace('Ä','A'),{2:3})}); give=lambda g,f:g.set_input_files('#hbk',put('in.hbk',f)); rows=lambda g:g.locator('#fp li').all_inner_texts()
     cps=lambda g:g.locator('#fcp button'); go=lambda g:(g.click('#fgo'),g.wait_for_timeout(100),idle(g))
-    if not LOST:
+    if PART=='backup':
         # ---- back up
         g=unit(ON,(0,A),(1,B)); n,f=save(g,lambda:g.click('#fbk'))
         ck(f==hbk((0,A),(1,B)) and __import__('re').fullmatch('URANUS 16 backup %s \\d{6}\\.hbk'%today,n),'backup: %s, allt med'%n)
@@ -103,7 +103,7 @@ with sync_playwright() as p:
         # ---- what can go wrong
         g=unit(ON,(0,A2))
         f=bytearray(hbk((0,A))); f[900]^=4
-        for t,d,w in (('trasig fil',bytes(f),'damaged'),('annan synts fil',hbk((0,A),name='CS-1'),'no URANUS 16'),('nyare bank',hbk((0,struct.pack('<I',MAGIC+1)+A[4:])),'newer'),('bank 7',hbk((7,A)),'newer')):
+        for t,d,w in (('trasig fil',bytes(f),'damaged'),('annan synts fil',hbk((0,A),name='CS-1'),'no URANUS 16'),('nyare bank',hbk((0,struct.pack('<I',MAGIC+1)+A[4:])),'newer'),('bank 7',hbk((7,A)),'newer'),('ljud på lagrets plats',hbk((2,A)),'newer'),('en okänd bank bredvid',hbk((0,A),(2,struct.pack('<I',0x4A505832)+bytes(7940))),'newer')):
             ck(quiet(g,lambda:give(g,d)) and w in st(g) and not g.locator('#fp').is_visible(),'%s: %s'%(t,st(g)))
         ck(not wrote(g),'inget av det skrevs')
         save(g,lambda:give(g,hbk((0,A)))); A3=bank(0,{90:('NYARE',{0:1}),93:('SPARAT NYSS',{2:3})}); g.evaluate('d=>{dev.banks[0].data=Uint8Array.from(d)}',list(A3))
@@ -149,5 +149,55 @@ with sync_playwright() as p:
         for t,js in (('ordern att skriva','window.onCmd=(r,d)=>!(r.cmd===0x26&&r.d[0]===0x45&&++nr===1)'),('svaret på den','window.eatReply=(c,p)=>c===0x26&&p[1]===0x45&&++nr===1')):
             g=lossy(js,(0,A2)); save(g,lambda:give(g,hbk((0,A)))); g.click('#fgo'); g.wait_for_timeout(100); idle(g); ck(on(g)=={0:A} and 'Restored' in st(g),'%s tappas: %s'%(t,st(g))); g.context.close()
         g=unit(ON,(0,A2)); g.click('#midi'); g.wait_for_timeout(200); g.evaluate('()=>{window.ccs=0;const rx=dev.rx.bind(dev);dev.rx=d=>{if(d[0]===0xB0&&d[1]!==119)ccs++;rx(d)}}'); save(g,lambda:give(g,hbk((0,A)))); g.click('#fgo'); g.wait_for_timeout(100); idle(g); g.wait_for_timeout(100); ck(on(g)[0]==A and g.evaluate('ccs')>=50 and not g.evaluate('other.length'),'ansluten: ljudet i editorn skickas igen efteråt, synten bredvid får inget'); g.context.close()
+    if STORE:
+        # ---- the store: the values that came with 1.1, for all 256 in one bank, twice (uranus88.c, "The store")
+        def ck16(s):
+            h=2166136261
+            for x in s: h=(h^x)*16777619&0xffffffff
+            return (h^h>>16)&0xffff or 1
+        def store(n,recs): return struct.pack('<II',0x4A505831,n)+b''.join(struct.pack('<H',ck16(recs[i][0]))+bytes(recs[i][1]+[0,64,64,64,0,44,90,96]).ljust(29,b'\0') if i in recs else bytes(31) for i in range(256))
+        def s62(bk,no): return bk[4+62*((no-1)%128):4+62*((no-1)%128)+62]
+        SEE=lambda g,banks:g.evaluate('b=>uranusEd.slotsOf(b.map(([idx,d])=>({idx,data:Uint8Array.from(d)})))',[[i,list(d)] for i,d in banks.items()])
+        neu=lambda g,banks,no:SEE(g,banks)[no-1]['neu']
+        rec=lambda bk,no,v:{no-1:(s62(bk,no),v)}
+        NEW={**ON,'added':[[NAME,90000]]}
+        def unit2(ver,*banks,scene=ON): g=unit(scene,*banks); g.evaluate('v=>{const s=dev.reply.bind(dev);dev.reply=(c,q,p,ms)=>{if(c===2&&p[1]!==255&&p[16]===85)p[4]=v;s(c,q,p,ms)}}',ver); return g
+        S1=store(5,rec(A,90,[70,1])|rec(B,200,[33,2])); S2=store(6,rec(A,90,[71,1])|rec(B,200,[33,2])|rec(A,91,[9,3]))
+        ck(len(S1)==7944,'lagret är 7944 byte')
+        if PART=='store':
+            g=unit2(2,(0,A),(1,B),(2,S1),(3,S2)); ck([neu(g,on(g),n) for n in (90,91,200,1)]==['71,1','9,3','33,2','0,0'],'sidan läser lagret som synten gör: den nyare kopian')
+            n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A),(1,B),(2,S1),(3,S2),version=2),'backup: alla fyra bankerna'); ck('84 of the 256' in st(g),st(g))
+            ck(quiet(g,lambda:give(g,f)) and 'already' in st(g),'samma fil tillbaka: '+st(g)); g.context.close(); FULL=f
+            # to a synth without anything
+            for ver in (2,1):
+                g=unit2(ver); quiet(g,lambda:give(g,FULL)); t=g.inner_text('#fp p'); ck(g.locator('#fp li').count()==3 and ('version 1.1' in t)==(ver==1),'till en tom FM-1 med %s: %s %s'%('1.1' if ver==2 else '1.0.3',t,st(g))); go(g)
+                o=on(g); ck('Restored' in st(g) and o[0]==A and o[1]==B and SEE(g,o)==SEE(g,{0:A,1:B,2:S1,3:S2}),'allt rätt, de nya värdena också: '+st(g)); ck(len(o)==3,'en kopia av lagret räcker'); g.context.close()
+            # a file from before 1.1 with the very same sound: what the synth has kept for it must not come back
+            g=unit2(2,(0,A2),(1,B),(2,store(5,rec(A,90,[70,1])|rec(B,200,[33,2]))),(3,store(6,rec(A2,90,[5,2])|rec(B,200,[33,2])))); ck(neu(g,on(g),90)=='5,2','(synten har ett annat ljud på 90)')
+            save(g,lambda:give(g,hbk((0,A)))); go(g); o=on(g); ck(o[0]==A and neu(g,o,90)=='0,0' and neu(g,o,200)=='33,2','en fil från före 1.1: ljudet som i filen, utan gamla nya värden, och 129-256 har kvar sina'); g.context.close()
+            g=unit2(2,(0,A),(1,B),(3,store(6,rec(A,90,[5,2])))); save(g,lambda:give(g,hbk((0,A)))); ck(g.locator('#fp li').count()==1,'samma ljud men med nya värden på synten: platsen står i listan'); go(g); ck(neu(g,on(g),90)=='0,0' and 'Restored' in st(g),'och blir som i filen'); g.context.close()
+            g=unit2(2,(0,A2),(1,B),(3,store(6,rec(B,200,[5,2])))); save(g,lambda:give(g,hbk((0,A)))); go(g); ck(on(g)=={0:A,1:B,3:store(6,rec(B,200,[5,2]))},'behövs inget i lagret så rörs det inte'); g.context.close()
+            # one half of a file with the store
+            g=unit2(2,(0,A2),(1,B),(3,store(6,rec(B,200,[5,2])|rec(A2,90,[8,3])))); save(g,lambda:give(g,hbk((0,A),(2,S1),version=2))); go(g); o=on(g); ck(neu(g,o,90)=='70,1' and neu(g,o,200)=='5,2','halva filen: 1-128 ur filen, 129-256 som på synten'); g.context.close()
+            g=unit2(2,(0,A2)); ck(quiet(g,lambda:give(g,hbk((2,S1),version=2))) and 'no URANUS 16 sounds' in st(g),'bara lagret i filen: '+st(g)); g.context.close()
+        # cut off: after each order to write, and in the middle of each bank. Every slot is the old sound whole or the new one whole
+        W=store(9,rec(A2,90,[1,1])|rec(A2,92,[2,2])|rec(B,200,[3,3])); W0=store(8,rec(A2,92,[2,2])); Bn=bank(1,{200:('FRAN FILEN',{1:9}),201:('OCKSA',{2:4})}); F=hbk((0,A),(1,Bn),(2,store(3,rec(A,90,[60,1])|rec(A,91,[61,2])|rec(Bn,200,[62,3]))),version=2)
+        for k in CUT if PART=='cut' else ():
+            for mid in (0,1):
+                g=unit2(2,(0,A2),(1,B),(2,W0),(3,W)); a=SEE(g,on(g)); save(g,lambda:give(g,F)); g.evaluate('([k,mid])=>{window.nE=0;window.nD=0;window.onCmd=(r,d)=>{if(r.cmd!==0x26)return;if(r.d[0]===0x42)nE++;if(mid&&nE===k&&r.d[0]===0x44&&++nD>9){d.dockOn=false;return false}if(!mid&&nE===k&&r.d[0]===0x45)setTimeout(()=>{d.dockOn=false},30)}}',[k,mid]); go(g)
+                m=SEE(g,on(g)); g.evaluate('()=>{window.onCmd=null;dev.dockOn=true}'); z=SEE(g,dict((i,d) for i,d in ((0,A),(1,Bn),(2,store(3,rec(A,90,[60,1])|rec(A,91,[61,2])|rec(Bn,200,[62,3]))))))
+                part=sum(m[i]['key']==z[i]['key']!=a[i]['key'] for i in range(256)); ck(all(m[i]['key'] in (a[i]['key'],z[i]['key']) for i in range(256)),'avbrott %s bank %d: varje plats är hel, %d av 5 bytta'%('mitt i' if mid else 'efter',k,part))
+                (save(g,lambda:give(g,F)),go(g)) if part<5 else quiet(g,lambda:give(g,F)); ck([x['key'] for x in SEE(g,on(g))]==[x['key'] for x in z],'och en gång till blir allt rätt (%s)'%st(g)); g.context.close()
+        if PART=='store':
+            # no room: other synths' sounds have the places
+            FULLS={**ON,'added':[[NAME,90000],['CS-1',50000]],'banks':[['CS-1',i,100] for i in range(9)]}
+            def packed(n,*banks):
+                g=unit(FULLS,*banks); g.evaluate('n=>{for(let k=9-n;k<9;k++)dev.banks[k]=null}',n); return g
+            g=packed(1,(0,A2),(1,B)); ck(quiet(g,lambda:give(g,hbk((0,A)))) is False,'(en vanlig fil ryms, den byter bara)'); g.click('#fno'); g.context.close()
+            g=packed(0,(0,A2),(1,B)); ck(quiet(g,lambda:give(g,FULL)) and 'no room' in st(g) and not wrote(g) and not g.locator('#fp').is_visible(),'ingen plats för lagret: '+st(g)); g.context.close()
+            g=packed(1,(0,A2),(1,B)); save(g,lambda:give(g,FULL)); go(g); ck('Restored' in st(g) and neu(g,on(g),90)=='71,1','en plats räcker'); g.context.close()
+            # SAVE on the synth between the store and the sounds
+            g=unit2(2,(0,A2),(1,B),(3,W)); LATE=bank(0,{90:('SENT',{0:1})}); g.evaluate('d=>{window.LATE=d}',list(LATE)); save(g,lambda:give(g,F)); g.evaluate('()=>{window.onCmd=(r,d)=>{if(r.cmd===0x26&&r.d[0]===0x45&&!window.once){window.once=1;d.banks[0].data=Uint8Array.from(LATE)}}}'); n,f=save(g,lambda:g.click('#fgo'))
+            ck(on(g)[0]==LATE and 'was saved on the FM-1' in g.inner_text('#fp p'),'SAVE efter att lagret skrivits: inte överskrivet, ny lista'); g.evaluate('()=>{window.onCmd=null}'); go(g); ck(neu(g,on(g),90)=='60,1' and neu(g,on(g),200)=='62,3','ett nytt ja: allt ur filen'); g.context.close()
     ck(not errs,'inga fel på sidan %s'%errs[:3]); b.close()
 print('KLART' if not bad else 'FEL: %s'%bad)
