@@ -149,6 +149,10 @@ static uint8_t key_note[27];
 static uint8_t cc1, press_max;
 static volatile uint8_t leds_due;               /* the transport changed in the audio interrupt: the lights, in draw() */
 static volatile uint32_t clk_ms;                /* the last MIDI clock tick (written in the audio interrupt) */
+/* a sound sent by the web editor is in no slot yet: its name here, and whether it is a new one (or the slot's, renamed) */
+static char ed_name[JP_NAME];
+static uint8_t ed_named, ed_new, ed_seq;        /* ed_seq: counts the names, for the screen */
+static uint8_t ed_dirty;                        /* another slot was chosen here: the editor has to hear of it */
 static uint32_t settings_due, msg_until, touched;   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
 static const char *msg;
 
@@ -212,7 +216,8 @@ static void patch_load(uint32_t i)
     uint32_t j;
     cur = (uint8_t)(i % JP_PATCHES);
     for (j = 0; j < NP; j++) jp_p[j] = lib[cur].p[j];
-    edited = 0;
+    edited = ed_named = ed_new = 0;
+    ed_dirty = 1;
     settings_due = H->ms() + 2000u;
 }
 
@@ -343,6 +348,21 @@ static void rec_write(uint8_t v)
     if (!rec_pos) say("16 STEPS: FROM THE TOP", 1000);
 }
 
+static int slot_free(uint32_t i);
+static const char *name_now(void) { return ed_named ? ed_name : lib[cur].name; }
+static uint32_t save_first(void)                /* where SAVE starts: a sound from the editor goes to the slot of its name,
+                                                 * or to the first free one, never over the slot that happens to be chosen */
+{
+    uint32_t i, j;
+    if (!ed_new) return cur;
+    for (i = 0; i < JP_PATCHES; i++) {
+        for (j = 0; j < JP_NAME && lib[i].name[j] == ed_name[j]; j++) { }
+        if (j == JP_NAME) return i;
+    }
+    for (i = 0; i < JP_PATCHES; i++) if (slot_free(i)) return i;
+    return cur;
+}
+
 static void button(uint32_t id)
 {
     if (save_mode && id != HB_BTN_SAVE) { save_mode = 0; say("SAVE CANCELLED", 1000); return; }
@@ -374,14 +394,14 @@ static void button(uint32_t id)
         break;
     case HB_BTN_REC: seq_rec_toggle(); break;
     case HB_BTN_SAVE:
-        if (!save_mode) { save_mode = 1; save_to = cur; break; }
+        if (!save_mode) { save_mode = 1; save_to = (uint8_t)save_first(); break; }
         {
             uint32_t j;
             for (j = 0; j < NP; j++) lib[save_to].p[j] = jp_p[j];
-            if (save_to != cur) for (j = 0; j < JP_NAME; j++) lib[save_to].name[j] = lib[cur].name[j];
+            if (save_to != cur || ed_named) for (j = 0; j < JP_NAME; j++) lib[save_to].name[j] = name_now()[j];
             save_mode = 0;
             cur = save_to;
-            edited = 0;
+            edited = ed_named = ed_new = 0;
             if (lib_save(cur / LIB_BANK)) say("SAVED", 1200);
             else say("SAVE FAILED", 2000);
             settings_due = H->ms() + 500u;
@@ -445,6 +465,64 @@ static int cc_in(uint32_t cc, uint32_t v)       /* 1: a patch value's CC */
             return 1;
         }
     return 0;
+}
+
+/* The web editor and the synth tell each other which sound is on, on one CC of their own:
+ *   0, the letters (32..95), then 1 (a sound: its values came first) or 5 (the same sound, another name)
+ *   3 from the editor every other second: it listens. Only then does the synth send: 2, all values, the name. */
+#define CC_ED 119u
+enum { ED_BEGIN = 0, ED_SOUND = 1, ED_ALL = 2, ED_HERE = 3, ED_RENAME = 5 };
+#define ED_IDLE 255u
+static char ed_buf[JP_NAME];
+static uint8_t ed_n = ED_IDLE, ed_on, ed_at = ED_IDLE;
+static uint32_t ed_ms;
+
+static void ed_end(uint32_t sound)
+{
+    uint32_t i, j, k;
+    for (k = 0; k < JP_PATCHES; k++) {          /* just as a slot has it (the chosen one first): that slot */
+        i = (cur + k) % JP_PATCHES;
+        for (j = 0; j < JP_NAME && lib[i].name[j] == ed_buf[j]; j++) { }
+        if (j < JP_NAME) continue;
+        for (j = 0; j < NP && lib[i].p[j] == jp_p[j]; j++) { }
+        if (j == NP) { patch_load(i); ed_dirty = 0; return; }
+    }
+    for (j = 0; j < JP_NAME; j++) ed_name[j] = ed_buf[j];
+    ed_named = edited = 1;
+    if (sound) ed_new = 1;
+    ed_dirty = 0;
+    ed_seq++;
+}
+
+static void ed_in(uint32_t v)
+{
+    uint32_t j;
+    if (v == ED_HERE) { ed_on = 1; ed_ms = H->ms(); return; }
+    if (v == ED_BEGIN) { for (j = 0; j < JP_NAME; j++) ed_buf[j] = 0; ed_n = 0; ed_at = ED_IDLE; return; }
+    if (ed_n == ED_IDLE) return;
+    if (v >= 32u) {
+        if (v >= 'a' && v <= 'z') v -= 32u;
+        if (v < 96u && ed_n < JP_NAME) ed_buf[ed_n++] = (char)v;
+        return;
+    }
+    if (ed_n && (v == ED_SOUND || v == ED_RENAME)) ed_end(v == ED_SOUND);
+    ed_n = ED_IDLE;
+}
+
+static void ed_poll(uint32_t now)               /* a few messages a time: the host's queue takes 64 */
+{
+    uint32_t n;
+    if (ed_on && now - ed_ms > 5000u) { ed_on = 0; ed_at = ED_IDLE; }
+    if (!ed_on) return;
+    if (ed_dirty) { ed_dirty = 0; ed_at = 0; H->midi_send(0xB0u, CC_ED, ED_ALL); }
+    for (n = 0; n < 8u && ed_at != ED_IDLE; n++, ed_at++) {
+        if (ed_at < NP) {
+            const jp_knob_t *k = knob_of(ed_at);
+            if (k) H->midi_send(0xB0u, P_CC[ed_at], (uint32_t)jp_p[ed_at] * 127u / k->max);
+        } else if (ed_at == NP) H->midi_send(0xB0u, CC_ED, ED_BEGIN);
+        else if (ed_at <= NP + JP_NAME && name_now()[ed_at - NP - 1u]) H->midi_send(0xB0u, CC_ED, (uint8_t)name_now()[ed_at - NP - 1u]);
+        else { H->midi_send(0xB0u, CC_ED, ED_SOUND); ed_at = ED_IDLE; break; }
+    }
 }
 
 /* How far a click goes follows how fast the knob turns. The host hands clicks over nearly one by one, so their count
@@ -573,6 +651,7 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
         case 0: case 32: pc_bank = (uint8_t)(d2 ? 1u : 0u); break;   /* bank select: 0 = 1..128, 1 = 129..256 */
         case 64: key_push(KE_SUSTAIN, d2 >= 64u ? 1u : 0u, 0); break;
         case 120: case 123: key_push(KE_PANIC, 0, 0); break;
+        case CC_ED: ed_in(d2); break;
         default: cc_in(d1, d2); break;
         }
         break;
@@ -624,7 +703,7 @@ static const uint16_t STEP4[4] = {HB_RGB(218, 56, 44), HB_RGB(240, 178, 44), HB_
 static void seg_digit(int32_t x, int32_t y, uint32_t d)
 {
     static const uint8_t SEG[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};  /* gfedcba */
-    uint32_t s = d < 10u ? SEG[d] : 0u;
+    uint32_t s = d < 10u ? SEG[d] : d == 11u ? 0x40u : 0u;       /* 11: a dash */
     D_fill(x + 4, y, 14, 4, s & 1u ? C_LED : C_LEDOFF);          /* a */
     D_fill(x + 18, y + 4, 4, 15, s & 2u ? C_LED : C_LEDOFF);     /* b */
     D_fill(x + 18, y + 23, 4, 15, s & 4u ? C_LED : C_LEDOFF);    /* c */
@@ -758,17 +837,18 @@ static void draw_patch(void)
     char b[24], *e;
     const char *as = N_AS[jp_p[P_ASSIGN] <= AS_SOLO_TR ? jp_p[P_ASSIGN] : 0u];
     uint32_t show = save_mode ? save_to : cur;
+    uint32_t dash = ed_new && !save_mode;       /* a sound from the editor, in no slot yet: --- */
     show++;                                     /* 1..256 on three LED digits, the leading zeros dark */
-    seg_digit(12, 31, show >= 100u ? show / 100u : 10u);
-    seg_digit(35, 31, show >= 10u ? show / 10u % 10u : 10u);
-    seg_digit(58, 31, show % 10u);
+    seg_digit(12, 31, dash ? 11u : show >= 100u ? show / 100u : 10u);
+    seg_digit(35, 31, dash ? 11u : show >= 10u ? show / 10u % 10u : 10u);
+    seg_digit(58, 31, dash ? 11u : show % 10u);
     D_fill(82, 70, 3, 3, edited && !save_mode ? C_LED : C_WIN);   /* the edit dot */
     D_cv_begin(142, 42, C_WIN);
     if (save_mode) D_cv_text(0, 2, 0, "SAVE TO ?  PRESETS", C_LED);
     else {                                      /* a 12-letter name fills the field and has no 0 after it */
         char nm[JP_NAME + 1];
         uint32_t j;
-        for (j = 0; j < JP_NAME; j++) nm[j] = lib[cur].name[j];
+        for (j = 0; j < JP_NAME; j++) nm[j] = name_now()[j];
         nm[JP_NAME] = 0;
         D_cv_text(0, 2, 0, nm, C_AMBER);
     }
@@ -984,6 +1064,7 @@ static void draw(uint32_t full)
     uint32_t sig, now = H->ms(), j, q = ((uint32_t)(jp_g[G_SCREEN] & 7u) + 1u) * 32u;
     if (leds_due) { leds_due = 0; leds(); }
     batt_poll(now);
+    ed_poll(now);
     if (jp_ext && (int32_t)(now - clk_ms) > 500) jp_ext = 0;   /* the clock stopped coming: TEMPO again */
     if (jp_g[G_DIM] & 3u && now - touched > DIM_MS[jp_g[G_DIM] & 3u] && q > 32u) q = 32u;   /* idle: the lowest */
     if (q != dim_q) { dim_q = q; full = 1; }    /* every colour changes: all of it again */
@@ -999,7 +1080,8 @@ static void draw(uint32_t full)
     }
     sig = (save_mode ? 0x100u + save_to : cur) | (uint32_t)edited << 9 | (uint32_t)jp_arp_on << 10
         | (uint32_t)jp_seq_play << 11 | (uint32_t)(jp_seq_rec ? 1u : 0u) << 12 | (uint32_t)(jp_p[P_ASSIGN] & 7u) << 13
-        | (uint32_t)(jp_g[G_KEYMODE] & 3u) << 16 | (uint32_t)jp_g[G_LOWER] << 18;
+        | (uint32_t)(jp_g[G_KEYMODE] & 3u) << 16 | (uint32_t)jp_g[G_LOWER] << 18
+        | (ed_named ? 1u + ed_seq % 63u : 0u) << 26;
     if (sig != sh_patch) { sh_patch = sig; draw_patch(); leds(); }
     if (page != sh_page) { sh_page = page; sh_vals = ~0u; draw_page(); leds(); }
     sig = vals_sig();
