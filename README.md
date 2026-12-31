@@ -4,13 +4,13 @@
 
 ## [Open the sound editor](https://jollybob66.github.io/uranus16/editor.html)
 
-[![The sound editor: every control of a sound on one panel](https://jollybob66.github.io/uranus16/editor.png)](https://jollybob66.github.io/uranus16/editor.html)
+[![The sound editor: a sound step by step, with a picture of what every knob does](https://jollybob66.github.io/uranus16/editor.png)](https://jollybob66.github.io/uranus16/editor.html)
 
-Every control on one panel, a library for your own sounds, and your FM-1 connected by USB. It runs in the browser, with nothing to install. [How it works](#the-sound-editor)
+A sound step by step, with a picture of what every knob does, a library for your own sounds, and your FM-1 connected by USB. It runs in the browser, with nothing to install. [How it works](#the-sound-editor)
 
 **[Play the synth in the browser](https://jollybob66.github.io/uranus16/)** · **[Cheat sheet](https://jollybob66.github.io/uranus16/cheatsheet.html)** (two printable pages) · **[Download the firmware](https://github.com/JollyBob66/uranus16/releases/latest)**
 
-A firmware for the **M-VAVE FM-1** that turns it into a sixteen-voice analog-style polysynth in the spirit of the 1981 Roland Jupiter-8. It is built on [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) and [Dinghy](https://github.com/zvenson/dinghy) (zvenson). It installs in two ways:
+**URANUS 16** is an analog-style polysynth of its own, with sixteen voices, for the **M-VAVE FM-1**. The inspiration is the big polysynths of the early 80s, the Roland Jupiter-8 above all. It is built on [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) and [Dinghy](https://github.com/zvenson/dinghy) (zvenson). It installs in two ways:
 
 - as a **firmware of its own** (`uranus16.fwsc`): the whole FM-1 becomes a URANUS 16, or
 - as a **module** (`uranus88.dock`) in fm1-dock, beside its other synths.
@@ -71,8 +71,10 @@ Updating never overwrites sounds of your own: a new factory sound only goes into
 
 ## The sound editor
 
-The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in the browser, with nothing to install. All 60 controls that a sound is made of are on one panel, and you hear it there or on your FM-1.
+The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in the browser, with nothing to install. It has all 60 controls that a sound is made of, and you hear it there or on your FM-1.
 
+- **The tabs** follow the way a sound is built: Sound source, Filter, Volume, Movement, Effects and Playing. Each part has the same picture as on the FM-1, and it follows the knobs. **Everything** shows the whole panel at once.
+- **More** holds Compare (the sound as it was loaded), Vary, Start from scratch, files and links.
 - **Connect the FM-1** by USB (Chrome or Edge). What you turn on the screen turns on the synth, and the other way round. The name follows too, and a sound you choose with PRESETS opens in the editor.
 - **To keep a sound on the FM-1**, press SAVE twice. A new sound shows `---` until then, and SAVE suggests the first free slot, or the slot that already has its name. PRESETS chooses another. `NOT SAVED: NO ROOM` means that other synths' sounds fill the FM-1: they all share nine places, and URANUS 16 uses up to four.
 - **Your library** is kept in that browser. **Back up mine** saves all of it in one file. A single sound can be saved as a file or sent as a link.

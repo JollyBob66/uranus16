@@ -4,13 +4,13 @@
 
 ## [Öppna ljudeditorn](https://jollybob66.github.io/uranus16/editor.html)
 
-[![Ljudeditorn: alla reglage för ett ljud på en panel](https://jollybob66.github.io/uranus16/editor.png)](https://jollybob66.github.io/uranus16/editor.html)
+[![Ljudeditorn: ett ljud steg för steg, med en bild av vad varje reglage gör](https://jollybob66.github.io/uranus16/editor.png)](https://jollybob66.github.io/uranus16/editor.html)
 
-Alla reglage på en panel, ett bibliotek för dina egna ljud och din FM-1 ansluten med USB. Editorn körs i webbläsaren, utan att något behöver installeras, och är på engelska. [Så fungerar den](#ljudeditorn)
+Bygg ett ljud steg för steg, med en bild av vad varje reglage gör, ett bibliotek för dina egna ljud och din FM-1 ansluten med USB. Editorn körs i webbläsaren, utan att något behöver installeras, och är på engelska. [Så fungerar den](#ljudeditorn)
 
 **[Spela synten i webbläsaren](https://jollybob66.github.io/uranus16/)** · **[Fusklapp](https://jollybob66.github.io/uranus16/cheatsheet.html)** (två sidor att skriva ut, på engelska) · **[Ladda ner firmwaren](https://github.com/JollyBob66/uranus16/releases/latest)**
 
-En firmware för **M-VAVE FM-1** som gör om den till en sextonstämmig analog polysynt i samma anda som Roland Jupiter-8 från 1981. Den bygger på [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) och [Dinghy](https://github.com/zvenson/dinghy) (zvenson). Firmwaren går att installera på två sätt:
+**URANUS 16** är en egen polysynt med analog karaktär och sexton röster, för **M-VAVE FM-1**. Inspirationen är de stora polysyntarna från tidigt 80-tal, framför allt Roland Jupiter-8. Den bygger på [fm1-dock](https://github.com/joakimeriksson/fm1-dock) (Joakim Eriksson) och [Dinghy](https://github.com/zvenson/dinghy) (zvenson). Firmwaren går att installera på två sätt:
 
 - som en **egen firmware** (`uranus16.fwsc`), där hela FM-1 blir en URANUS 16, eller
 - som en **modul** (`uranus88.dock`) i fm1-dock, bredvid de andra syntarna där.
@@ -71,8 +71,10 @@ En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs 
 
 ## Ljudeditorn
 
-[Ljudeditorn](https://jollybob66.github.io/uranus16/editor.html) körs i webbläsaren, utan att något behöver installeras. Alla 60 reglage som ett ljud består av finns på en panel, och du hör ljudet där eller på din FM-1.
+[Ljudeditorn](https://jollybob66.github.io/uranus16/editor.html) körs i webbläsaren, utan att något behöver installeras. Den har alla 60 reglage som ett ljud består av, och du hör ljudet där eller på din FM-1.
 
+- **Flikarna** följer hur ett ljud byggs: Sound source, Filter, Volume, Movement, Effects och Playing. Varje del har samma bild som på FM-1, och den följer med när du vrider. **Everything** visar hela panelen på en gång.
+- **More** innehåller Compare (ljudet som det var när det laddades), Vary, Start from scratch, filer och länkar.
 - **Anslut FM-1** med USB och tryck på **Connect the FM-1** (Chrome eller Edge). Det du vrider på skärmen vrids på synten, och tvärtom. Namnet följer med, och ett ljud du väljer med PRESETS öppnas i editorn.
 - **Spara ett ljud på FM-1** genom att trycka SAVE två gånger. Ett nytt ljud visar `---` tills dess, och SAVE föreslår den första lediga platsen, eller platsen som redan har samma namn. Med PRESETS väljer du en annan. `NOT SAVED: NO ROOM` betyder att andra syntars ljud fyller FM-1: alla delar på nio platser, och URANUS 16 använder upp till fyra.
 - **Ditt bibliotek** sparas i just den webbläsaren. **Back up mine** sparar allt i en fil. Ett enstaka ljud kan sparas som fil eller skickas som länk.
