@@ -213,7 +213,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
   <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. Under <b>More</b> is what you can do with a single sound: a file of it, a link to send. <b>Back up mine</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too.</p>
     <p>Under <b>My FM-1</b> in the library, <b>Back up all sounds</b> saves everything stored on your FM-1 in a file, and <b>Restore from file</b> puts it back. You see what will change before anything is written. It works from version 1.0, and from 1.2 the drum patterns and the sequence are in the file too.</p></div>
   <div><h2>Turn things</h2><p>The tabs follow the way a sound is built, and the picture shows what the knobs under it do. <b>Everything</b> is the whole panel at once. Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p>
-    <p><b>Rhythm</b> makes drum patterns and a sequence, and you hear them here. Nothing changes on the FM-1 until you press <b>Send to the FM-1</b>, and <b>Put back</b> undoes that. It needs version 1.2 there.</p></div>
+    <p><b>Rhythm</b> makes drum patterns and a sequence, and you hear them while you make them: here, or on the FM-1 when it is connected and <b>Hear the FM-1</b> is chosen. Nothing is stored on it until you press <b>Send to the FM-1</b>, and <b>Put back</b> undoes that. Those two need version 1.2 there.</p></div>
   <div><h2>Play while you turn</h2><p><b>Hold keys</b> keeps a note sounding, <b>Repeat</b> strikes it again and again. The letters <kbd>A</kbd> to <kbd>;</kbd> are white keys, <kbd>W</kbd> to <kbd>P</kbd> black ones, <kbd>Z</kbd> and <kbd>X</kbd> shift the octave.</p></div>
   <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. The name follows too, and a sound chosen with PRESETS on the FM-1 opens here. To keep one there, press SAVE on the FM-1 twice: a new sound goes to the first free slot, or turn PRESETS to another before the second press. This needs version 1.0.3. Before that the FM-1 keeps showing its own sound's name and SAVE starts at that sound's slot, LFO WAVE has no KEY, and RAND may come out as SQR. A PULSE WIDTH of VCO-2's own, ENV-3 and FLANGER are heard there from version 1.1, and ENV-3 on the filter from 1.2.</p>
     <p><a href="https://github.com/JollyBob66/uranus16/releases/latest">Get the firmware</a>. <a href="./">Play the whole FM-1 version</a>. <a href="cheatsheet.html">Cheat sheet</a>. <a href="https://github.com/JollyBob66/uranus16">Source and manual</a> (GPL-3.0). An independent project, not affiliated with M-VAVE or any synth maker.</p></div>
@@ -297,7 +297,7 @@ __RHYTHM__
   function load(slot) { mark(); const u = [...new Uint8Array(x.memory.buffer, x.jp_slot(slot), NP)]; whole({ v: u, o: u, name: names[slot], slot, lib: null }); calm(); }
   const calm = () => { call("jp_midi", 0xB0, 120, 0); if (out) out.send([0xB0, 120, 0]); };
   let kt = 0; const keepNow = () => { if (!kt) return; clearTimeout(kt); kt = 0; try { localStorage.setItem("uranus16.edit", JSON.stringify(cmp ? { ...cmp, r: S.r, g: S.g } : snap())); } catch (e) { /* private window */ } };
-  const keep = () => { clearTimeout(kt); kt = setTimeout(keepNow, 400); }; window.addEventListener("pagehide", keepNow);
+  const keep = () => { clearTimeout(kt); kt = setTimeout(keepNow, 400); }; window.addEventListener("pagehide", () => { keepNow(); if (far) play(0); });
 
   /* ---- what a value reads, as on the FM-1's screen */
   function text(i) {
@@ -414,7 +414,7 @@ __RHYTHM__
   const { REST, TIE } = Rhythm, cells = [], steps = [], HITS = [36, 38, 41, 39, 37, 56, 42, 46], el = (t, c, text) => { const e = document.createElement(t); if (t === "button") e.type = "button"; if (c) e.className = c; if (text) e.textContent = text; return e; };
   const noteName = n => Rhythm.KEYS[n % 12] + (Math.floor(n / 12) - 1), dice = () => Rhythm.rng(Math.random() * 2 ** 32), bpm = () => Math.max(40, Math.min(240, +$("bpm").value || 120));
   function push() {                                 /* what the synth in the page has of it */
-    const b = Rhythm.pack(S.r); if (!x) return; b.forEach((v, i) => { x.jp_rh(i, v); if (node && (!rsent || rsent[i] !== v)) call("jp_rh", i, v); }); rsent = b; if (playing) call("jp_play", playing, rp, bpm());
+    const b = Rhythm.pack(S.r); if (!x) return; b.forEach((v, i) => { x.jp_rh(i, v); if (node && (!rsent || rsent[i] !== v)) call("jp_rh", i, v); }); rsent = b; if (playing) call("jp_play", local(), rp, bpm());
   }
   function setR(r, how = {}) { endCmp(); mark(how.group); S.r = { ...S.r, ...r }; S.g = { ...S.g, made: false, ...how.g }; if (r.a && !how.hand) view = null; rhythm(); keep(); buttons(); }
   const setPat = (p, group) => setR({ pat: S.r.pat.map((q, i) => i === rp ? p : q) }, { group, g: { made: S.g.made } });
@@ -438,9 +438,43 @@ __RHYTHM__
     if (v === shownAt) return; const mark = (n, on) => { cells.forEach(r => r[n & 255] && r[n & 255].classList.toggle("at", on)); if (steps[n >> 8]) steps[n >> 8].classList.toggle("at", on); };
     mark(shownAt, false); mark(v, true); shownAt = v;
   }
-  function play(what) { playing = what; if (what) start(); call("jp_play", what, rp, bpm()); if (!what) stepAt(0xFFFF); $("dplay").setAttribute("aria-pressed", String(!!(what & 1))); $("splay").setAttribute("aria-pressed", String(!!(what & 2))); [["dplay", 1], ["splay", 2]].forEach(([id, b]) => { $(id).textContent = what & b ? "■ Stop" : "▶ Play"; }); $("stop").hidden = !what || onRhythm(); }
+  /* Play on the FM-1 ("Hear the FM-1" is chosen): the page counts the steps, and plays every hit and note there over MIDI, as from a keyboard. Nothing is written
+     on it, so its own patterns stay, and it works from version 1.0. A step is sent a little before its time and says when it is to sound; what is changed is
+     heard from the next step. As the firmware plays it (clock_step): the same strengths, and a note lasts .6 of a step (its GATE at start) or as long as it is held */
+  const AHEAD = 90, GATE = .6, LOUD = 127, SOFT = 91; let far = null, hinted = false;
+  const local = () => here || !out ? playing : 0;
+  function there() {
+    const on = playing && !local();
+    if (far && (!on || far.out !== out)) { const f = far; far = null; f.end(); f.held.forEach(h => { if (h) f.send([0x80, h[0], 0], h[1] + 1); }); stepAt(0xFFFF); }
+    if (!on || far) return;
+    const o = out, f = far = { out: o, n: 0, t: performance.now() + 40, held: [null, null], end() {}, send(m, t) { try { if (t > performance.now()) o.send(m, t); else o.send(m); } catch (e) { /* it was unplugged */ } } }, tick = () => { if (far === f) ahead(f); };
+    f.send([0xFC]);                                 /* its own sequencer stops */
+    try { const u = URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 20)"], { type: "text/javascript" })), w = new Worker(u); w.onmessage = tick; f.end = () => { w.terminate(); URL.revokeObjectURL(u); }; }     /* (goes on when the window is behind another) */
+    catch (e) { const i = setInterval(tick, 20); f.end = () => clearInterval(i); }
+    tick();
+  }
+  function ahead(f) {
+    const now = performance.now(); if (f.t < now - 100) f.t = now + 10;     /* the computer was away: go on from here, not all at once */
+    for (; f.t < now + AHEAD; f.n++) {
+      const ms = 15000 / bpm(), t = f.t, p = S.r.pat[rp], len = S.r.len + 1, i = f.n & 15, q = f.n % len, d = playing & 1, s = playing & 2;
+      if (d) HITS.forEach((h, k) => { if (p[k] >> i & 1) f.send([0x99, h, p[8] >> i & 1 ? LOUD : SOFT], t); });
+      [S.r.a, S.r.b].forEach((a, k) => {
+        const v = s ? a[q] : REST; if (v !== TIE && f.held[k]) { f.send([0x80, f.held[k][0], 0], t - 1); f.held[k] = null; }
+        if (v < 128) { f.send([0x90, v, 100], t); f.held[k] = [v, t]; }
+        if (f.held[k] && a[(q + 1) % len] !== TIE) { f.send([0x80, f.held[k][0], 0], t + ms * GATE); f.held[k] = null; }
+      });
+      const at = (d ? i : 255) | (s ? q : 255) << 8; setTimeout(() => { if (far === f) stepAt(at); }, t - now); f.t += ms;
+    }
+  }
+  function play(what) {
+    if (what && busy && !here && out) { say("The FM-1 is busy. Try again in a moment."); return; }
+    if (what & ~playing && far) far.n = 0;          /* what is added starts both from their first step */
+    playing = what; if (local()) start().then(() => { if (!hinted && !out && playing) { hinted = true; say("Playing here. To hear it on the FM-1, press Connect the FM-1."); } });
+    call("jp_play", local(), rp, bpm()); there(); if (!what) stepAt(0xFFFF); $("dplay").setAttribute("aria-pressed", String(!!(what & 1))); $("splay").setAttribute("aria-pressed", String(!!(what & 2)));
+    [["dplay", 1], ["splay", 2]].forEach(([id, b]) => { $(id).textContent = what & b ? "■ Stop" : here || !out ? "▶ Play" : "▶ Play on the FM-1"; }); $("stop").hidden = !what || onRhythm();
+  }
   $("dplay").addEventListener("click", () => play(playing ^ 1)); $("splay").addEventListener("click", () => play(playing ^ 2)); $("stop").addEventListener("click", () => play(0)); $("bpm").addEventListener("change", () => { if (playing) push(); });
-  const blip = (st, n) => { if (playing || !(here || !out)) return; start(); call("jp_midi", 0x90 | st, n, 100); if (!st) setTimeout(() => { if (!sounding.has(n)) call("jp_midi", 0x80, n, 0); }, 180); };
+  const blip = (st, n) => { if (playing || busy) return; if (here || !out) start(); send(0x90 | st, n, 100); if (!st) setTimeout(() => { if (!sounding.has(n)) send(0x80, n, 0); }, 180); };
   const pattern = n => { rp = n; rhythm(); };
   for (let i = 0; i < 8; i++) { const b = el("button", "", String(i + 1)); b.setAttribute("aria-label", "Pattern " + (i + 1)); b.addEventListener("click", () => pattern(i)); $("pats").append(b); }
   let paint = null, strokes = 0;                    /* what the pointer does while it is down */
@@ -608,12 +642,12 @@ __RHYTHM__
         const src = $("worklet").textContent, u = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
         try { await ctx.audioWorklet.addModule(u); } catch (e) { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(src)); }
         const n = new AudioWorkletNode(ctx, "uranus-ed", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: bytes, vals: S.v.slice() } });
-        n.onprocessorerror = () => say("The sound stopped. Reload the page."); n.connect(ctx.destination); node = n; n.port.onmessage = e => stepAt(e.data); rsent = null; push();
+        n.onprocessorerror = () => say("The sound stopped. Reload the page."); n.connect(ctx.destination); node = n; n.port.onmessage = e => { if (!far) stepAt(e.data); }; rsent = null; push();
         S.v.forEach((v, i) => call("jp_set", i, v));
         for (const [k, v] of sounding) call("jp_midi", 0x90, k, v);
       } catch (e) {
         script = ctx.createScriptProcessor(2048, 0, 2);
-        script.onaudioprocess = ev => { const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1); for (let o = 0; o < 2048; o += 1024) { const f = new Float32Array(x.memory.buffer, x.jp_render(1024), 2048); for (let i = 0; i < 1024; i++) { L[o + i] = f[2 * i]; R[o + i] = f[2 * i + 1]; } } stepAt(x.jp_step()); };
+        script.onaudioprocess = ev => { const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1); for (let o = 0; o < 2048; o += 1024) { const f = new Float32Array(x.memory.buffer, x.jp_render(1024), 2048); for (let i = 0; i < 1024; i++) { L[o + i] = f[2 * i]; R[o + i] = f[2 * i + 1]; } } if (!far) stepAt(x.jp_step()); };
         script.connect(ctx.destination);
       }
       await go; say(ctx.sampleRate === 44100 ? "" : "This browser plays at " + ctx.sampleRate + " Hz, so the pitch is off."); window.uranus = { ctx, node };
@@ -663,7 +697,7 @@ __RHYTHM__
     const m = slot < 0 && mine.find(m => m.name === name && eq(fromVals(m.values)));
     mark(); whole({ v, o: v, name, slot, lib: m ? m.id : null }, "midi"); keep(); say(name + " was chosen on the FM-1.");
   }
-  function ear(h) { for (const n of [...sounding.keys()]) still(n); here = h; $("lb").setAttribute("aria-pressed", String(h)); $("lf").setAttribute("aria-pressed", String(!h)); if (!beat) sync(); }
+  function ear(h) { for (const n of [...sounding.keys()]) still(n); here = h; $("lb").setAttribute("aria-pressed", String(h)); $("lf").setAttribute("aria-pressed", String(!h)); if (!beat) sync(); play(playing); }
   $("lb").addEventListener("click", () => ear(true)); $("lf").addEventListener("click", () => ear(false)); $("send").addEventListener("click", () => { sendAll(); say("Sent. Press SAVE on the FM-1 to keep it there."); });
   let mt = 0;                                     /* one click on the synth can move several (what followed another's gets its own): one undo */
   const midiIn = (m, synth = true) => {      /* another keyboard only plays; the FM-1 moves the faders too */
@@ -719,7 +753,7 @@ __RHYTHM__
     return u;
   }
   async function job(f, tell = fsay) {
-    if (busy) return; busy = true; const b = ["fbk", "frs", "fgo", "fno", "dsend", "ssend", "dback", "sback", "rget"].map($); b.forEach(e => { e.disabled = true; }); let u = null;
+    if (busy) return; if (far) play(0); busy = true; const b = ["fbk", "frs", "fgo", "fno", "dsend", "ssend", "dback", "sback", "rget"].map($); b.forEach(e => { e.disabled = true; }); let u = null;
     try { await f(async () => u = await unit()); } catch (e) { tell(e.message); }
     if (u) u.close(); b.forEach(e => { e.disabled = false; }); busy = false;
   }
