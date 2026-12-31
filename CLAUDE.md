@@ -33,7 +33,9 @@ in a directory that has `work/`. It takes about four minutes. The splash shows f
 ## Rules that must hold
 - **Nobody's own sounds may be lost or changed.** A new factory sound goes only into a slot that is still empty (`slot_free`); a changed
   factory sound replaces the saved one only if that is untouched (the hashes in `jp_oldlib.h` and `lib_load`). Test with old banks before a release.
-- Push test builds freely, but **release only when the owner has said yes**, and he tries it on his FM-1 first.
+- Push test builds freely, but **release only when the owner has said yes**, and has tried it on their FM-1.
+- To release: the version's branch goes into `main` through a pull request (the owner has to say yes to that too), which publishes the site. The tag and the release are the owner's to make on GitHub: give them
+  `releases/new?tag=vX.Y.Z&target=main&title=...&body=...` with the text filled in. Then try the finished file in fm1-emu, also with the memory that the version before it left behind.
 - The FM-1's own firmware is never in this repo. Licence GPL-3.0-only, like fm1-dock. No maker's sounds are copied: every sound is programmed here.
 - Not affiliated with any synth maker. Its name and logo are never on the device.
 - With its new values at their defaults (`NEW0`) a sound is what it was in 1.0.3, **sample for sample**: `tests/same.c`, the first thing `run.sh` does.
@@ -72,9 +74,10 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 ## The rhythm by USB, from 1.2 (`data()` in uranus88.c, `Unit.rhythm` in fm1bank.js)
 - 201 bytes in one order everywhere: eight patterns, LENGTH, track 1, track 2, DRUM KIT. fm1-dock's MODULE message carries them, one byte in each answer, so the sum is asked for first: often the editor
   has the same already. Written all or none, and never while the FM-1 records. The message goes to the synth that plays: so the editor first asks which one that is.
-- Send writes the shown pattern, or LENGTH and both tracks (track 2 sounds too, so it is emptied when a sequence is made), and nothing else. What was there is kept first (localStorage `uranus16.had`) for **Put back**.
+- Send writes the shown pattern, or LENGTH and both tracks (track 2 sounds too, so it is emptied when a sequence is made), and nothing else. What was there is kept first (localStorage `uranus16.had`, shared by all tabs) for **Put back**, which asks before it
+  writes over something that was not sent from here, and keeps that in its turn.
 - In a `.hbk` it is an entry named `URANUS 16 RHYTHM`: older editors and fm1-dock's own tools skip it. A restore writes it last, since a bank that is written starts the module again with what it had stored; one
-  that the file does not have is put back as it was.
+  that the file does not have is put back as it was, also when the first try stopped halfway (`owed` in `editor.html`).
 - With 1.0 or 1.1 on the FM-1 everything works but Send, Get and that entry, and the page says that 1.2 is needed.
 - Tests: `tests/host.c rhythm`, `tests/editor/rhythm.py`, `tests/editor/backup.py beats`. `tests/emulator/backup.mjs` does not cover it yet: do that when there is a finished 1.2 file. How long 201 bytes take on a real FM-1 is not measured.
 
@@ -89,26 +92,26 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
   default, so either 0 means "as before" or `store_load` has to know the difference.
 - CC 119: `4` from the editor asks what the synth knows: `6` is 1.1's yes, and 1.2 says `7` too. An older synth says nothing, and the editor then says once that it does not hear the new controls.
 - ENV-3 as the filter's envelope (1.2) is a value of its own, `P_VCFE3` with CC 92, but on the screen and in the editor it is the fourth choice of ENV in VCF MODULATION (`env_knob`, `knob_max`; `VCFE3` in `editor.html`).
-  `P_VCFENV` is set to ENV-1 beside it, for older versions, and CC 85 turns it off: so 92 always comes after 85. A 1.1 that saves a sound drops it, since it writes only its own ten values.
+  `P_VCFENV` is set to ENV-1 beside it, for older versions, and CC 85 turns it off: so 92 always comes after 85. One SAVE on a 1.1 drops it **from every sound**, since the whole store is written with 1.1's ten values: both READMEs say to back up before going back.
 
 ## What the owner has decided
 - Few but really good sounds in each group, the classics first, numbered straight through. Few *effect* sounds (that is not about chorus, delay or flanger).
 - Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
 - From 1.2 it stands on its own: "a polysynth of its own". The Roland Jupiter-8 is named once as the inspiration, in each README and in the hub card (so that a search for it finds this), not in a headline. It stays the same synth, with the same identity: never a second one. The editor has to be easy to find everywhere.
-- 1.1 is tested on the owner's FM-1 and everything went well; the most CPU they saw was about 50% (31 December 2026).
+- 1.1 was released on 31 December 2026, after the owner had tested it on their FM-1: everything went well, and the most CPU they saw was about 50%.
 - Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
 - 256 slots stay (1.1), and what is new is off by itself. VCO-1's width, ENV-1 and the chorus work as before until one of the new knobs is turned.
 
-## Next: version 1.2, a new look and a Rhythm tab (the owner said yes to the sketches, and to starting before 1.1 is out)
-On the branch `claude/version-1.2`; the design and the plans are in `docs/superpowers/`. Faults found in 1.1 are mended on `claude/version-1.1` first and taken over.
+## Next: version 1.2, a new look and a Rhythm tab (the owner said yes to the sketches)
+On the branch `claude/version-1.2`; the design and the plans are in `docs/superpowers/`. 1.1 is what `main` and the site have.
 Nothing a knob or a button does changes, and no sound does.
 - **The FM-1's screen (built; the owner has not judged it yet).** The sound in one short band at the top (number, name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
   it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
-- **The editor (built, but for the Rhythm tab).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
+- **The editor (built; the owner has not judged it yet).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
   pictures and a line of plain words. Library, the sound, Undo, Redo, Name and Keep on top, the rest under More. A tab and the keyboard fit a laptop without scrolling.
 - **The editor's Rhythm tab (built; the owner has not judged it yet).** Drums: eight patterns to click, New beat, Vary, Back to the original. Sequence: a kind, key, scale and three sliders make up 16 steps.
-  All of it is heard in the browser, from the firmware's own drums and sequencer. Send, Put back, Get and the backup are below, "The rhythm by USB".
+  All of it is heard in the browser, from the firmware's own drums and sequencer. Send, Put back, Get and the backup are above, "The rhythm by USB".
 - **ENV-3 to the filter (built; the owner has not heard it yet)**, their wish while testing 1.1: the fourth choice of ENV in VCF MODULATION, and ENV-3 is on the editor's Filter tab too.
 - The player on the web shows the same screen, so the owner can judge it there first.
 
