@@ -109,6 +109,12 @@ CC-värdet 0–127 skalas till reglagets omfång, så att till exempel CC 14 vä
 
 ## Panelen
 
+Skärmen, uppifrån och ner:
+- **Ljudet**: numret och namnet, och en prick när ljudet har ändrats. Under namnet står hur tangenterna spelar, och ARP, SEQ eller REC när de är på. Batteriet sitter till höger.
+- **Sidan**: namnet, och knappen som leder dit. Varje ruta är en av den knappens sidor, och den fyllda är den du står på.
+- **En bild** av vad sidan gör: vågen, filtrets kurva, envelopen, trummorna. Den följer med när du vrider. Medan du spelar in visar den stegen på alla sidor.
+- **De fyra rattarna**, KNOB 1–4. Den du vrider på lyser upp.
+
 | | |
 | --- | --- |
 | KNOB 1–4 | sidans fyra reglage |
@@ -143,7 +149,7 @@ Så här är de åtta takterna från början. Har du råkat ändra ett steg kan 
 
 1. Tryck på SEQ tills det står DRUM MACHINE och välj takt med ratt 1 (PATTERN).
 2. Välj instrument med en svart tangent: BD, SD, LT, CP, RS, CB, CH, OH och AC, från vänster. AC är accenten.
-3. De 16 vita tangenterna är stegen. Varje tryck slår på eller av ett steg, och längst ner på skärmen syns raden.
+3. De 16 vita tangenterna är stegen. Varje tryck slår på eller av ett steg, och på skärmen syns alla nio raderna, med den valda lite ljusare.
 
 En ändring sparas när allt har varit tyst i ungefär tre sekunder. Har trummorna spelat hela tiden sedan misstaget stänger du av FM-1 medan de spelar, så är takten som den var. Det gäller också allt annat som ändrats sedan det senast var tyst, utom ljud som sparats med SAVE.
 
@@ -164,7 +170,7 @@ Webbversionen och fusklappen byggs ur samma källkod av `.github/workflows/pages
 
 ## Status
 
-Testad på en riktig FM-1: när man hamrar på allt vad det går, med reverben på, toppade den på 47 % CPU innan delay och LOW COMP kom till (belastningen syns på skärmens nedersta rad). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Paketet startar och spelar också i fm1-emu med båda flashchippen som finns i FM-1. Den riktiga har det äldre: är din från slutet av 2026 eller senare får du gärna berätta hur det går.
+Testad på en riktig FM-1: när man hamrar på allt vad det går, med reverben på, toppade den på 47 % CPU innan delay och LOW COMP kom till (belastningen syns på GLOBAL-sidan). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Paketet startar och spelar också i fm1-emu med båda flashchippen som finns i FM-1. Den riktiga har det äldre: är din från slutet av 2026 eller senare får du gärna berätta hur det går.
 
 ## Tack
 

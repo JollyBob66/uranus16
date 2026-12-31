@@ -7,13 +7,13 @@ the README exists in both languages and both must say the same.
 
 ## Where things are
 - `modules/uranus88/`: the firmware module (the old project name lives on in the paths; do not rename it, saved sounds depend on the identity).
-  `jp_engine.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_params.h` the 60 values of a sound,
+  `jp_engine.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_pics.h` the picture on each page, `jp_params.h` the 60 values of a sound,
   `jp_presets.h` factory sounds (**generated**: edit `tools/make_presets.py` and `tools/classic_sounds.py`, run the former).
 - `web/`: `wasm.c` stand-in host, `template.html` player, `editor.html` editor and library, `cheat.py` cheat sheet (must stay at two
   A4 pages), `make.py` puts them together from the firmware's own source.
 - `web/fm1bank.js`: the FM-1's banks over USB and the `.hbk` file, for the editor's **My FM-1** (`make.py` puts it in the page).
 - `docs/drums.svg`: the drum patterns in the manuals (**generated** from `jp_drums.h`: run `tools/patterns.py` when a pattern changes; `run.sh` checks it).
-- `tests/`: `host.c` holds all native tests, one mode each, on the stand-in FM-1 in `host_fm1.h`. `tests/editor/` drives the editor in Chrome.
+- `tests/`: `host.c` holds the native tests, one mode each, on the stand-in FM-1 in `host_fm1.h`; `screen.c` those of the screen (its pages as pictures in `out/screens/pages`). `tests/editor/` drives the editor in Chrome.
 - `fmhub.json`: the hub's card. `what` is cut at 300 characters and may hold no links; `play`, `editor`, `cheat` are link fields.
 
 ## Run it
@@ -86,9 +86,10 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
 - 256 slots stay (1.1), and what is new is off by itself. VCO-1's width, ENV-1 and the chorus work as before until one of the new knobs is turned.
 
-## Next: version 1.2, a new look and a Rhythm tab (the owner said yes to the sketches; build it when 1.1 is out)
+## Next: version 1.2, a new look and a Rhythm tab (the owner said yes to the sketches, and to starting before 1.1 is out)
+On the branch `claude/version-1.2`; the design and the plans are in `docs/superpowers/`. Faults found in 1.1 are mended on `claude/version-1.1` first and taken over.
 Nothing a knob or a button does changes, and no sound does.
-- **The FM-1's screen.** The sound in one short band at the top (number, name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
+- **The FM-1's screen (built; the owner has not judged it yet).** The sound in one short band at the top (number, name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
   it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
 - **The editor.** Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large

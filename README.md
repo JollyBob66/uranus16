@@ -109,6 +109,12 @@ The CC value 0–127 is scaled to the knob's range, so CC 14, for example, choos
 
 ## The panel
 
+The screen, from the top:
+- **The sound**: its number and name, and a dot when it has been changed. Below the name: how the keys play, and ARP, SEQ or REC when they are on. The battery is at the right.
+- **The page**: its name, and the button that leads to it. Each square is one of that button's pages, and the filled one is where you are.
+- **A picture** of what the page does: the wave, the filter's curve, the envelope, the drums. It follows the knobs as you turn. While you record, it shows the steps on every page.
+- **The four knobs**, KNOB 1–4. The one you turn lights up.
+
 | | |
 | --- | --- |
 | KNOB 1–4 | the page's four controls |
@@ -143,7 +149,7 @@ These are the eight patterns as they come. A step changed by mistake can be put 
 
 1. Press SEQ until it says DRUM MACHINE, and choose the pattern with knob 1 (PATTERN).
 2. Choose an instrument with a black key: BD, SD, LT, CP, RS, CB, CH, OH and AC, from the left. AC is the accent.
-3. The 16 white keys are the steps. Each press turns one on or off, and the bottom of the screen shows the row.
+3. The 16 white keys are the steps. Each press turns one on or off, and the screen shows all nine rows, the chosen one lighter.
 
 A change is stored when all has been silent for about three seconds. If the drums have been playing ever since the mistake, switch the FM-1 off while they play, and the pattern is as it was. So is everything else changed since it was last silent, apart from sounds kept with SAVE.
 
@@ -164,7 +170,7 @@ The browser version and the cheat sheet are built from the same source by `.gith
 
 ## Status
 
-Tested on a real FM-1: played as hard as it goes, with the reverb on, it peaked at 47 % CPU before the delay and LOW COMP were added (the load is shown on the screen's bottom line). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. The package also starts and plays in fm1-emu with both flash chips the FM-1 comes with. The real unit has the older one: if yours is from late 2026 or later, please tell how it goes.
+Tested on a real FM-1: played as hard as it goes, with the reverb on, it peaked at 47 % CPU before the delay and LOW COMP were added (the GLOBAL page shows the load). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. The package also starts and plays in fm1-emu with both flash chips the FM-1 comes with. The real unit has the older one: if yours is from late 2026 or later, please tell how it goes.
 
 ## Thanks
 
