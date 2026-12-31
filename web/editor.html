@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>URANUS 16 Editor</title>
-<meta name="description" content="Every control of a URANUS 16 sound on one panel. Hear it in the browser, or edit the FM-1 over USB.">
+<meta name="description" content="Build a URANUS 16 sound step by step, with a picture of what every knob does. Hear it in the browser, or edit the FM-1 over USB.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23141517'/%3E%3Cpath d='M2 4h3v8H2z' fill='%23d43a2c'/%3E%3Cpath d='M5 4h3v8H5z' fill='%23f0b22c'/%3E%3Cpath d='M8 4h3v8H8z' fill='%232a9a58'/%3E%3Cpath d='M11 4h3v8h-3z' fill='%233a74d4'/%3E%3C/svg%3E">
 <!-- SPDX-License-Identifier: GPL-3.0-only. Source: https://github.com/JollyBob66/uranus16 (web/, modules/uranus88/).
      Fonts: Michroma and Barlow Condensed, SIL Open Font License 1.1. -->
@@ -49,6 +49,17 @@ h1 small { font: 600 15px/1 var(--label); letter-spacing: .04em; color: var(--di
 .bar input { width: 62px; min-height: 38px; background: #0c0d0e; border: 1px solid #55595e; border-radius: 4px; padding: 0 8px; }
 #name { width: 128px; color: var(--amber); text-transform: uppercase; }
 
+/* the menu under More */
+.more { position: relative; } #more.on { border-color: var(--led); color: var(--led); } #keep { background: var(--amber); border-color: var(--amber); color: #141414; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 9; width: 250px; padding: 6px; background: #191b1e; border: 1px solid #55595e; border-radius: 6px; box-shadow: 0 14px 28px rgba(0,0,0,.6); display: grid; gap: 2px; }
+.menu button { display: block; text-align: left; background: none; border-color: transparent; padding: 7px 10px; } .menu small, .tabs small { display: block; font: 400 14px/1.2 var(--label); letter-spacing: 0; color: var(--dim); margin-top: 3px; }
+.menu button[aria-pressed=true] small { color: #4a463c; }
+
+/* the tabs, in the order a sound is built */
+.tabs { display: flex; padding: 0 16px; background: #101113; border-bottom: 1px solid #2d2f33; overflow-x: auto; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: 1 0 auto; min-height: 54px; padding: 4px 12px 7px; background: none; border: 0; border-top: 5px solid color-mix(in srgb, var(--c) 45%, #101113); font-size: 17px; color: #bdbab0; cursor: pointer; }
+.tabs button:hover { color: var(--ink); background: #191b1e; } .tabs button[aria-selected=true] { color: var(--ink); background: #232528; border-top-color: var(--c); box-shadow: inset 0 -3px 0 var(--ink); } .tabs button:focus-visible { outline-offset: -3px; }
+
 /* the panel */
 .panel { padding: 12px 16px 12px; display: flex; flex-wrap: wrap; gap: 12px 10px; }
 .sec { flex: 1 0 auto; min-width: 0; border-top: 5px solid var(--c); padding-top: 6px; }
@@ -74,8 +85,19 @@ output { font-weight: 600; font-size: 15px; line-height: 1.2; margin-top: 5px; c
 .opts.long button { height: 16px; }
 .env { display: block; width: 100%; height: 26px; margin-top: 2px; } .env path { fill: rgba(240,178,44,.16); stroke: var(--yellow); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 
+/* a tab: a few groups side by side, each with a line of words and the FM-1's own picture of what it does */
+.pic, .say { display: none; }
+.panel.t { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 16px 24px; align-items: start; } .panel.t .near { display: contents; } .panel.t .sec { border-top: 0; padding-top: 0; order: var(--at); } .panel.t .sec:not(.on), .panel.t .env { display: none; }
+.panel.t h2 { font-size: 17px; text-align: left; margin: 0; } .panel.t .say { display: block; margin: 1px 0 7px; font-size: 16px; line-height: 1.2; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel.t .pic { display: block; aspect-ratio: 3; max-height: clamp(88px, calc(100vh - 562px), 230px); width: 100%; background: #0a0a0b; border: 1px solid #2d2f33; border-radius: 4px; margin-bottom: 10px; } .pic svg { display: block; width: 100%; height: 100%; }
+.pic rect { shape-rendering: crispEdges; } .pic path { fill: none; stroke-width: 2.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .pic text { font: 600 11.5px var(--label); letter-spacing: .03em; } .pic text.big { font-size: 26px; }
+.panel.t .ctl { width: 60px; } .panel.t .ctl.en { width: auto; } .panel.t .ctl > b { font-size: 14.5px; } .panel.t output { font-size: 16px; } .panel.t .opts button { height: 21px; font-size: 14.5px; } .panel.t .opts.long button { height: 17px; }
+@media (max-width: 1190px) { .panel.t.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .panel.t { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .panel.t, .panel.t.four { grid-template-columns: minmax(0, 1fr); } .panel.t .pic { max-height: none; } .panel.t .say { white-space: normal; } }
+
 /* the library: a drawer over the panel */
-.mid { position: relative; }
+.mid { position: relative; } .mid.open { min-height: max(420px, calc(100vh - 306px)); }      /* (down to the keys, also when the tab is lower than that) */
 .lib { position: absolute; left: 0; top: 0; bottom: 0; width: min(360px, 100%); z-index: 4; background: #101113; border-right: 2px solid var(--orange); box-shadow: 14px 0 24px rgba(0,0,0,.5); display: flex; flex-direction: column; padding: 10px 10px 0; gap: 8px; }
 .lib input[type=search] { width: 100%; min-height: 38px; background: #0a0a0b; border: 1px solid #55595e; border-radius: 4px; padding: 0 10px; }
 .lib .bar button { min-height: 34px; padding: 0 10px; } .lib p { margin: 0; color: var(--dim); }
@@ -120,14 +142,22 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
       <div class="sound"><button type="button" id="prev" aria-label="Previous sound">&#9664;</button><select id="sound" aria-label="Sound"></select><button type="button" id="next" aria-label="Next sound">&#9654;</button><i class="edited" id="edited" title="Changed since it was loaded"></i></div>
       <div class="bar">
         <button type="button" id="undo" disabled>Undo</button><button type="button" id="redo" disabled>Redo</button>
-        <button type="button" id="cmp" aria-pressed="false" disabled>Compare</button>
-        <button type="button" id="vary">Vary</button><button type="button" id="blank">Blank</button>
       </div>
       <span class="sp"></span>
       <div class="bar"><label for="name">Name <input id="name" maxlength="12" spellcheck="false" autocomplete="off"></label>
-        <button type="button" id="keep">Keep</button><button type="button" id="save">Save file</button><button type="button" id="open">Open file</button><button type="button" id="link">Copy link</button><input type="file" id="file" accept=".uranus16,.json,application/json" multiple hidden></div>
+        <button type="button" id="keep">Keep</button>
+        <div class="more"><button type="button" id="more" aria-haspopup="true" aria-expanded="false" aria-controls="menu">More &#9662;</button>
+          <div class="menu" id="menu" hidden>
+            <button type="button" id="cmp" aria-pressed="false" disabled>Compare<small>Hear the sound as it was loaded</small></button>
+            <button type="button" id="vary">Vary<small>Move a little of everything</small></button>
+            <button type="button" id="blank">Start from scratch<small>A plain sound to build on</small></button>
+            <button type="button" id="save">Save file<small>This sound, on your computer</small></button>
+            <button type="button" id="open">Open file<small>A sound, or a backup</small></button>
+            <button type="button" id="link">Copy link<small>To send this sound to someone</small></button>
+          </div></div><input type="file" id="file" accept=".uranus16,.json,application/json" multiple hidden></div>
     </div>
-    <div class="mid"><div class="panel" id="panel"></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Parts of the sound"></div>
+    <div class="mid"><div class="panel" id="panel" role="tabpanel"></div>
       <aside class="lib" id="drawer" aria-label="Library" hidden>
         <input type="search" id="find" placeholder="Search all sounds" aria-label="Search all sounds">
         <div class="bar"><button type="button" id="knew">Keep as new</button><button type="button" id="imp">Import</button><button type="button" id="exp">Back up mine</button></div>
@@ -153,9 +183,9 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
   <div class="cheek"></div>
 </main>
 <section class="foot">
-  <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. <b>Back up mine</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too.</p>
+  <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. Under <b>More</b> is what you can do with a single sound: a file of it, a link to send. <b>Back up mine</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too.</p>
     <p>Under <b>My FM-1</b> in the library, <b>Back up all sounds</b> saves everything stored on your FM-1 in a file, and <b>Restore from file</b> puts it back. You see what will change before anything is written. It works from version 1.0.</p></div>
-  <div><h2>Turn things</h2><p>Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p></div>
+  <div><h2>Turn things</h2><p>The tabs follow the way a sound is built, and the picture shows what the knobs under it do. <b>Everything</b> is the whole panel at once. Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p></div>
   <div><h2>Play while you turn</h2><p><b>Hold keys</b> keeps a note sounding, <b>Repeat</b> strikes it again and again. The letters <kbd>A</kbd> to <kbd>;</kbd> are white keys, <kbd>W</kbd> to <kbd>P</kbd> black ones, <kbd>Z</kbd> and <kbd>X</kbd> shift the octave.</p></div>
   <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. The name follows too, and a sound chosen with PRESETS on the FM-1 opens here. To keep one there, press SAVE on the FM-1 twice: a new sound goes to the first free slot, or turn PRESETS to another before the second press. This needs version 1.0.3. Before that the FM-1 keeps showing its own sound's name and SAVE starts at that sound's slot, LFO WAVE has no KEY, and RAND may come out as SQR. A PULSE WIDTH of VCO-2's own, ENV-3 and FLANGER are heard there from version 1.1.</p>
     <p><a href="https://github.com/JollyBob66/uranus16/releases/latest">Get the firmware</a>. <a href="./">Play the whole FM-1 version</a>. <a href="cheatsheet.html">Cheat sheet</a>. <a href="https://github.com/JollyBob66/uranus16">Source and manual</a> (GPL-3.0). An independent project, not affiliated with M-VAVE or any synth maker.</p></div>
@@ -253,6 +283,7 @@ __FM1BANK__
     if (u.btns) u.btns.forEach((b, k) => { b.setAttribute("aria-checked", String(k === S.v[i])); b.tabIndex = k === S.v[i] ? 0 : -1; });
     else { u.fd.style.setProperty("--v", v / p.max); u.fd.style.setProperty("--o", o / p.max); u.fd.setAttribute("aria-valuenow", v); u.out.textContent = text(i); u.fd.setAttribute("aria-valuetext", u.out.textContent); }
     if (u.env) env(u.env);
+    pics();
   }
   function env(e) {                                  /* the times are drawn as the faders stand, not to scale */
     const [a, d, s, r] = e.ix.map(i => (i === IX.A3 && fol(i) ? S.v[IX.A1] : shown(i)) / 127), X = 100, xa = 2 + a * 26, xd = xa + 3 + d * 26, xs = xd + 12, xr = Math.min(X, xs + 2 + r * 28), y = v => (31 - v * 28).toFixed(1);
@@ -261,12 +292,53 @@ __FM1BANK__
   function all() { for (let i = 0; i < NP; i++) draw(i); $("name").value = S.name; $("sound").value = S.lib ? "m" + S.lib : String(S.slot); buttons(); here2(); }
   function buttons() {
     const ch = S.v.some((v, i) => v !== S.o[i]);
-    $("undo").disabled = !undo.length; $("redo").disabled = !redo.length; $("cmp").disabled = !ch && !cmp; $("edited").classList.toggle("on", ch); $("keep").textContent = S.lib ? "Update" : "Keep"; $("keep").title = S.lib ? "Put the changes into this sound in your library" : "Put this sound in your library";
+    $("undo").disabled = !undo.length; $("redo").disabled = !redo.length; $("cmp").disabled = !ch && !cmp; $("more").classList.toggle("on", !!cmp); $("more").title = cmp ? "This is the sound as it was loaded. Compare again brings yours back" : ""; $("edited").classList.toggle("on", ch); $("keep").textContent = S.lib ? "Update" : "Keep"; $("keep").title = S.lib ? "Put the changes into this sound in your library" : "Put this sound in your library";
   }
   let gid = 1;
+  /* ---- the tabs. Every control is in the page once: a tab chooses which groups show, and with their pictures */
+  const TABS = [
+    ["Sound source", "what you hear first", "red", ["VCO-1", "VCO-2", "PULSE WIDTH", "SOURCE MIX"]],
+    ["Filter", "bright or dark", "orange", ["VCF", "VCF MODULATION", "ENV-1"]],
+    ["Volume", "how a note starts and ends", "yellow", ["ENV-2 (VCA)", "VCA / KEYBOARD"]],
+    ["Movement", "vibrato and sweeps", "white", ["LFO", "VCO MODULATOR", "ENV-3"]],
+    ["Effects", "chorus, flanger, delay, reverb", "blue", ["CHORUS", "FLANGER", "DELAY", "REVERB"]],
+    ["Playing", "keys, velocity, glide", "grey", ["KEY ASSIGN", "VCA / KEYBOARD"]],
+    ["Everything", "the whole panel", "silver-2", null]];
+  const SAY = {
+    "VCO-1": "The first tone. WAVE is its colour.", "VCO-2": "The second. FINE makes the two beat.", "PULSE WIDTH": "For the PULSE wave: full or thin.", "SOURCE MIX": "How much of each. HPF cuts the bass.",
+    "VCF": "Takes the treble above CUTOFF.", "VCF MODULATION": "What moves the cutoff, and how far.", "ENV-1": "The shape of the filter's move in every note.",
+    "ENV-2 (VCA)": "How loud a note is, from first to last.", "VCA / KEYBOARD": "How hard, how high, and the glide between notes.",
+    "LFO": "A slow wave that makes other things move.", "VCO MODULATOR": "Bends the pitch: vibrato, or a sweep at the start.", "ENV-3": "The shape of that sweep. =ENV-1 until you turn it.",
+    "CHORUS": "Wide, like several players.", "FLANGER": "A whoosh that sweeps.", "DELAY": "Echoes. The FM-1 sets their time.", "REVERB": "A room. The FM-1 sets its size.",
+    "KEY ASSIGN": "What one key plays, and how far the wheels reach." };
+  let tab = TABS.length - 1, pt = 0;
+  /* the picture as the synth itself draws it (jp_pic in web/wasm.c), in curves instead of dots */
+  function pics() { if (!pt && x && TABS[tab][3]) pt = requestAnimationFrame(() => { pt = 0; if (!TABS[tab][3]) return; S.v.forEach((v, i) => x.jp_set(i, v)); for (const s of SECS) if (s.el.classList.contains("on")) { const h = picture(s.pg); if (h !== s.svg) s.pic.innerHTML = s.svg = h; } }); }
+  function picture(pg) {
+    const f = new Float32Array(x.memory.buffer, x.jp_pic(pg)), end = f[0], col = c => `rgb(${Math.round((c >> 11) * 255 / 31)} ${Math.round((c >> 5 & 63) * 255 / 63)} ${Math.round((c & 31) * 255 / 31)})`; let h = "";
+    for (let i = 1; i < end;) {
+      const [k, a, b, c, d, e, n] = f.subarray(i, i + 7);
+      if (k === 0) { h += `<rect x="${a}" y="${b}" width="${c}" height="${d}" fill="${col(e)}"/>`; i += 6; }
+      else if (k === 1) { const t = String.fromCharCode(...f.subarray(i + 7, i + 7 + n)).replace(/&/g, "&amp;").replace(/</g, "&lt;"); h += `<text x="${a}" y="${b + (c ? 25 : 12)}" text-anchor="${["start", "middle", "end"][d]}" fill="${col(e)}"${c ? ' class="big"' : ""}>${t}</text>`; i += 7 + n; }
+      else { let p = ""; for (let j = 0; j < b; j++) p += (j ? "L" : "M") + (a + j + .5) + " " + (k === 2 ? c + 1 - f[i + 6 + j] * d : c + d - f[i + 6 + j] * d).toFixed(2);
+        h += (k === 3 ? `<path d="${p}V${c + d}H${a + .5}Z" style="fill:${col(e)};fill-opacity:.2;stroke:none"/>` : "") + `<path d="${p}" stroke="${col(e)}"/>`; i += 6 + b; }
+    }
+    return `<svg viewBox="0 0 240 80">${h}</svg>`;
+  }
+  function open(n, focus) {
+    tab = n; const l = TABS[n][3], p = $("panel"), T = $("tabs"); p.classList.toggle("t", !!l); p.classList.toggle("four", !!l && l.length > 3); p.style.setProperty("--n", l ? l.length : 1); p.setAttribute("aria-label", TABS[n][0]);
+    for (const s of SECS) { const at = l ? l.indexOf(s.title) : -1; s.el.classList.toggle("on", at >= 0); s.el.style.setProperty("--at", at); }
+    [...T.children].forEach((b, i) => { b.setAttribute("aria-selected", String(i === n)); b.tabIndex = i === n ? 0 : -1; if (i === n) { if (focus) b.focus({ preventScroll: true }); T.scrollLeft = b.offsetLeft - T.offsetLeft - (T.clientWidth - b.offsetWidth) / 2; } });
+    try { localStorage.setItem("uranus16.tab", TABS[n][0]); } catch (e) { /* private window */ } pics();
+  }
+  TABS.forEach(([name, words, c], i) => {
+    const b = document.createElement("button"), t = document.createElement("small"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-controls", "panel"); b.style.setProperty("--c", `var(--${c})`); t.textContent = words; b.append(name, t); $("tabs").append(b);
+    b.addEventListener("click", () => open(i)); b.addEventListener("keydown", e => { const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key]; if (k !== undefined) { e.preventDefault(); open((k + TABS.length) % TABS.length, true); } });
+  });
   for (const sec of SECS) {
     const s = document.createElement("section"), h = document.createElement("h2"), row = document.createElement("div");
-    s.className = "sec"; s.style.flexGrow = sec.ix.length; s.style.setProperty("--c", `var(--${sec.color})`); h.textContent = sec.title; row.className = "row"; s.append(h, row);
+    const words = document.createElement("p"), pic = document.createElement("div"); words.className = "say"; words.textContent = SAY[sec.title]; pic.className = "pic"; pic.setAttribute("aria-hidden", "true"); sec.el = s; sec.pic = pic;
+    s.className = "sec"; s.style.flexGrow = sec.ix.length; s.style.setProperty("--c", `var(--${sec.color})`); h.textContent = sec.title; row.className = "row"; s.append(h, words, pic, row);
     if (sec.ix.length === 1) { let g = $("panel").lastElementChild; if (!g.classList.contains("near")) { const a = g; g = document.createElement("div"); g.className = "near"; g.style.flexGrow = 6; a.replaceWith(g); g.append(a); } g.append(s); } else $("panel").append(s);     /* one of a single control never gets a row to itself */
     for (const i of sec.ix) {
       const p = PAR[i], c = document.createElement("div"), l = document.createElement("b"), full = sec.title + " " + p.label; c.className = "ctl"; l.textContent = p.label; c.append(l); row.append(c);
@@ -297,11 +369,18 @@ __FM1BANK__
     }
   }
 
+  { let n = 0; try { n = Math.max(0, TABS.findIndex(t => t[0] === localStorage.getItem("uranus16.tab"))); } catch (e) { /* private window */ } open(n); }
+
+  /* ---- the menu under More */
+  function menu(on) { $("menu").hidden = !on; $("more").setAttribute("aria-expanded", String(on)); }
+  $("more").addEventListener("click", () => menu($("menu").hidden)); $("menu").addEventListener("click", e => { if (e.target.closest("button")) menu(false); });
+  window.addEventListener("pointerdown", e => { if (!e.target.closest(".more")) menu(false); }); window.addEventListener("keydown", e => { if (e.key === "Escape" && !$("menu").hidden) { menu(false); $("more").focus(); } });
+
   /* ---- undo, compare, vary */
   $("undo").addEventListener("click", back); $("redo").addEventListener("click", fwd);
   function back() { if (!undo.length) return; redo.push(snap()); const n = undo.pop(); group = 0; cmp = null; whole(n); }
   function fwd() { if (!redo.length) return; undo.push(snap()); const n = redo.pop(); group = 0; whole(n); }
-  $("cmp").addEventListener("click", () => { const t = cmp; if (t) { cmp = null; whole(t); } else { const now = snap(); whole({ ...now, v: now.o }); cmp = now; } $("cmp").setAttribute("aria-pressed", String(!!cmp)); buttons(); say(cmp ? "The sound as it was loaded. Press Compare again for yours." : ""); });
+  $("cmp").addEventListener("click", () => { const t = cmp; if (t) { cmp = null; whole(t); } else { const now = snap(); whole({ ...now, v: now.o }); cmp = now; } $("cmp").setAttribute("aria-pressed", String(!!cmp)); buttons(); say(cmp ? "The sound as it was loaded. Compare (under More) brings yours back." : ""); });
   const STAY = new Set(["LEVEL", "MIX1", "MIX2", "V2FINE", "BEND", "WHEEL", "VCAVEL", "VCFVEL", "LFOVCO", "ENVVCO", "XMOD", "PORTA", "ENVKF", "KEYFLW", "VDEPTH"]);
   $("vary").addEventListener("click", () => { mark(); PAR.forEach((p, i) => { if (p.names || STAY.has(p.id) || fol(i) || (/^FL/.test(p.id) && !S.v[IX.FLMODE]) || (S.v[i] === 0 && Math.random() < .8)) return; put(i, Math.max(p.id === "A3" ? 1 : 0, S.v[i] + (Math.random() + Math.random() - 1) * 22)); });     /* what is off stays as it is, and ENV-3 its own */ all(); say("A little of everything moved. Undo takes it back."); });
   $("blank").addEventListener("click", () => { mark(); const u = [...new Uint8Array(x.memory.buffer, x.jp_blank(), NP)]; whole({ v: u, o: u, name: "MY SOUND", slot: -1, lib: null }); say("A plain sound to build on."); });
@@ -372,7 +451,7 @@ __FM1BANK__
     S.o = S.v.slice(); if (S.name !== name) { S.name = name; sayName(5); } S.lib = id; cmp = null; $("cmp").setAttribute("aria-pressed", "false"); store(); all(); keep(); say(name + (old ? " updated" : " is") + " in your library.");
   }
   $("keep").addEventListener("click", () => keepAs(S.lib)); $("knew").addEventListener("click", () => keepAs(null));
-  function drawer(on) { $("drawer").hidden = !on; $("lib").setAttribute("aria-pressed", String(on)); if (on) { rows(); here2(true); showCopies(); } }
+  function drawer(on) { $("drawer").hidden = !on; $("drawer").parentElement.classList.toggle("open", on); $("lib").setAttribute("aria-pressed", String(on)); if (on) { rows(); here2(true); showCopies(); } }
   $("lib").addEventListener("click", () => drawer($("drawer").hidden)); $("find").addEventListener("input", () => rows());
   $("imp").addEventListener("click", () => { into = true; $("file").click(); });
   $("exp").addEventListener("click", () => { if (!mine.length) { lsay("There is nothing of yours to back up yet."); return; } lsay("Saved " + download("URANUS 16 library", { format: "uranus16-library", version: 1, sounds: mine.map(({ name, values }) => ({ name, values })) }) + ", " + mine.length + (mine.length === 1 ? " sound." : " sounds.")); });
@@ -578,7 +657,7 @@ __FM1BANK__
     for (let i = 0; i < 256; i++) names.push(nameOf(x, i));
     list(); load(48);
     if (!fromLink()) try { const k = JSON.parse(localStorage.getItem("uranus16.edit")); const full = a => Array.isArray(a) && a.length <= NP && a.length >= 50 ? blankOf.map((b, i) => a[i] ?? b) : null; if (k && full(k.v) && full(k.o)) { whole({ ...k, v: full(k.v), o: full(k.o) }); say("Your last sound is back. Press a key to start."); } } catch (e) { /* none */ }
-    undo = []; redo = []; all(); window.uranusEd = { get S() { return S; }, PAR, x, turn, midiIn, setOut: o => { out = o; }, toLink, readLink, slotsOf };
+    undo = []; redo = []; all(); window.uranusEd = { get S() { return S; }, PAR, SECS, x, turn, midiIn, setOut: o => { out = o; }, toLink, readLink, slotsOf };
   }).catch(e => say("This browser can't run it (no WebAssembly)."));
 })();
 </script>
