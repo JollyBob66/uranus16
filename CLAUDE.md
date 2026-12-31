@@ -1,6 +1,6 @@
 # URANUS 16: notes for whoever works on it next
 
-A sixteen-voice Jupiter-8-flavoured firmware for the M-VAVE FM-1, plus the same code in the browser and a sound editor.
+A polysynth of its own, sixteen voices, as a firmware for the M-VAVE FM-1, plus the same code in the browser and a sound editor.
 Live: https://jollybob66.github.io/uranus16/ (player), `/editor.html` (editor), `/cheatsheet.html`. Released through GitHub
 releases, which The Firmware Hub reads. The owner writes Swedish: answer in short, plain Swedish. Everything on the site is in English;
 the README exists in both languages and both must say the same.
@@ -11,6 +11,7 @@ the README exists in both languages and both must say the same.
   `jp_presets.h` factory sounds (**generated**: edit `tools/make_presets.py` and `tools/classic_sounds.py`, run the former).
 - `web/`: `wasm.c` stand-in host, `template.html` player, `editor.html` editor and library, `cheat.py` cheat sheet (must stay at two
   A4 pages), `make.py` puts them together from the firmware's own source.
+  The editor's pictures are `jp_pics.h`'s too: `jp_pic` in `wasm.c` writes down what `pic_draw` draws, and `picture()` in `editor.html` makes an SVG of it.
 - `web/fm1bank.js`: the FM-1's banks over USB and the `.hbk` file, for the editor's **My FM-1** (`make.py` puts it in the page).
 - `docs/drums.svg`: the drum patterns in the manuals (**generated** from `jp_drums.h`: run `tools/patterns.py` when a pattern changes; `run.sh` checks it).
 - `tests/`: `host.c` holds the native tests, one mode each, on the stand-in FM-1 in `host_fm1.h`; `screen.c` those of the screen (its pages as pictures in `out/screens/pages`). `tests/editor/` drives the editor in Chrome.
@@ -34,7 +35,7 @@ in a directory that has `work/`. It takes about four minutes. The splash shows f
   factory sound replaces the saved one only if that is untouched (the hashes in `jp_oldlib.h` and `lib_load`). Test with old banks before a release.
 - Push test builds freely, but **release only when the owner has said yes**, and he tries it on his FM-1 first.
 - The FM-1's own firmware is never in this repo. Licence GPL-3.0-only, like fm1-dock. No maker's sounds are copied: every sound is programmed here.
-- Not affiliated with any synth maker: "in the spirit of the Roland Jupiter-8", never its logo or name on the device.
+- Not affiliated with any synth maker. Its name and logo are never on the device.
 - With its new values at their defaults (`NEW0`) a sound is what it was in 1.0.3, **sample for sample**: `tests/same.c`, the first thing `run.sh` does.
 - A list value never gets longer: a CC is scaled to the length of its list, so one more choice would change what every CC means. Use a new value, 0 = as before.
 - `midi_send` has a queue of 64 messages and drops what does not fit: send a few per `draw()`.
@@ -82,7 +83,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 ## What the owner has decided
 - Few but really good sounds in each group, the classics first, numbered straight through. Few *effect* sounds (that is not about chorus, delay or flanger).
 - Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
-- "Jupiter" has to be in the hub card's text, so that a search for it finds this. The editor has to be easy to find everywhere.
+- From 1.2 it stands on its own: "a polysynth of its own". The Roland Jupiter-8 is named once as the inspiration, in each README and in the hub card (so that a search for it finds this), not in a headline. It stays the same synth, with the same identity: never a second one. The editor has to be easy to find everywhere.
 - Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
 - 256 slots stay (1.1), and what is new is off by itself. VCO-1's width, ENV-1 and the chorus work as before until one of the new knobs is turned.
 
@@ -92,7 +93,7 @@ Nothing a knob or a button does changes, and no sound does.
 - **The FM-1's screen (built; the owner has not judged it yet).** The sound in one short band at the top (number, name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
   it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
-- **The editor.** Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
+- **The editor (built, but for the Rhythm tab).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
   pictures and a line of plain words. Library, the sound, Undo, Redo, Name and Keep on top, the rest under More. A tab and the keyboard fit a laptop without scrolling.
 - **The editor's Rhythm tab: drums and sequence.** All of it is heard in the browser first; nothing on the FM-1 changes until **Send to the FM-1** is pressed.
   - Drums: patterns 1..8 as nine rows of 16 steps to click, Play, New beat, Vary, and **Back to the original** (`DR_FACTORY`'s pattern).
