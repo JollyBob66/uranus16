@@ -426,7 +426,7 @@ static void pic_seq(void)                       /* the 16 steps: track 1, and tr
             uint16_t c = shade(SEC[t ? CO_ORANGE : CO_BLUE], i < len ? 32u : 9u);
             if (s != SEQ_TIE) last = s;
             if (last < 128u) D_cv_rect(x, 72 - (int32_t)((last - lo) * 60u / (hi - lo)) + (int32_t)t, w > 13 && !tied ? 13 : w, 4, c);
-            if (jp_seq_rec == t + 1u && i == at) D_cv_rect(8 + (int32_t)i * 14, 8, 13, 70, last < 128u ? shade(C_LED, 12) : C_LEDOFF);
+            if (jp_seq_rec == t + 1u && i == at) D_cv_rect(8 + (int32_t)i * 14, 8, 13, 70, shade(SEC[t ? CO_ORANGE : CO_BLUE], last < 128u ? 14 : 7));     /* the track's own colour: which one is recorded */
         }
     }
     if (at < JP_STEPS) D_cv_rect(8 + (int32_t)at * 14, 1, 13, 4, C_LED);

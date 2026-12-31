@@ -17,9 +17,11 @@ static uint16_t was[240 * 240];
 static char cut_text[80];                       /* the last text that did not fit in its canvas */
 static int cuts;
 static char texts[60][40]; static int ntexts;   /* what was written since texts_clear() */
+static int left_end, chip_x;
 static void t_cv_text(int32_t x, int32_t y, uint32_t big, const char *s, uint16_t fg)
 {
     if (x < 0 || y < -3 || x + f_text_w(big, s) > cvw || y + (big ? 32 : 16) > cvh + 3) { cuts++; snprintf(cut_text, sizeof cut_text, "page %d (%s): \"%s\" at %d,%d in %dx%d", page, PAGES[page].title, s, x, y, cvw, cvh); }
+    if (cvh == 38 && y == 20) { if (x == 68) left_end = x + f_text_w(big, s); else if (x < chip_x) chip_x = x; }     /* the sound's band, its second row */
     if (ntexts < 60) snprintf(texts[ntexts++], 40, "%s", s);
     f_cv_text(x, y, big, s, fg);
 }
@@ -118,7 +120,9 @@ int main(int argc, char **argv)
     /* REC on any page: the steps are seen as they are keyed in */
     base(); page = PG_VCF; press(HB_BTN_REC); CHECK(page == PG_SEQ, "REC goes to the SEQUENCER"); press(HB_BTN_ENV); now_ms += 60; hb_module.draw(0); CHECK(page == PG_ENV1 && wrote("REC"), "ENV-1 while recording");
     keep(); hb_module.ui(HB_EV_KEY_DOWN | 5, 90); hb_module.ui(HB_EV_KEY_UP | 5, 0); now_ms += 60; hb_module.draw(0); CHECK(rows_differ(63, 143), "a step that is keyed in shows there too");
-    keep(); page = PG_SEQ; now_ms += 60; hb_module.draw(0); CHECK(!rows_differ(63, 143), "as on the SEQUENCER page"); press(HB_BTN_REC); press(HB_BTN_REC); CHECK(!jp_seq_rec, "done");
+    keep(); page = PG_SEQ; now_ms += 60; hb_module.draw(0); CHECK(!rows_differ(63, 143), "as on the SEQUENCER page");
+    ntexts = 0; hb_module.draw(1); CHECK(wrote("REC 1") && !wrote("REC 2"), "which track is recorded"); press(HB_BTN_REC); keep(); ntexts = 0; hb_module.draw(1); CHECK(jp_seq_rec == 2 && wrote("REC 2") && !wrote("REC 1") && rows_differ(63, 143), "and the other, in the picture too"); press(HB_BTN_REC); CHECK(!jp_seq_rec, "done");
+    base(); jp_g[G_KEYMODE] = KM_SPLIT; jp_g[G_LOWER] = 199; jp_seq_rec = 2; jp_arp_on = 1; chip_x = 240; left_end = 0; hb_module.draw(1); printf("     the widest: the text ends at %d, the chips begin at %d\n", left_end, chip_x - 3); CHECK(left_end > 68 && left_end <= chip_x - 3, "SPLIT 200, REC and ARP have room side by side"); jp_seq_rec = 0; jp_arp_on = 0;
     base();
 
     /* the turned knob is lit, and dark again */
