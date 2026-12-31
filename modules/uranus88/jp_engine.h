@@ -272,7 +272,7 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
         pw2 = 0.5f - pw2;
 
         /* VCF */
-        oct = c->cut + c->envmod * (c->vcfenv ? v->e2 : v->e1) + c->vcflfo * lfo * v->fade
+        oct = c->cut + c->envmod * (c->vcfenv == 2u ? v->e3 : c->vcfenv ? v->e2 : v->e1) + c->vcflfo * lfo * v->fade
             + c->keyflw * ((float)v->note - 60.0f) * (1.0f / 12.0f) + c->vcfvel * (v->vel - 0.6f)
             + v->cutoff_off * c->analog;
         fc = 16.0f * jp_exp2(oct);
@@ -1104,7 +1104,7 @@ static void derive(uint32_t L, uint32_t nsb)
     c->dest = p[P_MODDEST] > 2u ? 1u : p[P_MODDEST];
     c->sync = p[P_SYNC] ? 1u : 0u;
     c->slope = p[P_SLOPE] ? 1u : 0u;
-    c->vcfenv = p[P_VCFENV] == VE_ENV2 ? 1u : 0u;
+    c->vcfenv = p[P_VCFE3] ? 2u : p[P_VCFENV] == VE_ENV2 ? 1u : 0u;
     x = q[P_PW] * (0.46f / 127.0f);
     c->pwm_man = p[P_PWMSRC] == PWM_MAN ? x : 0.0f;
     c->pwm_lfo = p[P_PWMSRC] == PWM_LFO ? x : 0.0f;
@@ -1127,7 +1127,7 @@ static void derive(uint32_t L, uint32_t nsb)
     c->cut = q[P_CUTOFF] * (10.0f / 127.0f);
     x = q[P_RES] * (1.0f / 127.0f); c->res_k = 4.15f * x * (0.45f + 0.55f * x);
     c->comp = 0.35f;
-    c->envmod = q[P_ENVMOD] * (9.0f / 127.0f) * (p[P_VCFENV] == VE_NEG1 ? -1.0f : 1.0f);   /* ENV-1 upside down */
+    c->envmod = q[P_ENVMOD] * (9.0f / 127.0f) * (p[P_VCFENV] == VE_NEG1 && !p[P_VCFE3] ? -1.0f : 1.0f);   /* ENV-1 upside down */
     c->vcflfo = q[P_VCFLFO] * (3.0f / 127.0f);
     c->keyflw = q[P_KEYFLW] * (1.0f / 127.0f);
     c->vcfvel = q[P_VCFVEL] * (3.0f / 127.0f);
