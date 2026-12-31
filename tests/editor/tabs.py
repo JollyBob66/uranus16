@@ -6,7 +6,7 @@ with sync_playwright() as p:
     U='http://127.0.0.1:8140/editor.html'; g.goto(U); g.wait_for_function('window.uranusEd'); w=lambda ms=80:g.wait_for_timeout(ms)
     I=lambda i:g.evaluate('i=>uranusEd.PAR.findIndex(p=>p.id===i)',i); T=lambda i,v:(g.evaluate('([i,v])=>uranusEd.turn(i,v)',[I(i),v]),w()); V=lambda i:g.evaluate('i=>uranusEd.S.v[i]',I(i))
     tabs=g.locator('[role=tab]'); names=tabs.evaluate_all('l=>l.map(t=>t.firstChild.textContent)'); tab=lambda n:(tabs.filter(has_text=n).first.click(),w())
-    ck(names==['Sound source','Filter','Volume','Movement','Effects','Playing','Rhythm','Everything'],'flikarna: %s'%names); ck(tabs.nth(0).get_attribute('aria-selected')=='true','första gången: Sound source')
+    ck(names==['Sound source','Filter','Volume & keys','Movement','Effects','Rhythm','Everything'],'flikarna: %s'%names); ck(tabs.nth(0).get_attribute('aria-selected')=='true','första gången: Sound source')
     # the pictures: every section has one, inside its frame and with nothing but numbers in it
     r=g.evaluate('''()=>{const E=uranusEd,x=E.x,bad=[];let n=0;const at=(v)=>{E.PAR.forEach((p,i)=>x.jp_set(i,v===null?Math.floor(Math.random()*(p.max+1)):v?p.max:0))};
       for(let t=0;t<60;t++){at(t===0?0:t===1?1:null);for(const s of E.SECS){const a=x.jp_pic(s.pg)/4,f=new Float32Array(x.memory.buffer),m=f[a];let i=1,ops=0;if(!(m>5)){bad.push(s.title+" tom");continue}
@@ -21,7 +21,7 @@ with sync_playwright() as p:
         if not (m[3] and m[4]): low.append((n,m))
         g.screenshot(path='build/editor/tab-%s.png'%n.split()[0].lower())
     ck(not fits,'varje flik och tangenterna ryms på 1280 x 720, i en rad %s'%fits); ck(not low,'varje grupp har en bild och en rad ord %s'%low)
-    ck(seen==set(g.evaluate('uranusEd.SECS.map(s=>s.title)')),'alla grupper finns på någon flik')
+    ck(seen==set(g.evaluate('uranusEd.SECS.map(s=>s.title)')),'alla grupper finns på någon flik'); tab('Volume'); ck(g.evaluate(SHOWN)==['ENV-2 (VCA)','VCA / KEYBOARD','KEY ASSIGN'],'Volume & keys: %s'%g.evaluate(SHOWN))
     tab('Filter'); ck(g.evaluate(SHOWN)==['VCF','VCF MODULATION','ENV-1','ENV-3'],'Filter: %s'%g.evaluate(SHOWN))
     # the picture follows: the knob, undo, another sound, the FM-1, and with the sound on
     P=lambda t='VCF':g.evaluate('t=>[...document.querySelectorAll(".sec")].find(s=>s.querySelector("h2").textContent===t).querySelector(".pic").innerHTML',t)
@@ -29,7 +29,7 @@ with sync_playwright() as p:
     g.select_option('#sound','48'); w(); g.keyboard.down('a'); g.wait_for_timeout(700); g.keyboard.up('a'); ck(g.evaluate('uranus.ctx.state')=='running' and P()==a,'(ljudet på)'); T('CUTOFF',20); ck(P()!=a,'också när ljudet är på'); g.click('#undo'); w(); ck(P()==a,'och ångra')
     e=P('ENV-1'); g.click('#midi'); w(200); g.evaluate('__in.onmidimessage({data:[0xB0,74,99]})'); w(); ck(P()!=a and P('ENV-1')==e,'vrids synten följer bilden, och bara den det gäller')
     # keys and memory
-    tab('Movement'); g.keyboard.press('ArrowRight'); w(); ck(g.evaluate('document.activeElement.getAttribute("aria-selected")')=='true' and tabs.nth(4).get_attribute('aria-selected')=='true','pil höger: nästa flik'); g.keyboard.press('End'); w(); ck(tabs.nth(7).get_attribute('aria-selected')=='true','End: sista'); g.keyboard.press('Home'); g.keyboard.press('ArrowLeft'); w(); ck(tabs.nth(7).get_attribute('aria-selected')=='true','och runt'); ck(tabs.evaluate_all('l=>l.filter(t=>t.tabIndex===0).length')==1,'ett tabbstopp')
+    tab('Movement'); g.keyboard.press('ArrowRight'); w(); ck(g.evaluate('document.activeElement.getAttribute("aria-selected")')=='true' and tabs.nth(4).get_attribute('aria-selected')=='true','pil höger: nästa flik'); g.keyboard.press('End'); w(); ck(tabs.nth(6).get_attribute('aria-selected')=='true','End: sista'); g.keyboard.press('Home'); g.keyboard.press('ArrowLeft'); w(); ck(tabs.nth(6).get_attribute('aria-selected')=='true','och runt'); ck(tabs.evaluate_all('l=>l.filter(t=>t.tabIndex===0).length')==1,'ett tabbstopp')
     ck(len(g.evaluate(SHOWN))==len(g.evaluate('uranusEd.SECS')) and g.locator('.ctl:visible').count()==g.evaluate('uranusEd.PAR.filter(p=>!p.hid).length') and not g.locator('.pic:visible').count(),'Everything: allt, en gång, som förut'); g.screenshot(path='build/editor/tab-all.png')
     tab('Effects'); g.reload(); g.wait_for_function('window.uranusEd'); w(); ck(tabs.nth(4).get_attribute('aria-selected')=='true' and 'CHORUS' in g.evaluate(SHOWN) and '<svg' in P('CHORUS'),'fliken är kvar efter omladdning, med bild')
     # the top row
@@ -40,6 +40,13 @@ with sync_playwright() as p:
     g.click('#more'); g.click('#cmp'); ck(g.evaluate('uranusEd.S.v.join()')==v0 and g.get_attribute('#more','class')=='on' and 'as it was' in g.inner_text('#st'),'Compare: originalet, och More lyser'); 
     if not vis(): g.click('#more')
     g.click('#cmp'); ck(g.evaluate('uranusEd.S.v.join()')==v1 and g.get_attribute('#more','class')!='on','och tillbaka, släckt')
+    # few buttons, each with a name of its own; what is seldom needed is under More, and the list of devices only when the FM-1 was not found
+    q=c.new_page(); q.set_default_timeout(5000); q.goto(U); q.wait_for_function('window.uranusEd'); txt=lambda i:q.inner_text('#'+i); q.click('#more'); ck(not q.is_visible('#send') and q.is_visible('#save'),'inte ansluten: inget att skicka igen'); q.click('#more'); q.click('#lib'); lb=q.locator('#drawer .bar button:visible').all_inner_texts(); ck(lb==['Keep as new','Back up library','Back up FM-1','Restore from file'],'Library: %s'%lb); q.click('#lib')
+    q.locator('[role=tab]').filter(has_text='Rhythm').click(); ck(txt('dorig')=='Factory beat','Rhythm: %s'%txt('dorig'))
+    q.click('#midi'); q.wait_for_timeout(200); ck(not q.is_visible('#port') and not q.is_visible('#midi') and not q.is_visible('#send') and q.is_visible('#listen'),'ansluten: bara valet av var det hörs'); n=q.evaluate('__sent.length'); q.click('#more'); ck(q.is_visible('#send'),'Send the sound again finns under More')
+    if q.is_visible('#send'): q.click('#send'); q.wait_for_timeout(100); ck(q.evaluate('__sent.length')-n>=60 and not q.is_visible('#save') and 'Sent' in txt('st'),'och det skickas')
+    q.close()
+    q=c.new_page(); q.add_init_script('{const o=navigator.requestMIDIAccess;navigator.requestMIDIAccess=async()=>{const a=await o();a.outputs.set("o2",{id:"o2",name:"Felucca",send(){}});return a}}'); q.goto(U); q.wait_for_function('window.uranusEd'); q.click('#midi'); q.wait_for_timeout(200); ck(q.is_visible('#port'),'två FM-1: listan syns, så att man kan välja'); q.close()
     # a small laptop's window: the pictures give way, not the knobs
     g.set_viewport_size({'width':1366,'height':650}); o=[]
     for n in names[:-2]: tab(n); m=g.evaluate('''()=>[Math.round(document.querySelector('.hands').getBoundingClientRect().top-document.getElementById('panel').getBoundingClientRect().bottom),Math.round(innerHeight-document.getElementById('keys').getBoundingClientRect().bottom),Math.min(...[...document.querySelectorAll('.pic')].filter(e=>e.offsetParent).map(e=>e.clientHeight))]'''); (m[0]>=-1 and m[1]>=-1 and m[2]>=80) or o.append((n,m))
