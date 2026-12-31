@@ -12,6 +12,7 @@ the README exists in both languages and both must say the same.
 - `web/`: `wasm.c` stand-in host, `template.html` player, `editor.html` editor and library, `cheat.py` cheat sheet (must stay at two
   A4 pages), `make.py` puts them together from the firmware's own source.
 - `web/fm1bank.js`: the FM-1's banks over USB and the `.hbk` file, for the editor's **My FM-1** (`make.py` puts it in the page).
+- `docs/drums.svg`: the drum patterns in the manuals (**generated** from `jp_drums.h`: run `tools/patterns.py` when a pattern changes; `run.sh` checks it).
 - `tests/`: `host.c` holds all native tests, one mode each, on the stand-in FM-1 in `host_fm1.h`. `tests/editor/` drives the editor in Chrome.
 - `fmhub.json`: the hub's card. `what` is cut at 300 characters and may hold no links; `play`, `editor`, `cheat` are link fields.
 

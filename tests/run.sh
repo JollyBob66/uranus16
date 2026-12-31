@@ -3,6 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/rt/wav out/screens out/m build/v103
+python3 tools/patterns.py --check                   # the manuals' picture of the drum patterns
 # every sound as in 1.0.3, to the sample: that version's module from its tag, and this one
 for f in $(git ls-tree --name-only v1.0.3 modules/uranus88/); do git show "v1.0.3:$f" > "build/v103/$(basename "$f")"; done
 cc -O2 -w -DJP_NO_SPLASH -Itests -Ibuild/v103 '-DJP_MODULE="../build/v103/uranus88.c"' tests/same.c -o build/same103 -lm

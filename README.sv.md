@@ -135,6 +135,18 @@ Säkerhetsnät från fm1-dock:
 - URANUS 16 läser inte andra firmwares ljud, projekt eller samplingar.
 - Batteriet visas uppe till höger: tre streck, två, ett, och rött med LOW BATTERY när det är dags att ladda. Under laddning visar det mer än vad batteriet har. Ladda FM-1 innan du installerar något.
 
+## Trumtakterna
+
+Så här är de åtta takterna från början. Har du råkat ändra ett steg kan du lägga tillbaka det härifrån. Det går inte att ångra, och takterna följer inte med i **Back up all sounds**.
+
+![De åtta trumtakterna, steg för steg](docs/drums.svg)
+
+1. Tryck på SEQ tills det står DRUM MACHINE och välj takt med ratt 1 (PATTERN).
+2. Välj instrument med en svart tangent: BD, SD, LT, CP, RS, CB, CH, OH och AC, från vänster. AC är accenten.
+3. De 16 vita tangenterna är stegen. Varje tryck slår på eller av ett steg, och längst ner på skärmen syns raden.
+
+En ändring sparas när allt har varit tyst i ungefär tre sekunder. Har trummorna spelat hela tiden sedan misstaget stänger du av FM-1 medan de spelar, så är takten som den var. Det gäller också allt annat som ändrats sedan det senast var tyst, utom ljud som sparats med SAVE.
+
 ## Bygga
 
 Kompilatorn för chippet (JieLi:s clang) finns bara för Linux x86-64. GitHub bygger firmwaren:

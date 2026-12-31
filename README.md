@@ -135,6 +135,18 @@ Safety nets from fm1-dock:
 - URANUS 16 does not read other firmwares' sounds, projects or samples.
 - The battery is at the top right: three bars, two, one, and red with LOW BATTERY when it is time to charge. While charging it shows more than the battery holds. Charge the FM-1 before you install anything.
 
+## The drum patterns
+
+These are the eight patterns as they come. A step changed by mistake can be put back from here: there is no undo, and **Back up all sounds** does not hold the patterns.
+
+![The eight drum patterns, step by step](docs/drums.svg)
+
+1. Press SEQ until it says DRUM MACHINE, and choose the pattern with knob 1 (PATTERN).
+2. Choose an instrument with a black key: BD, SD, LT, CP, RS, CB, CH, OH and AC, from the left. AC is the accent.
+3. The 16 white keys are the steps. Each press turns one on or off, and the bottom of the screen shows the row.
+
+A change is stored when all has been silent for about three seconds. If the drums have been playing ever since the mistake, switch the FM-1 off while they play, and the pattern is as it was. So is everything else changed since it was last silent, apart from sounds kept with SAVE.
+
 ## Building
 
 The chip's compiler (JieLi's clang) exists only for Linux x86-64. GitHub builds the firmware:
