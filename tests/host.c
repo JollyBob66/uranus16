@@ -607,12 +607,12 @@ int main(int argc, char **argv)
         jp_g[G_LOWC] = 80; on(33, 110); run_ms(900); hb_module.draw(1); snprintf(path, sizeof path, "%s/m1.ppm", argv[2]); ppm(path);
         return 0;
     } else if (!strcmp(argv[1], "cutoff")) {    /* cutoff DIR: ALGORITHM on the first page: the sound's cutoff, and it shows */
-        int fails = 0; static uint16_t was[240 * 34]; int moved = 0, shown = 0;
+        int fails = 0; static uint16_t was[240 * 28]; int moved = 0, shown = 0;
         patch_load(pn("ITALO BASS")); page = PG_VCO1; hb_module.draw(1);
         for (int i = 0; i < 12; i++) {
-            int v = jp_p[P_CUTOFF]; memcpy(was, fb + 240 * 206, sizeof was);
+            int v = jp_p[P_CUTOFF]; memcpy(was, fb + 240 * 212, sizeof was);
             hb_module.ui(HB_EV_ENC | HB_ENC_ALGORITHM, 1); run_ms(320); hb_module.draw(0);
-            moved += jp_p[P_CUTOFF] == v + 1; shown += memcmp(was, fb + 240 * 206, sizeof was) != 0;
+            moved += jp_p[P_CUTOFF] == v + 1; shown += memcmp(was, fb + 240 * 212, sizeof was) != 0;
         }
         CHECK(moved == 12 && shown >= 9, "ALGORITHM: every click moves the cutoff (%d of 12), and it shows (%d; 0..127 is shown as 0.0..10.0)", moved, shown);
         snprintf(path, sizeof path, "%s/c0.ppm", argv[2]); ppm(path);
@@ -628,7 +628,7 @@ int main(int argc, char **argv)
         { int bad = 0; for (int i = 0; i < 240 * 240; i++) if (pic[i] != SPLASH_PAL[SPLASH[i]]) bad++; CHECK(!bad, "every pixel of it (%d wrong)", bad); }
         run_ms(1500); hb_module.draw(0); CHECK(!memcmp(pic, fb, sizeof pic), "still there after 1.6 s");
         run_ms(900); hb_module.draw(0); CHECK(!splash_on && memcmp(pic, fb, sizeof pic), "then the first page"); memcpy(pic, fb, sizeof pic);
-        hb_module.draw(1); CHECK(!memcmp(pic, fb, 240 * 206 * 2), "all of it");
+        hb_module.draw(1); CHECK(!memcmp(pic, fb, sizeof pic), "all of it");
         hb_module.init(&HOST); run_ms(50); hb_module.draw(1); size_t a = wav_n; on(60, 100); run_ms(100); hb_module.draw(0);
         float pk = 0; for (size_t i = a; i < wav_n; i++) if (abs(wav[i]) > pk) pk = (float)abs(wav[i]);
         CHECK(!splash_on && pk > 300, "a key at once: it sounds (%.0f) and the picture goes", pk);
