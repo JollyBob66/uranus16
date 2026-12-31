@@ -96,6 +96,22 @@ output { font-weight: 600; font-size: 15px; line-height: 1.2; margin-top: 5px; c
 @media (max-width: 1000px) { .panel.t { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .panel.t, .panel.t.four { grid-template-columns: minmax(0, 1fr); } .panel.t .pic { max-height: none; } .panel.t .say { white-space: normal; } }
 
+/* the Rhythm tab: drums and a sequence, step by step */
+.panel.rh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; } .rh section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rh h2 { font: 600 17px/1.2 var(--label); letter-spacing: .06em; margin: 0; } .rh h2 small { font: 400 16px/1.2 var(--label); letter-spacing: 0; color: var(--dim); margin-left: 8px; }
+.rh .bar { gap: 6px; } .rh .bar button, .rh select { min-height: 34px; padding: 0 11px; } .rh select { background: #232528; border: 1px solid #55595e; border-radius: 4px; padding: 0 6px; cursor: pointer; } .rh #pats button { min-width: 34px; padding: 0 8px; } .rh .go { background: var(--amber); border-color: var(--amber); color: #141414; }
+#grid { display: grid; grid-template-columns: 30px repeat(16, minmax(0, 1fr)); gap: 3px; touch-action: pan-y; user-select: none; } #grid .l { background: none; border: 0; padding: 0; text-align: left; font-size: 14px; color: #cfcbbf; cursor: pointer; }
+#grid .c { --s: #da382c; height: clamp(18px, calc((100vh - 466px) / 9 - 3px), 40px); padding: 0; border: 0; border-radius: 3px; background: #33353a; cursor: pointer; } #grid .c.b1 { --s: #f0b22c; } #grid .c.b2 { --s: #2fa55c; } #grid .c.b3 { --s: #3f78e0; } #grid .c.b1, #grid .c.b3 { background: #2a2c30; }
+#grid .c:hover { background: #4a4d53; } #grid .c[aria-pressed=true] { background: var(--s); } #grid .c.at { box-shadow: inset 0 0 0 2px var(--ink); }
+#roll { position: relative; flex: 1; min-height: 96px; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); background: #0f1011; border: 1px solid #2d2f33; border-radius: 4px; overflow: hidden; touch-action: pan-y; user-select: none; cursor: pointer; }
+#roll .s { position: relative; border-left: 1px solid #202225; } #roll .s:first-of-type { border-left: 0; } #roll .s.q { border-left-color: #45484d; } #roll .s.off { background: #08080a; opacity: .45; } #roll .s.at { background: #26282c; } #roll .s:hover { background: #1b1d20; } #roll .s:focus-visible { outline-offset: -2px; z-index: 2; }
+#roll i { position: absolute; left: 2px; right: 2px; border-radius: 2px; min-height: 6px; background: var(--blue); } #roll i.t { left: -3px; right: 2px; opacity: .6; border-radius: 0 2px 2px 0; } #roll i.m { background: #6b7077; opacity: .5; } #roll .at i.n { background: var(--ink); }
+#roll u { position: absolute; left: 0; right: 0; height: 1px; background: #2d2f33; pointer-events: none; text-decoration: none; } #roll u::after { content: attr(data-n); position: absolute; left: 3px; bottom: 0; font: 400 13px/1 var(--label); color: #7d7a72; }
+.knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; } .knobs label { font-size: 15px; line-height: 1.2; color: #cfcbbf; white-space: nowrap; } .knobs input { display: block; width: 100%; height: 20px; margin: 2px 0 0; accent-color: var(--amber); cursor: pointer; }
+#stop { background: var(--led); border-color: var(--led); color: #fff; }
+@media (max-width: 1000px) { .panel.rh { grid-template-columns: minmax(0, 1fr); } #grid .c { height: 26px; } #roll { min-height: 170px; } }
+@media (max-width: 700px) { #grid { gap: 2px; grid-template-columns: 24px repeat(16, minmax(0, 1fr)); } .rh h2 small { display: block; margin: 0; } .knobs { gap: 4px 10px; } .knobs label { white-space: normal; } }
+
 /* the library: a drawer over the panel */
 .mid { position: relative; } .mid.open { min-height: max(420px, calc(100vh - 306px)); }      /* (down to the keys, also when the tab is lower than that) */
 .lib { position: absolute; left: 0; top: 0; bottom: 0; width: min(360px, 100%); z-index: 4; background: #101113; border-right: 2px solid var(--orange); box-shadow: 14px 0 24px rgba(0,0,0,.5); display: flex; flex-direction: column; padding: 10px 10px 0; gap: 8px; }
@@ -158,6 +174,17 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
     </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Parts of the sound"></div>
     <div class="mid"><div class="panel" id="panel" role="tabpanel"></div>
+      <div class="panel rh" id="rhythm" role="tabpanel" aria-label="Rhythm" hidden>
+        <section aria-labelledby="rd"><h2 id="rd">DRUMS<small>Click the steps, or drag over them.</small></h2>
+          <div class="bar"><span class="bar" id="pats" role="group" aria-label="Pattern"></span><span class="sp"></span><button type="button" id="rget">Get both from the FM-1</button></div>
+          <div id="grid" role="group" aria-label="The steps of the pattern"></div>
+          <div class="bar"><button type="button" id="dplay" aria-pressed="false">&#9654; Play</button><button type="button" id="dnew" class="go">New beat</button><button type="button" id="dvary">Vary</button><button type="button" id="dorig">Back to the original</button><span class="sp"></span><button type="button" id="dback" hidden>Put back</button><button type="button" id="dsend">Send to the FM-1</button></div></section>
+        <section aria-labelledby="rs"><h2 id="rs">SEQUENCE<small>It plays the sound you have here.</small></h2>
+          <div class="bar"><span class="bar" id="kinds" role="group" aria-label="Kind of sequence"></span><span class="sp"></span><select id="key" aria-label="Key"></select><select id="scale" aria-label="Scale"></select></div>
+          <div id="roll" role="group" aria-label="The steps of the sequence"></div>
+          <div class="knobs"><label>Notes: few to many<input type="range" id="gn" min="0" max="100"></label><label>Leaps: small to large<input type="range" id="gl" min="0" max="100"></label><label>Surprise: safe to wild<input type="range" id="go" min="0" max="100"></label></div>
+          <div class="bar"><button type="button" id="splay" aria-pressed="false">&#9654; Play</button><button type="button" id="snew" class="go">Make a new one</button><button type="button" id="svary">Vary</button><span class="sp"></span><button type="button" id="sback" hidden>Put back</button><button type="button" id="ssend">Send to the FM-1</button></div></section>
+      </div>
       <aside class="lib" id="drawer" aria-label="Library" hidden>
         <input type="search" id="find" placeholder="Search all sounds" aria-label="Search all sounds">
         <div class="bar"><button type="button" id="knew">Keep as new</button><button type="button" id="imp">Import</button><button type="button" id="exp">Back up mine</button></div>
@@ -171,7 +198,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
       </aside></div>
     <div class="hands"><div class="play bar">
       <button type="button" id="hold" aria-pressed="false">Hold keys</button>
-      <button type="button" id="rep" aria-pressed="false">Repeat</button><label for="bpm">BPM <input id="bpm" type="number" min="40" max="240" value="120"></label>
+      <button type="button" id="rep" aria-pressed="false">Repeat</button><button type="button" id="stop" hidden>&#9632; Stop</button><label for="bpm">BPM <input id="bpm" type="number" min="40" max="240" value="120"></label>
       <button type="button" id="odn" aria-label="Octave down">OCT −</button><span id="oct">C3–C6</span><button type="button" id="oup" aria-label="Octave up">OCT +</button>
       <p id="st" role="status">Press a key to start the sound.</p>
       <button type="button" id="midi">Connect the FM-1</button><select id="port" hidden aria-label="MIDI output" style="min-height:38px;background:#232528;border:1px solid #55595e;border-radius:4px"></select>
@@ -184,10 +211,11 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
 </main>
 <section class="foot">
   <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. Under <b>More</b> is what you can do with a single sound: a file of it, a link to send. <b>Back up mine</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too.</p>
-    <p>Under <b>My FM-1</b> in the library, <b>Back up all sounds</b> saves everything stored on your FM-1 in a file, and <b>Restore from file</b> puts it back. You see what will change before anything is written. It works from version 1.0.</p></div>
-  <div><h2>Turn things</h2><p>The tabs follow the way a sound is built, and the picture shows what the knobs under it do. <b>Everything</b> is the whole panel at once. Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p></div>
+    <p>Under <b>My FM-1</b> in the library, <b>Back up all sounds</b> saves everything stored on your FM-1 in a file, and <b>Restore from file</b> puts it back. You see what will change before anything is written. It works from version 1.0, and from 1.2 the drum patterns and the sequence are in the file too.</p></div>
+  <div><h2>Turn things</h2><p>The tabs follow the way a sound is built, and the picture shows what the knobs under it do. <b>Everything</b> is the whole panel at once. Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p>
+    <p><b>Rhythm</b> makes drum patterns and a sequence, and you hear them here. Nothing changes on the FM-1 until you press <b>Send to the FM-1</b>, and <b>Put back</b> undoes that. It needs version 1.2 there.</p></div>
   <div><h2>Play while you turn</h2><p><b>Hold keys</b> keeps a note sounding, <b>Repeat</b> strikes it again and again. The letters <kbd>A</kbd> to <kbd>;</kbd> are white keys, <kbd>W</kbd> to <kbd>P</kbd> black ones, <kbd>Z</kbd> and <kbd>X</kbd> shift the octave.</p></div>
-  <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. The name follows too, and a sound chosen with PRESETS on the FM-1 opens here. To keep one there, press SAVE on the FM-1 twice: a new sound goes to the first free slot, or turn PRESETS to another before the second press. This needs version 1.0.3. Before that the FM-1 keeps showing its own sound's name and SAVE starts at that sound's slot, LFO WAVE has no KEY, and RAND may come out as SQR. A PULSE WIDTH of VCO-2's own, ENV-3 and FLANGER are heard there from version 1.1.</p>
+  <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. The name follows too, and a sound chosen with PRESETS on the FM-1 opens here. To keep one there, press SAVE on the FM-1 twice: a new sound goes to the first free slot, or turn PRESETS to another before the second press. This needs version 1.0.3. Before that the FM-1 keeps showing its own sound's name and SAVE starts at that sound's slot, LFO WAVE has no KEY, and RAND may come out as SQR. A PULSE WIDTH of VCO-2's own, ENV-3 and FLANGER are heard there from version 1.1, and ENV-3 on the filter from 1.2.</p>
     <p><a href="https://github.com/JollyBob66/uranus16/releases/latest">Get the firmware</a>. <a href="./">Play the whole FM-1 version</a>. <a href="cheatsheet.html">Cheat sheet</a>. <a href="https://github.com/JollyBob66/uranus16">Source and manual</a> (GPL-3.0). An independent project, not affiliated with M-VAVE or any synth maker.</p></div>
 </section>
 
@@ -197,12 +225,12 @@ class Uranus extends AudioWorkletProcessor {
     super();
     const x = this.x = new WebAssembly.Instance(new WebAssembly.Module(o.processorOptions.wasm), {}).exports;
     x.jp_init(); o.processorOptions.vals.forEach((v, i) => x.jp_set(i, v));
-    this.pos = 256; this.buf = null; this.port.onmessage = e => { const m = e.data; x[m[0]](m[1], m[2], m[3]); };
+    this.pos = 256; this.buf = null; this.at = 0xFFFF; this.port.onmessage = e => { const m = e.data; x[m[0]](m[1], m[2], m[3]); };
   }
   process(_, out) {
     const x = this.x, L = out[0][0], R = out[0][1] || out[0][0];
     for (let i = 0; i < L.length; i++) {
-      if (this.pos >= 256) { this.buf = new Float32Array(x.memory.buffer, x.jp_render(256), 512); this.pos = 0; }
+      if (this.pos >= 256) { this.buf = new Float32Array(x.memory.buffer, x.jp_render(256), 512); this.pos = 0; const s = x.jp_step(); if (s !== this.at) this.port.postMessage(this.at = s); }
       L[i] = this.buf[2 * this.pos]; R[i] = this.buf[2 * this.pos + 1]; this.pos++;
     }
     return true;
@@ -212,6 +240,9 @@ registerProcessor("uranus-ed", Uranus);
 </script>
 <script>
 __FM1BANK__
+</script>
+<script>
+__RHYTHM__
 </script>
 <script>
 (() => {
@@ -224,17 +255,20 @@ __FM1BANK__
   const say = t => { $("st").textContent = t; };
 
   let x = null, ctx = null, node = null, script = null, starting = null, names = [];
-  let S = { v: new Array(NP).fill(0), o: new Array(NP).fill(0), name: "", slot: 0, lib: null };    /* the values, the sound as it was loaded */
+  let S = { v: new Array(NP).fill(0), o: new Array(NP).fill(0), name: "", slot: 0, lib: null, r: Rhythm.first, g: { kind: "Bass", key: 0, scale: "Minor", notes: 55, leaps: 35, odd: 25, seed: 1, made: false } };    /* the values, the sound as it was loaded; the rhythm, and how its sequence is made */
+  let rp = 0, playing = 0, rsent = null, view = null;                        /* the pattern that is shown; 1 the drums play, 2 the sequence */
+  let had = {};                                     /* what the FM-1 had where something was sent (a pattern 0..7, 8 the sequence): [its bytes, what was sent] */
   let undo = [], redo = [], group = 0, held0 = null, cmp = null;
   /* While PWM 2 is =VCO-1, WIDTH 2 is VCO-1's; while ENV-3's ATTACK is =ENV-1 (all the way down), its other three are ENV-1's. That is what
      their faders show, and where they start when one of them is turned (own_first in the firmware) */
+  /* ENV in VCF MODULATION has ENV-3 as its fourth choice, which is a value of its own (VCFE3, from 1.2; VCFENV is ENV-1 beside it) */
   const E3 = i => i >= IX.A3 && i <= IX.R3, fol = (i, v = S.v) => i === IX.PW2 ? !v[IX.PWM2] : E3(i) && !v[IX.A3];
-  const shown = (i, v = S.v) => !fol(i, v) || i === IX.A3 ? v[i] : i === IX.PW2 ? v[IX.PW] : v[i - IX.A3 + IX.A1];
+  const shown = (i, v = S.v) => i === IX.VCFENV && v[IX.VCFE3] ? 3 : !fol(i, v) || i === IX.A3 ? v[i] : i === IX.PW2 ? v[IX.PW] : v[i - IX.A3 + IX.A1];
   const own = i => {
     if (!S.v[IX.PWM2] && (i === IX.PW2 || i === IX.PWM2)) { put(IX.PW2, S.v[IX.PW]); if (i === IX.PW2) put(IX.PWM2, 1 + S.v[IX.PWMSRC]); }
     if (E3(i) && !S.v[IX.A3]) { for (let k = 1; k < 4; k++) put(IX.A3 + k, S.v[IX.A1 + k]); if (i !== IX.A3) put(IX.A3, Math.max(1, S.v[IX.A1])); }
   };
-  const drawn = i => { draw(i); if (PAR[i].id === "ASSIGN") draw(IX.VDEPTH); if (i === IX.PW || i === IX.PWM2) draw(IX.PW2); if (i === IX.A3) for (let k = 1; k < 4; k++) draw(i + k); if (i >= IX.A1 && i <= IX.R1) draw(i - IX.A1 + IX.A3); };
+  const drawn = i => { draw(i); if (i === IX.VCFE3) draw(IX.VCFENV); if (PAR[i].id === "ASSIGN") draw(IX.VDEPTH); if (i === IX.PW || i === IX.PWM2) draw(IX.PW2); if (i === IX.A3) for (let k = 1; k < 4; k++) draw(i + k); if (i >= IX.A1 && i <= IX.R1) draw(i - IX.A1 + IX.A3); };
   const call = (f, a, b, c) => { if (node) node.port.postMessage([f, a, b, c]); else if (x) x[f](a, b, c); };
 
   /* ---- MIDI out: a value as its CC, as the FM-1 itself sends it */
@@ -244,20 +278,20 @@ __FM1BANK__
   /* which sound is on, on CC 119 (from 1.0.3): 0, the letters, then 1 (a sound: its values came first) or 5 (only renamed); 3: the editor listens */
   const ED = 119, ed = v => { if (out) out.send([0xB0, ED, v]); }, sayName = end => { if (!out || !S.name) return; follow = null; ed(0); for (const c of S.name) ed(c.charCodeAt(0)); ed(end); };
   let follow = null, wr = false;                  /* a sound on its way from the FM-1; its banks are being written: it starts again, and what it says then is nobody's choice */
-  /* 4 asks whether the synth knows what came with 1.1 (values 51 and on); 6 is its yes. An older one is told nothing it would mind, and the user once */
-  let v11 = false, told = false; const tell = () => { if (!out || v11 || told || wr) return; told = true; setTimeout(() => { if (out && !v11) say("You hear that one here. The FM-1 needs version 1.1 for it."); else told = false; }, 700); };
-  setInterval(() => { if (!wr) { ed(3); if (!v11) ed(4); } }, 2000);
+  /* 4 asks whether the synth knows what came with 1.1 (values 51 to 60) and 1.2 (61); 6 and 7 are its yes. An older one is told nothing it would mind, and the user once */
+  let knows = 0, told = 0; const tell = need => { if (!out || knows >= need || told >= need || wr) return; told = need; setTimeout(() => { if (out && knows < need) say("You hear that one here. The FM-1 needs version 1." + need + " for it."); else told = 0; }, 700); };
+  setInterval(() => { if (!wr) { ed(3); if (knows < 2) ed(4); } }, 2000);
 
   /* ---- one place where a value changes */
-  const snap = () => ({ v: S.v.slice(), o: S.o.slice(), name: S.name, slot: S.slot, lib: S.lib });
+  const snap = () => ({ v: S.v.slice(), o: S.o.slice(), name: S.name, slot: S.slot, lib: S.lib, r: S.r, g: S.g });
   function mark(g) { if (g && g === group) return; group = g || 0; undo.push(snap()); if (undo.length > 300) undo.shift(); redo = []; buttons(); }
   function put(i, v, from) {
     v = Math.max(0, Math.min(PAR[i].max, Math.round(v)));
     if (v === S.v[i]) return;
     S.v[i] = v; call("jp_set", i, v); if (from !== "midi") cc(i); drawn(i); keep();
   }
-  function turn(i, v, g, from) { v = Math.max(0, Math.min(PAR[i].max, Math.round(v))); if (v === (from === "midi" ? S.v[i] : shown(i))) return; if (cmp) { cmp = null; $("cmp").setAttribute("aria-pressed", "false"); } mark(g); if (from !== "midi") own(i); put(i, v, from); if (PAR[i].neu && from !== "midi") tell(); buttons(); }
-  function whole(n, from) { const same = n.name === S.name && n.slot === S.slot && n.lib === S.lib; S = { v: S.v, o: n.o.slice(), name: n.name, slot: n.slot, lib: n.lib && mine.some(m => m.id === n.lib) ? n.lib : null }; n.v.forEach((v, i) => put(i, v, "midi")); all(); if (from !== "midi") sendAll(same ? 5 : 1); }
+  function turn(i, v, g, from) { const four = i === IX.VCFENV && from !== "midi"; v = Math.max(0, Math.min(four ? 3 : PAR[i].max, Math.round(v))); if (v === (from === "midi" ? S.v[i] : shown(i))) return; if (cmp) { cmp = null; $("cmp").setAttribute("aria-pressed", "false"); } mark(g); if (from !== "midi") own(i); put(i, four && v === 3 ? 0 : v, from); if (i === IX.VCFENV) put(IX.VCFE3, four && v === 3 ? 1 : 0, from); const need = four && v === 3 ? 2 : PAR[i].neu; if (need && from !== "midi") tell(need); buttons(); }
+  function whole(n, from) { const same = n.name === S.name && n.slot === S.slot && n.lib === S.lib; S = { v: S.v, o: n.o.slice(), name: n.name, slot: n.slot, lib: n.lib && mine.some(m => m.id === n.lib) ? n.lib : null, r: n.r || S.r, g: n.g || S.g }; rhythm(); n.v.forEach((v, i) => put(i, v, "midi")); all(); if (from !== "midi") sendAll(same ? 5 : 1); }
   function load(slot) { mark(); const u = [...new Uint8Array(x.memory.buffer, x.jp_slot(slot), NP)]; whole({ v: u, o: u, name: names[slot], slot, lib: null }); calm(); }
   const calm = () => { call("jp_midi", 0xB0, 120, 0); if (out) out.send([0xB0, 120, 0]); };
   let kt = 0; const keepNow = () => { if (!kt) return; clearTimeout(kt); kt = 0; try { localStorage.setItem("uranus16.edit", JSON.stringify(snap())); } catch (e) { /* private window */ } };
@@ -280,7 +314,7 @@ __FM1BANK__
   function draw(i) {
     const u = ui[i], p = PAR[i]; if (!u) return;
     const v = shown(i), o = shown(i, S.o); u.el.classList.toggle("ch", v !== o); u.el.classList.toggle("fol", fol(i));
-    if (u.btns) u.btns.forEach((b, k) => { b.setAttribute("aria-checked", String(k === S.v[i])); b.tabIndex = k === S.v[i] ? 0 : -1; });
+    if (u.btns) u.btns.forEach((b, k) => { b.setAttribute("aria-checked", String(k === v)); b.tabIndex = k === v ? 0 : -1; });
     else { u.fd.style.setProperty("--v", v / p.max); u.fd.style.setProperty("--o", o / p.max); u.fd.setAttribute("aria-valuenow", v); u.out.textContent = text(i); u.fd.setAttribute("aria-valuetext", u.out.textContent); }
     if (u.env) env(u.env);
     pics();
@@ -298,17 +332,19 @@ __FM1BANK__
   /* ---- the tabs. Every control is in the page once: a tab chooses which groups show, and with their pictures */
   const TABS = [
     ["Sound source", "what you hear first", "red", ["VCO-1", "VCO-2", "PULSE WIDTH", "SOURCE MIX"]],
-    ["Filter", "bright or dark", "orange", ["VCF", "VCF MODULATION", "ENV-1"]],
+    ["Filter", "bright or dark", "orange", ["VCF", "VCF MODULATION", "ENV-1", "ENV-3"]],
     ["Volume", "how a note starts and ends", "yellow", ["ENV-2 (VCA)", "VCA / KEYBOARD"]],
     ["Movement", "vibrato and sweeps", "white", ["LFO", "VCO MODULATOR", "ENV-3"]],
     ["Effects", "chorus, flanger, delay, reverb", "blue", ["CHORUS", "FLANGER", "DELAY", "REVERB"]],
     ["Playing", "keys, velocity, glide", "grey", ["KEY ASSIGN", "VCA / KEYBOARD"]],
+    ["Rhythm", "drums and a sequence", "green", []],
     ["Everything", "the whole panel", "silver-2", null]];
+  const onRhythm = () => TABS[tab][0] === "Rhythm";
   const SAY = {
     "VCO-1": "The first tone. WAVE is its colour.", "VCO-2": "The second. FINE makes the two beat.", "PULSE WIDTH": "For the PULSE wave: full or thin.", "SOURCE MIX": "How much of each. HPF cuts the bass.",
-    "VCF": "Takes the treble above CUTOFF.", "VCF MODULATION": "What moves the cutoff, and how far.", "ENV-1": "The shape of the filter's move in every note.",
+    "VCF": "Takes the treble above CUTOFF.", "VCF MODULATION": "What moves the cutoff, and how far.", "ENV-1": "The filter's move in every note.",
     "ENV-2 (VCA)": "How loud a note is, from first to last.", "VCA / KEYBOARD": "How hard, how high, and the glide between notes.",
-    "LFO": "A slow wave that makes other things move.", "VCO MODULATOR": "Bends the pitch: vibrato, or a sweep at the start.", "ENV-3": "The shape of that sweep. =ENV-1 until you turn it.",
+    "LFO": "A slow wave that makes other things move.", "VCO MODULATOR": "Bends the pitch: vibrato, or a sweep at the start.", "ENV-3": "A third shape. =ENV-1 until turned.",
     "CHORUS": "Wide, like several players.", "FLANGER": "A whoosh that sweeps.", "DELAY": "Echoes. The FM-1 sets their time.", "REVERB": "A room. The FM-1 sets its size.",
     "KEY ASSIGN": "What one key plays, and how far the wheels reach." };
   let tab = TABS.length - 1, pt = 0;
@@ -326,13 +362,13 @@ __FM1BANK__
     return `<svg viewBox="0 0 240 80">${h}</svg>`;
   }
   function open(n, focus) {
-    tab = n; const l = TABS[n][3], p = $("panel"), T = $("tabs"); p.classList.toggle("t", !!l); p.classList.toggle("four", !!l && l.length > 3); p.style.setProperty("--n", l ? l.length : 1); p.setAttribute("aria-label", TABS[n][0]);
+    tab = n; const l = TABS[n][3], p = $("panel"), T = $("tabs"); p.classList.toggle("t", !!l); p.classList.toggle("four", !!l && l.length > 3); p.style.setProperty("--n", l ? l.length : 1); p.setAttribute("aria-label", TABS[n][0]); p.hidden = onRhythm(); $("rhythm").hidden = !p.hidden; $("stop").hidden = !playing || onRhythm();
     for (const s of SECS) { const at = l ? l.indexOf(s.title) : -1; s.el.classList.toggle("on", at >= 0); s.el.style.setProperty("--at", at); }
     [...T.children].forEach((b, i) => { b.setAttribute("aria-selected", String(i === n)); b.tabIndex = i === n ? 0 : -1; if (i === n) { if (focus) b.focus({ preventScroll: true }); T.scrollLeft = b.offsetLeft - T.offsetLeft - (T.clientWidth - b.offsetWidth) / 2; } });
     try { localStorage.setItem("uranus16.tab", TABS[n][0]); } catch (e) { /* private window */ } pics();
   }
   TABS.forEach(([name, words, c], i) => {
-    const b = document.createElement("button"), t = document.createElement("small"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-controls", "panel"); b.style.setProperty("--c", `var(--${c})`); t.textContent = words; b.append(name, t); $("tabs").append(b);
+    const b = document.createElement("button"), t = document.createElement("small"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-controls", name === "Rhythm" ? "rhythm" : "panel"); b.style.setProperty("--c", `var(--${c})`); t.textContent = words; b.append(name, t); $("tabs").append(b);
     b.addEventListener("click", () => open(i)); b.addEventListener("keydown", e => { const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key]; if (k !== undefined) { e.preventDefault(); open((k + TABS.length) % TABS.length, true); } });
   });
   for (const sec of SECS) {
@@ -345,7 +381,7 @@ __FM1BANK__
       if (p.names) {
         c.classList.add("en"); const o = document.createElement("div"); o.className = "opts" + (p.names.length > 7 ? " long" : ""); o.setAttribute("role", "radiogroup"); o.setAttribute("aria-label", full);
         const btns = p.names.map((n, k) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "radio"); b.textContent = n; b.addEventListener("click", () => turn(i, k)); o.append(b); return b; });
-        o.addEventListener("keydown", e => { const n = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (n) { e.preventDefault(); turn(i, S.v[i] + n); btns[S.v[i]].focus(); } });
+        o.addEventListener("keydown", e => { const n = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (n) { e.preventDefault(); turn(i, shown(i) + n); btns[shown(i)].focus(); } });
         c.append(o); ui[i] = { el: c, btns };
       } else {
         const f = document.createElement("div"), cap = document.createElement("i"), org = document.createElement("i"), t = document.createElement("output");
@@ -371,6 +407,78 @@ __FM1BANK__
 
   { let n = 0; try { n = Math.max(0, TABS.findIndex(t => t[0] === localStorage.getItem("uranus16.tab"))); } catch (e) { /* private window */ } open(n); }
 
+  /* ---- the Rhythm tab. The rhythm is S.r (web/rhythm.js says what it is): never changed in place, so undo keeps it as it keeps a sound. It is heard here,
+     from the firmware's own drums and sequencer */
+  const { REST, TIE } = Rhythm, cells = [], steps = [], HITS = [36, 38, 41, 39, 37, 56, 42, 46], el = (t, c, text) => { const e = document.createElement(t); if (t === "button") e.type = "button"; if (c) e.className = c; if (text) e.textContent = text; return e; };
+  const noteName = n => Rhythm.KEYS[n % 12] + (Math.floor(n / 12) - 1), dice = () => Rhythm.rng(Math.random() * 2 ** 32), bpm = () => Math.max(40, Math.min(240, +$("bpm").value || 120));
+  function push() {                                 /* what the synth in the page has of it */
+    const b = Rhythm.pack(S.r); if (!x) return; b.forEach((v, i) => { x.jp_rh(i, v); if (node && (!rsent || rsent[i] !== v)) call("jp_rh", i, v); }); rsent = b; if (playing) call("jp_play", playing, rp, bpm());
+  }
+  function setR(r, how = {}) { mark(how.group); S.r = { ...S.r, ...r }; S.g = { ...S.g, made: false, ...how.g }; if (r.a && !how.hand) view = null; rhythm(); keep(); buttons(); }
+  const setPat = (p, group) => setR({ pat: S.r.pat.map((q, i) => i === rp ? p : q) }, { group, g: { made: S.g.made } });
+  function rhythm() {
+    const p = S.r.pat[rp], g = S.g, a = S.r.a; push();
+    cells.forEach((row, k) => row.forEach((c, i) => c.setAttribute("aria-pressed", String(!!(p[k] >> i & 1))))); [...$("pats").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === rp)));
+    $("dback").hidden = !had[rp]; $("sback").hidden = !had[8]; $("dorig").disabled = p.join() === Rhythm.factory[rp].join(); [...$("kinds").children].forEach(b => b.setAttribute("aria-pressed", String(b.textContent === g.kind)));
+    $("key").value = g.key; $("scale").value = g.scale; $("gn").value = g.notes; $("gl").value = g.leaps; $("go").value = g.odd;
+    const all = [...a, ...S.r.b].filter(n => n < 128), lo = all.length ? Math.min(...all) : 48, hi = all.length ? Math.max(...all) : 60;
+    if (!view || lo < view[0] || hi > view[1]) { const more = Math.max(2, Math.ceil((16 - hi + lo) / 2)); view = [lo - more, hi + more]; }
+    const part = 100 / (view[1] - view[0] + 1), bar = (c, n) => { const i = el("i", c); i.style.bottom = (n - view[0]) * part + "%"; i.style.height = part + "%"; return i; };
+    $("roll").querySelectorAll("u").forEach(u => u.remove()); for (let n = view[0]; n <= view[1]; n++) if ((n - g.key + 120) % 12 === 0) { const u = el("u"); u.style.bottom = (n - view[0]) * part + "%"; u.dataset.n = noteName(n); $("roll").prepend(u); }
+    let last = [REST, REST];
+    steps.forEach((s, i) => {
+      const bars = [S.r.b, a].map((q, t) => { const n = q[i], h = n === TIE; if (!h) last[t] = n; return last[t] < 128 ? bar((t ? "n" : "m") + (h ? " t" : ""), last[t]) : null; }); s.replaceChildren(...bars.filter(Boolean)); s.classList.toggle("off", i > S.r.len);
+      s.setAttribute("aria-valuenow", last[1] < 128 ? last[1] : 0); s.setAttribute("aria-valuetext", a[i] < 128 ? noteName(a[i]) : a[i] === TIE ? "held" : "no note");
+    });
+  }
+  let shownAt = 0xFFFF;
+  function stepAt(v) {                                /* the steps that sound */
+    if (v === shownAt) return; const mark = (n, on) => { cells.forEach(r => r[n & 255] && r[n & 255].classList.toggle("at", on)); if (steps[n >> 8]) steps[n >> 8].classList.toggle("at", on); };
+    mark(shownAt, false); mark(v, true); shownAt = v;
+  }
+  function play(what) { playing = what; if (what) start(); call("jp_play", what, rp, bpm()); if (!what) stepAt(0xFFFF); $("dplay").setAttribute("aria-pressed", String(!!(what & 1))); $("splay").setAttribute("aria-pressed", String(!!(what & 2))); [["dplay", 1], ["splay", 2]].forEach(([id, b]) => { $(id).textContent = what & b ? "■ Stop" : "▶ Play"; }); $("stop").hidden = !what || onRhythm(); }
+  $("dplay").addEventListener("click", () => play(playing ^ 1)); $("splay").addEventListener("click", () => play(playing ^ 2)); $("stop").addEventListener("click", () => play(0)); $("bpm").addEventListener("change", () => { if (playing) push(); });
+  const blip = (st, n) => { if (playing || !(here || !out)) return; start(); call("jp_midi", 0x90 | st, n, 100); if (!st) setTimeout(() => { if (!sounding.has(n)) call("jp_midi", 0x80, n, 0); }, 180); };
+  const pattern = n => { rp = n; rhythm(); };
+  for (let i = 0; i < 8; i++) { const b = el("button", "", String(i + 1)); b.setAttribute("aria-label", "Pattern " + (i + 1)); b.addEventListener("click", () => pattern(i)); $("pats").append(b); }
+  let paint = null, strokes = 0;                    /* what the pointer does while it is down */
+  const setCell = (k, i, on, group) => { const p = S.r.pat[rp].slice(), v = on ? p[k] | 1 << i : p[k] & ~(1 << i); if (v === p[k]) return; p[k] = v; setPat(p, group); if (on && HITS[k]) blip(9, HITS[k]); };
+  Rhythm.ROWS.forEach(([short, long], k) => {
+    const l = el("button", "l", short); l.title = long; l.setAttribute("aria-label", "Hear " + long); l.tabIndex = -1; if (HITS[k]) l.addEventListener("click", () => { const was = playing; playing = 0; blip(9, HITS[k]); playing = was; }); $("grid").append(l);
+    cells.push(Array.from({ length: 16 }, (_, i) => { const c = el("button", "c b" + (i >> 2)); c.dataset.k = k; c.dataset.i = i; c.tabIndex = k || i ? -1 : 0; c.setAttribute("aria-label", long.replace(/:.*/, "") + ", step " + (i + 1)); $("grid").append(c); return c; }));
+  });
+  $("grid").addEventListener("pointerdown", e => { const c = e.target.closest(".c"); if (!c || e.button) return; if (c.hasPointerCapture && e.pointerId !== undefined) try { c.releasePointerCapture(e.pointerId); } catch (_) { /* a mouse has none */ } paint = { on: c.getAttribute("aria-pressed") !== "true", group: "grid" + ++strokes }; setCell(+c.dataset.k, +c.dataset.i, paint.on, paint.group); });
+  $("grid").addEventListener("pointermove", e => { if (!paint) return; const c = document.elementFromPoint(e.clientX, e.clientY), d = c && c.closest("#grid .c"); if (d) setCell(+d.dataset.k, +d.dataset.i, paint.on, paint.group); });
+  for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => { paint = null; });
+  $("grid").addEventListener("keydown", e => {
+    const c = e.target.closest(".c"); if (!c) return; let k = +c.dataset.k, i = +c.dataset.i; const d = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
+    if (d) { k = (k + d[0] + 9) % 9; i = (i + d[1] + 16) % 16; c.tabIndex = -1; cells[k][i].tabIndex = 0; cells[k][i].focus(); } else if (e.key === " " || e.key === "Enter") { if (!e.repeat) setCell(k, i, c.getAttribute("aria-pressed") !== "true"); } else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+  $("dnew").addEventListener("click", () => setPat(Rhythm.beat(dice()))); $("dvary").addEventListener("click", () => setPat(Rhythm.varyBeat(S.r.pat[rp], dice()))); $("dorig").addEventListener("click", () => setPat(Rhythm.factory[rp]));
+  /* the sequence. The sliders, the kind and the key change the one that was made here, and never one that was changed by hand or came from the FM-1 */
+  const made = (g, group) => setR({ a: Rhythm.seq(g, Rhythm.rng(g.seed)), b: new Array(16).fill(REST), len: 15 }, { group, g: { ...g, made: true } });
+  function choose(o, group) { if (S.g.made) made({ ...S.g, ...o }, group); else { S.g = { ...S.g, ...o }; rhythm(); keep(); say("Press Make a new one to use it."); } }
+  Rhythm.KINDS.forEach(k => { const b = el("button", "", k); b.addEventListener("click", () => choose({ kind: k })); $("kinds").append(b); });
+  Rhythm.KEYS.forEach((k, i) => $("key").append(new Option(k, i))); Object.keys(Rhythm.SCALES).forEach(k => $("scale").append(new Option(k, k)));
+  $("key").addEventListener("change", e => choose({ key: +e.target.value })); $("scale").addEventListener("change", e => choose({ scale: e.target.value }));
+  [["gn", "notes"], ["gl", "leaps"], ["go", "odd"]].forEach(([id, k]) => { $(id).addEventListener("input", e => choose({ [k]: +e.target.value }, id)); $(id).addEventListener("change", () => { group = 0; }); });
+  $("snew").addEventListener("click", () => made({ ...S.g, seed: Math.floor(Math.random() * 2 ** 32) })); $("svary").addEventListener("click", () => setR({ a: Rhythm.varySeq(S.r.a, S.g, dice()) }));
+  const setStep = (i, n, group) => { if (S.r.a[i] === n) return; setR({ a: Rhythm.put(S.r.a, i, n) }, { group, hand: true }); if (n < 128) blip(0, n); };
+  const fit = n => { const ok = Rhythm.inScale(S.g); for (let k = 0; k < 12; k++) { if (ok(n + k)) return n + k; if (ok(n - k)) return n - k; } return n; }, next = (n, d) => { const ok = Rhythm.inScale(S.g); do n += d; while (!ok(n)); return n; };
+  for (let i = 0; i < 16; i++) { const s = el("div", "s" + (i && !(i & 3) ? " q" : "")); s.tabIndex = i ? -1 : 0; s.setAttribute("role", "slider"); s.setAttribute("aria-label", "Step " + (i + 1)); s.setAttribute("aria-orientation", "vertical"); s.setAttribute("aria-valuemin", 0); s.setAttribute("aria-valuemax", 127); steps.push(s); $("roll").append(s); }
+  const where = e => { const b = $("roll").getBoundingClientRect(); return [Math.max(0, Math.min(15, Math.floor((e.clientX - b.left) / b.width * 16))), Math.max(view[0], Math.min(view[1], view[1] - Math.floor((e.clientY - b.top) / b.height * (view[1] - view[0] + 1))))]; };
+  let pen = null;
+  $("roll").addEventListener("pointerdown", e => { if (e.button) return; const [i, n] = where(e), a = S.r.a[i]; try { e.target.releasePointerCapture(e.pointerId); } catch (_) { /* a mouse has none */ } pen = { off: a < 128 && (e.target.classList.contains("n") || Math.abs(a - n) < 2) || (a === TIE && e.target.classList.contains("n")), group: "roll" + ++strokes, at: i }; setStep(i, pen.off ? REST : fit(n), pen.group); });
+  $("roll").addEventListener("pointermove", e => { if (!pen) return; const [i, n] = where(e); if (pen.off ? i !== pen.at : true) setStep(i, pen.off ? REST : fit(n), pen.group); });
+  for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => { pen = null; });
+  $("roll").addEventListener("keydown", e => {
+    const i = steps.indexOf(e.target), a = S.r.a, before = () => a.slice(0, i).filter(n => n < 128).pop() ?? fit(48); if (i < 0) return; const go = { ArrowRight: 1, ArrowLeft: -1 }[e.key], up = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (go) { const j = (i + go + 16) % 16; steps[i].tabIndex = -1; steps[j].tabIndex = 0; steps[j].focus(); } else if (up) { const n = a[i] < 128 ? next(a[i], up) : fit(before()); if (n >= 24 && n <= 96) setStep(i, n); }
+    else if (e.key === "Delete" || e.key === "Backspace") setStep(i, REST); else if (e.key === " " || e.key === "Enter") setStep(i, a[i] === REST ? fit(before()) : REST); else if (e.key === "t" || e.key === "T") { if (i && a[i - 1] !== REST) setStep(i, TIE); } else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+
   /* ---- the menu under More */
   function menu(on) { $("menu").hidden = !on; $("more").setAttribute("aria-expanded", String(on)); }
   $("more").addEventListener("click", () => menu($("menu").hidden)); $("menu").addEventListener("click", e => { if (e.target.closest("button")) menu(false); });
@@ -378,9 +486,13 @@ __FM1BANK__
 
   /* ---- undo, compare, vary */
   $("undo").addEventListener("click", back); $("redo").addEventListener("click", fwd);
-  function back() { if (!undo.length) return; redo.push(snap()); const n = undo.pop(); group = 0; cmp = null; whole(n); }
-  function fwd() { if (!redo.length) return; undo.push(snap()); const n = redo.pop(); group = 0; whole(n); }
-  $("cmp").addEventListener("click", () => { const t = cmp; if (t) { cmp = null; whole(t); } else { const now = snap(); whole({ ...now, v: now.o }); cmp = now; } $("cmp").setAttribute("aria-pressed", String(!!cmp)); buttons(); say(cmp ? "The sound as it was loaded. Compare (under More) brings yours back." : ""); });
+  function back() { if (!undo.length) return; redo.push(snap()); const n = undo.pop(); group = 0; cmp = null; again(n); }
+  function fwd() { if (!redo.length) return; undo.push(snap()); const n = redo.pop(); group = 0; again(n); }
+  function again(n) {                               /* a change in the rhythm: that pattern is shown, and the FM-1 is not told the same sound again */
+    const was = S.r, p = was.pat.findIndex((a, i) => a.join() !== n.r.pat[i].join()), sound = n.name !== S.name || n.slot !== S.slot || n.lib !== S.lib || n.v.some((v, i) => v !== S.v[i]);
+    if (p >= 0) rp = p; view = null; whole(n, sound ? undefined : "midi"); if (!sound && was !== n.r && !onRhythm()) say("That was in Rhythm.");
+  }
+  $("cmp").addEventListener("click", () => { const t = cmp; if (t) { cmp = null; whole({ ...t, r: S.r, g: S.g }); } else { const now = snap(); whole({ ...now, v: now.o }); cmp = now; } $("cmp").setAttribute("aria-pressed", String(!!cmp)); buttons(); say(cmp ? "The sound as it was loaded. Compare (under More) brings yours back." : ""); });
   const STAY = new Set(["LEVEL", "MIX1", "MIX2", "V2FINE", "BEND", "WHEEL", "VCAVEL", "VCFVEL", "LFOVCO", "ENVVCO", "XMOD", "PORTA", "ENVKF", "KEYFLW", "VDEPTH"]);
   $("vary").addEventListener("click", () => { mark(); PAR.forEach((p, i) => { if (p.names || STAY.has(p.id) || fol(i) || (/^FL/.test(p.id) && !S.v[IX.FLMODE]) || (S.v[i] === 0 && Math.random() < .8)) return; put(i, Math.max(p.id === "A3" ? 1 : 0, S.v[i] + (Math.random() + Math.random() - 1) * 22)); });     /* what is off stays as it is, and ENV-3 its own */ all(); say("A little of everything moved. Undo takes it back."); });
   $("blank").addEventListener("click", () => { mark(); const u = [...new Uint8Array(x.memory.buffer, x.jp_blank(), NP)]; whole({ v: u, o: u, name: "MY SOUND", slot: -1, lib: null }); say("A plain sound to build on."); });
@@ -490,12 +602,12 @@ __FM1BANK__
         const src = $("worklet").textContent, u = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
         try { await ctx.audioWorklet.addModule(u); } catch (e) { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(src)); }
         const n = new AudioWorkletNode(ctx, "uranus-ed", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: bytes, vals: S.v.slice() } });
-        n.onprocessorerror = () => say("The sound stopped. Reload the page."); n.connect(ctx.destination); node = n;
+        n.onprocessorerror = () => say("The sound stopped. Reload the page."); n.connect(ctx.destination); node = n; n.port.onmessage = e => stepAt(e.data); rsent = null; push();
         S.v.forEach((v, i) => call("jp_set", i, v));
         for (const [k, v] of sounding) call("jp_midi", 0x90, k, v);
       } catch (e) {
         script = ctx.createScriptProcessor(2048, 0, 2);
-        script.onaudioprocess = ev => { const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1); for (let o = 0; o < 2048; o += 1024) { const f = new Float32Array(x.memory.buffer, x.jp_render(1024), 2048); for (let i = 0; i < 1024; i++) { L[o + i] = f[2 * i]; R[o + i] = f[2 * i + 1]; } } };
+        script.onaudioprocess = ev => { const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1); for (let o = 0; o < 2048; o += 1024) { const f = new Float32Array(x.memory.buffer, x.jp_render(1024), 2048); for (let i = 0; i < 1024; i++) { L[o + i] = f[2 * i]; R[o + i] = f[2 * i + 1]; } } stepAt(x.jp_step()); };
         script.connect(ctx.destination);
       }
       await go; say(ctx.sampleRate === 44100 ? "" : "This browser plays at " + ctx.sampleRate + " Hz, so the pitch is off."); window.uranus = { ctx, node };
@@ -538,7 +650,7 @@ __FM1BANK__
   document.addEventListener("visibilitychange", () => { if (!document.hidden && ctx && ctx.state !== "running") ctx.resume(); });
 
   /* ---- the FM-1 */
-  const sendAll = (end = 1) => { if (!out) return; S.v.forEach((v, i) => cc(i)); sayName(end); ed(3); if (PAR.some((p, i) => p.neu && S.v[i] !== blankOf[i])) tell(); };
+  const sendAll = (end = 1) => { if (!out) return; S.v.forEach((v, i) => cc(i)); sayName(end); ed(3); const need = Math.max(...PAR.map((p, i) => p.neu && S.v[i] !== blankOf[i] ? p.neu : 0)); if (need) tell(need); };
   function chosen() {                             /* another sound was chosen on the FM-1: show it here */
     const { v, name } = follow, eq = u => v.every((a, i) => a === u[i]); follow = null; cmp = null; $("cmp").setAttribute("aria-pressed", "false");
     let slot = -1; for (let i = 0; i < NF && slot < 0; i++) if (names[i] === name && eq(new Uint8Array(x.memory.buffer, x.jp_slot(i), NP))) slot = i;
@@ -550,7 +662,7 @@ __FM1BANK__
   let mt = 0;                                     /* one click on the synth can move several (what followed another's gets its own): one undo */
   const midiIn = (m, synth = true) => {      /* another keyboard only plays; the FM-1 moves the faders too */
     const [st, d, v] = m.data, k = st & 0xF0; if (synth && wr) return;
-    if (synth && k === 0xB0 && d === ED) { if (v === 6) v11 = true; else if (v === 2) follow = { v: S.v.map((a, i) => PAR[i].neu ? blankOf[i] : a), name: "" };     /* (an older one sends 50) */
+    if (synth && k === 0xB0 && d === ED) { if (v === 6 || v === 7) knows = Math.max(knows, v - 5); else if (v === 2) follow = { v: S.v.map((a, i) => PAR[i].neu ? blankOf[i] : a), name: "" };     /* (an older one sends 50) */
       else if (follow) { if (v === 0) follow.name = ""; else if (v >= 32) follow.name += String.fromCharCode(v); else if (v === 1 && follow.name) chosen(); } return; }
     if (k === 0xB0) { const i = synth ? PAR.findIndex(p => p.cc === d) : -1; if (i >= 0) { const n = Math.floor((v * PAR[i].max * 2 + 127) / 254); if (follow) follow.v[i] = n; else { const t = performance.now(); turn(i, n, t - mt < 40 && group ? group : "m" + d, "midi"); mt = t; } return; } if (d === 1 || d === 64) { if (here) call("jp_midi", st, d, v); } }
     else if (k === 0x90 || k === 0x80) { if (here) { start(); call("jp_midi", st, d, v || 0); } else if (!synth && out) out.send([st, d, v || 0]); }
@@ -563,13 +675,13 @@ __FM1BANK__
       const hook = () => {
         const outs = [...a.outputs.values()], sel = $("port"), was = out && out.id; a.inputs.forEach(i => { i.onmidimessage = m => midiIn(m, !!out && (i.name === out.name || (FM1.test(i.name) && FM1.test(out.name)))); });
         const none = document.createElement("option"); none.value = ""; none.textContent = "Choose the FM-1"; sel.textContent = ""; sel.append(none); outs.forEach(o => { const e = document.createElement("option"); e.value = o.id; e.textContent = o.name; sel.append(e); });
-        out = outs.find(o => o.id === was) || outs.find(o => FM1.test(o.name)) || null; if (!out || out.id !== was) v11 = told = false; ed(4);    /* never just any synth: it would get 60 CCs */
+        out = outs.find(o => o.id === was) || outs.find(o => FM1.test(o.name)) || null; if (!out || out.id !== was) knows = told = 0; ed(4);    /* never just any synth: it would get 60 CCs */
         for (const id of ["listen", "send"]) $(id).hidden = !out; $("port").hidden = !outs.length; $("midi").hidden = !!outs.length; sel.value = out ? out.id : "";
         if (!out && outs.length) { ear(true); say("Which of these is the FM-1? Nothing is sent until you choose."); return; }
         if (!out) { ear(true); say("No MIDI device found. Connect the FM-1 by USB and switch it on."); first = true; return; }
         if (first || out.id !== was) { first = false; ear(false); sendAll(); say("Connected. The sound here is now on the FM-1, as an edit of the one chosen there."); }
       };
-      $("port").onchange = e => { out = a.outputs.get(e.target.value) || null; v11 = told = false; ed(4); for (const id of ["listen", "send"]) $(id).hidden = !out; if (!out) { ear(true); say("Nothing is sent now."); return; } first = false; ear(false); sendAll(); say("Connected to " + out.name + "."); }; a.onstatechange = hook; hook();
+      $("port").onchange = e => { out = a.outputs.get(e.target.value) || null; knows = told = 0; ed(4); for (const id of ["listen", "send"]) $(id).hidden = !out; if (!out) { ear(true); say("Nothing is sent now."); return; } first = false; ear(false); sendAll(); say("Connected to " + out.name + "."); }; a.onstatechange = hook; hook();
     } catch (e) { say("The browser wasn't allowed to use MIDI. Allow it in the address bar, then try again."); }
   });
 
@@ -600,53 +712,76 @@ __FM1BANK__
     try { if (await u.version() === null) throw new Error("URANUS 16 is not on this FM-1."); } catch (e) { u.close(); throw e; }
     return u;
   }
-  async function job(f) {
-    if (busy) return; busy = true; const b = ["fbk", "frs", "fgo", "fno"].map($); b.forEach(e => { e.disabled = true; }); let u = null;
-    try { await f(async () => u = await unit()); } catch (e) { fsay(e.message); }
+  async function job(f, tell = fsay) {
+    if (busy) return; busy = true; const b = ["fbk", "frs", "fgo", "fno", "dsend", "ssend", "dback", "sback", "rget"].map($); b.forEach(e => { e.disabled = true; }); let u = null;
+    try { await f(async () => u = await unit()); } catch (e) { tell(e.message); }
     if (u) u.close(); b.forEach(e => { e.disabled = false; }); busy = false;
   }
   const reading = p => fsay("Reading the FM-1: " + Math.round(p * 100) + "%"), writing = p => fsay("Writing to the FM-1: " + Math.round(p * 100) + "%. Leave the cable in, and SAVE alone.");
+  /* the Rhythm tab's: the shown pattern, or the sequence, to the FM-1 and nothing else of it; what was there is read first and can be put back */
+  let onFm = null; const HAD = "uranus16.had", WHAT = k => k === 8 ? "The sequence" : "Pattern " + (k + 1), part = k => k === 8 ? [144, 177] : [k * 18, k * 18 + 18], factory = Rhythm.pack(Rhythm.first), beats = p => say("Reading the FM-1: " + Math.round(p * 100) + "%");
+  try { const h = JSON.parse(localStorage.getItem(HAD)) || {}; for (const k in h) { const [a, b] = part(+k), l = h[k]; if (k >= 0 && k <= 8 && l.length === 2 && l.every(q => q.length === b - a && Rhythm.unpack(Uint8Array.from([...factory.subarray(0, a), ...q, ...factory.subarray(b)])))) had[k] = l; } } catch (e) { /* none */ }
+  const keepHad = () => { try { localStorage.setItem(HAD, JSON.stringify(had)); } catch (e) { /* only until the page is closed */ } rhythm(); };
+  async function rhythmOn(open) { say("Looking for the FM-1…"); const u = await open(), b = await u.rhythm(beats, [onFm, factory, Rhythm.pack(S.r)]); if (!b) throw new Error(u.no); onFm = b; return u; }
+  const sendBeat = (k, back) => job(async open => {
+    const [a, b] = part(k), bytes = back ? had[k][0] : [...Rhythm.pack(S.r).subarray(a, b)], want = Uint8Array.from(factory); want.set(bytes, a);
+    const u = await rhythmOn(open), was = [...onFm.subarray(a, b)], differs = was.join() !== bytes.join(), old = had[k];
+    if (differs) {
+      if (!back) { had[k] = [old && old[1].join() === was.join() ? old[0] : was, bytes]; keepHad(); }
+      try { onFm = await u.putRhythm(onFm, want, a, b); } catch (e) { onFm = null; if (/recording/.test(e.message)) { if (old) had[k] = old; else delete had[k]; keepHad(); } throw e; }
+    }
+    if (back) { delete had[k]; keepHad(); say(WHAT(k) + " on the FM-1 is as it was before."); return; }
+    if (k < 8) await u.choosePattern(k); say(differs ? WHAT(k) + " is on the FM-1 now" + (k < 8 ? ", and chosen there." : ".") + " Press PLAY on it." : WHAT(k) + " is already on the FM-1.");
+  }, say);
+  $("dsend").addEventListener("click", () => sendBeat(rp)); $("ssend").addEventListener("click", () => sendBeat(8)); $("dback").addEventListener("click", () => sendBeat(rp, true)); $("sback").addEventListener("click", () => sendBeat(8, true));
+  $("rget").addEventListener("click", () => job(async open => { await rhythmOn(open); setR(Rhythm.unpack(onFm)); say("The FM-1's drum patterns and sequence are here now. Undo brings yours back."); }, say));
   function unplan() { plan = null; $("fp").hidden = true; $("drawer").classList.remove("ask"); here2(true); }
   $("fbk").addEventListener("click", () => job(async open => {
-    unplan(); fsay("Looking for the FM-1…"); const now = await (await open()).readAll(reading);
-    if (!now.length) { fsay("Nothing has been saved on this FM-1 yet, so there is nothing to back up."); return; }
-    const file = saveAs("URANUS 16 backup " + stamp() + ".hbk", FM1Bank.pack(now), "application/octet-stream");
-    fsay("The file is " + file + ". Check that it is in your downloads." + (now.every(FM1Bank.inPlace) ? " " + (await slotsOf(now)).filter(s => !s.empty).length + " of the 256 slots have a sound." : ""));
+    unplan(); fsay("Looking for the FM-1…"); const u = await open(), now = await u.readAll(reading);
+    const rh = await rhythmOf(u); if (!now.length && !ownBeats(rh)) { fsay("Nothing has been saved on this FM-1 yet, so there is nothing to back up."); return; }
+    const file = saveAs("URANUS 16 backup " + stamp() + ".hbk", FM1Bank.pack(now, rh, u.ver), "application/octet-stream");
+    fsay("The file is " + file + ". Check that it is in your downloads." + (now.every(FM1Bank.inPlace) ? " " + (await slotsOf(now)).filter(s => !s.empty).length + " of the 256 slots have a sound." : "") + (rh ? " The drum patterns and the sequence are in it too." : u.old ? "" : " The drum patterns and the sequence are not in it: they need URANUS 16 to be the synth that is chosen on the FM-1."));
   }));
-  async function propose(u, want, why = "") {     /* the FM-1 as it is into a file, then what would change */
-    const now = await u.readAll(reading), newer = "a newer URANUS 16 than this page knows. Reload the page and try again.";
+  const ownBeats = rh => !!rh && rh.join() !== factory.join(), rhythmOf = (u, ...known) => u.rhythm(p => fsay("Reading the drum patterns and the sequence: " + Math.round(p * 100) + "%"), [...known, onFm, factory]), BOTH = "the drum patterns and the sequence";
+  async function propose(u, file, why = "") {     /* the FM-1 as it is into a file, then what would change */
+    const { banks: want, rhythm: rh } = file, now = await u.readAll(reading), rnow = await rhythmOf(u, rh), newer = "a newer URANUS 16 than this page knows. Reload the page and try again.";
     if (!want.every(FM1Bank.inPlace)) throw new Error("That backup is from " + newer);
     if (!now.every(FM1Bank.inPlace)) throw new Error("This FM-1 has " + newer);
     /* the halves of the 256 that the file has; and first, when their new values would not come right without it, the store */
     const over = put => slotsOf([...now.filter(n => !put.some(w => w.idx === n.idx)), ...put]), half = i => want.some(b => b.idx === i >> 7), goal = await slotsOf(want), wrong = z => z.some((s, i) => half(i) && s.neu !== goal[i].neu);
-    let put = want.filter(b => b.idx < 2); if (!put.length) throw new Error("That backup has no URANUS 16 sounds in it.");
+    let put = want.filter(b => b.idx < 2); if (!put.length && (want.length || !rh)) throw new Error("That backup has no URANUS 16 sounds in it."); if (!put.length && !rnow) throw new Error("That backup has only drum patterns and a sequence. " + u.no);
     let z = await over(put); if (wrong(z)) { put = [await storeFor(now, want), ...put]; z = await over(put); if (wrong(z)) throw new Error("This page can't put that backup on this FM-1. Reload the page and try again."); }
     if (put.filter(b => !now.some(n => n.idx === b.idx)).length > u.free) throw new Error("The FM-1 has no room for these sounds: other synths have saved theirs. Nothing was changed.");
-    const a = await slotsOf(now), own = new Set((await slotsOf([])).map(s => s.key)), kept = new Set(z.map(s => s.key));
-    const diff = a.map((_, i) => i).filter(i => a[i].key !== z[i].key), gone = a.filter(s => !s.empty && !own.has(s.key) && !kept.has(s.key)).map(s => s.name);
-    if (!diff.length) { unplan(); fsay("The FM-1 already has these sounds. Nothing was changed."); return; }
-    const safe = now.length ? saveAs("URANUS 16 before restore " + stamp() + ".hbk", FM1Bank.pack(now), "application/octet-stream") : "", slots = diff.length + (diff.length === 1 ? " slot" : " slots");
-    plan = { want, put, now, safe, slots };
-    $("fp").querySelector("p").textContent = why + slots + " will change." + (gone.length ? " These sounds are not in the backup and will be gone from the FM-1: " + gone.slice(0, 6).join(", ") + (gone.length > 6 ? " and " + (gone.length - 6) + " more, see the list" : "") + "." : "") + (safe ? " The FM-1 as it is now goes into a file, " + safe + ": check that it is in your downloads." : "") + (u.ver < 2 && put[0].idx > 1 ? " Some of these sounds use what came with version 1.1. That is put there too, and is heard when this FM-1 has been updated." : "");
-    $("fp").querySelector("ol").replaceChildren(...diff.map(i => { const l = document.createElement("li"), b = document.createElement("b"), o = document.createElement("i"), nm = s => s.empty ? "empty" : s.name; b.textContent = i + 1; o.textContent = nm(a[i]) + " → "; l.append(b, " ", o, nm(z[i]) + (a[i].name === z[i].name ? " (as in the backup)" : "")); return l; }));
+    const a = await slotsOf(now), made = new Set((await slotsOf([])).map(s => s.key)), kept = new Set(z.map(s => s.key));
+    const diff = a.map((_, i) => i).filter(i => a[i].key !== z[i].key), gone = a.filter(s => !s.empty && !made.has(s.key) && !kept.has(s.key)).map(s => s.name);
+    const beat = !!rh && !!rnow && rh.join() !== rnow.join(), left = rh && !rnow ? " The backup's drum patterns and sequence are left out. " + u.no : "";
+    if (!diff.length && !beat) { unplan(); fsay("The FM-1 already has " + (want.length ? "these sounds" + (rh && rnow ? ", drum patterns and sequence" : "") : "these drum patterns and this sequence") + ". Nothing was changed." + left); return; }
+    const safe = now.length || ownBeats(rnow) ? saveAs("URANUS 16 before restore " + stamp() + ".hbk", FM1Bank.pack(now, rnow, u.ver), "application/octet-stream") : "", slots = [diff.length ? diff.length + (diff.length === 1 ? " slot" : " slots") : "", beat ? BOTH : ""].filter(Boolean).join(", "), cap = s => s[0].toUpperCase() + s.slice(1);
+    plan = { file, put, now, rh, rnow, safe, slots };
+    $("fp").querySelector("p").textContent = why + cap(slots) + " will change." + left + (gone.length ? " These sounds are not in the backup and will be gone from the FM-1: " + gone.slice(0, 6).join(", ") + (gone.length > 6 ? " and " + (gone.length - 6) + " more, see the list" : "") + "." : "") + (safe ? " The FM-1 as it is now goes into a file, " + safe + ": check that it is in your downloads." : "") + (u.ver < 2 && put.length && put[0].idx > 1 ? " Some of these sounds use what came with version 1.1. That is put there too, and is heard when this FM-1 has been updated." : "");
+    $("fp").querySelector("ol").replaceChildren(...diff.map(i => { const l = document.createElement("li"), b = document.createElement("b"), o = document.createElement("i"), nm = s => s.empty ? "empty" : s.name; b.textContent = i + 1; o.textContent = nm(a[i]) + " → "; l.append(b, " ", o, nm(z[i]) + (a[i].name === z[i].name ? " (as in the backup)" : "")); return l; }), ...(beat ? [document.createElement("li")] : [])); if (beat) $("fp").querySelector("li:last-child").textContent = cap(BOTH) + " (as in the backup)";
     $("fp").hidden = false; $("drawer").classList.add("ask"); fsay("Nothing is written until you press Restore.");
   }
-  const restore = f => job(async open => { unplan(); const want = FM1Bank.unpack(new Uint8Array(await f.arrayBuffer())); fsay("Looking for the FM-1…"); await propose(await open(), want); });
+  const restore = f => job(async open => { unplan(); const file = FM1Bank.open(new Uint8Array(await f.arrayBuffer())), rh = file.rhythm;
+    if (rh && rh.length !== Rhythm.N) throw new Error("That backup is from a newer URANUS 16 than this page knows. Reload the page and try again."); if (rh && !Rhythm.unpack(rh)) throw new Error("That backup is damaged, so nothing in it is used.");
+    fsay("Looking for the FM-1…"); await propose(await open(), file); });
   $("frs").addEventListener("click", () => $("hbk").click()); $("hbk").addEventListener("change", e => { const f = e.target.files[0]; if (f) restore(f).then(() => { e.target.value = ""; }); });
   $("fno").addEventListener("click", () => { unplan(); fsay("Nothing was changed."); });
   $("fgo").addEventListener("click", () => job(async open => {
-    const { want, put, now, safe, slots } = plan, u = await open(); let changed = false;
-    if (!FM1Bank.same(await u.readAll(reading), now)) { await propose(u, want, "The sounds on the FM-1 have changed since the list was made, so this is a new one. "); return; }
-    if (safe && !keepCopy(safe, FM1Bank.pack(now)) && !confirm("This browser can't keep a copy of what is on the FM-1 now. Is the file " + safe + " in your downloads? OK: restore. Cancel: write nothing.")) { fsay("Nothing was changed."); return; }
+    const { file, put, now, rh, rnow, safe, slots } = plan, u = await open(); let changed = false;
+    const got = await u.readAll(reading), rgot = await rhythmOf(u, rnow); if (!FM1Bank.same(got, now) || String(rgot) !== String(rnow)) { await propose(u, file, "What is on the FM-1 has changed since the list was made, so this is a new one. "); return; }
+    if (safe && !keepCopy(safe, FM1Bank.pack(now, rnow, u.ver)) && !confirm("This browser can't keep a copy of what is on the FM-1 now. Is the file " + safe + " in your downloads? OK: restore. Cancel: write nothing.")) { fsay("Nothing was changed."); return; }
     try {
       calm(); follow = null; wr = true;
       for (const b of put) { const was = now.find(n => n.idx === b.idx) || null; if (!was || !FM1Bank.same([was], [b])) await u.write(b, was, writing); }
       const got = await u.readAll(reading); if (!put.every(b => got.some(g => FM1Bank.same([g], [b])))) throw new Error("The sounds have not come out right on the FM-1. Try again.");
+      /* a bank that is written starts URANUS 16 again, with the patterns and the sequence as it had stored them last: so they go last, and those there were too */
+      if (rnow) { const r = rh || rnow, is = await rhythmOf(u, r, rnow); if (!is) throw new Error(u.no); if (is.join() !== r.join()) await u.putRhythm(is, r); onFm = r; }
       unplan(); fsay("Restored and checked: " + slots + " changed.");
     } catch (e) {
       if (!e.changed) throw new Error(e.message + (safe ? " What was on it before is in " + safe + "." : "")); changed = true;
     } finally { wr = false; try { sendAll(); } catch (e) { /* the cable is out */ } }
-    if (changed) await propose(u, want, "Something was saved on the FM-1 while this was going on, and that was not written over. This is a new list. ");
+    if (changed) await propose(u, file, "Something was saved on the FM-1 while this was going on, and that was not written over. This is a new list. ");
   }));
 
   /* ---- begin */
@@ -656,8 +791,9 @@ __FM1BANK__
     x.jp_init(); blankOf = [...new Uint8Array(x.memory.buffer, x.jp_blank(), NP)];
     for (let i = 0; i < 256; i++) names.push(nameOf(x, i));
     list(); load(48);
-    if (!fromLink()) try { const k = JSON.parse(localStorage.getItem("uranus16.edit")); const full = a => Array.isArray(a) && a.length <= NP && a.length >= 50 ? blankOf.map((b, i) => a[i] ?? b) : null; if (k && full(k.v) && full(k.o)) { whole({ ...k, v: full(k.v), o: full(k.o) }); say("Your last sound is back. Press a key to start."); } } catch (e) { /* none */ }
-    undo = []; redo = []; all(); window.uranusEd = { get S() { return S; }, PAR, SECS, x, turn, midiIn, setOut: o => { out = o; }, toLink, readLink, slotsOf };
+    try { const k = JSON.parse(localStorage.getItem("uranus16.edit")), r = k && k.r && Rhythm.unpack(Rhythm.pack(k.r)); if (r) { S.r = r; const g = { ...S.g, ...k.g }; if (Rhythm.KINDS.includes(g.kind) && Rhythm.SCALES[g.scale] && Rhythm.KEYS[g.key]) S.g = g; } } catch (e) { /* none, or not one */ }
+    rhythm(); if (!fromLink()) try { const k = JSON.parse(localStorage.getItem("uranus16.edit")); if (k) { delete k.r; delete k.g; } const full = a => Array.isArray(a) && a.length <= NP && a.length >= 50 ? blankOf.map((b, i) => a[i] ?? b) : null; if (k && full(k.v) && full(k.o)) { whole({ ...k, v: full(k.v), o: full(k.o) }); say("Your last sound is back. Press a key to start."); } } catch (e) { /* none */ }
+    undo = []; redo = []; all(); window.uranusEd = { get S() { return S; }, shownPattern: () => rp, PAR, SECS, x, turn, midiIn, setOut: o => { out = o; }, toLink, readLink, slotsOf };
   }).catch(e => say("This browser can't run it (no WebAssembly)."));
 })();
 </script>
