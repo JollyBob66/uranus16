@@ -111,7 +111,9 @@ Nothing a knob or a button does changes, and no sound does.
 - **The editor (built; the owner has not judged it yet).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
   pictures and a line of plain words. Library, the sound, Undo, Redo, Name and Keep on top, the rest under More. A tab and the keyboard fit a laptop without scrolling.
 - **The editor's Rhythm tab (built; the owner has not judged it yet).** Drums: eight patterns to click, New beat, Vary, Back to the original. Sequence: a kind, key, scale and three sliders make up 16 steps.
-  All of it is heard in the browser, from the firmware's own drums and sequencer. Send, Put back, Get and the backup are above, "The rhythm by USB".
+  All of it is heard in the browser, from the firmware's own drums and sequencer, or on the FM-1 when it is connected and "Hear the FM-1" is chosen (the owner's wish after trying it): `there()` in `editor.html` counts the steps and plays every hit and
+  note over MIDI, a little ahead of its time, so nothing is written on the FM-1 and it works from 1.0 (`tests/editor/onfm1.py`). GATE, SWING and ACCENT are then the page's, not the FM-1's knobs, and an ARP that is on there arpeggiates the notes.
+  Send, Put back, Get and the backup are above, "The rhythm by USB".
 - **ENV-3 to the filter (built; the owner has not heard it yet)**, their wish while testing 1.1: the fourth choice of ENV in VCF MODULATION, and ENV-3 is on the editor's Filter tab too.
 - The player on the web shows the same screen, so the owner can judge it there first.
 
