@@ -178,7 +178,7 @@ static float vcf_db(float oct, float cut, float res, uint32_t slope)    /* its g
     float ar = 1.0f - w * w, ai = 2.0f * w, dr = ar * ar - ai * ai + k, di = 2.0f * ar * ai, g = 1.0f + 0.35f * k;
     return 3.0103f * pic_log2(g * g * (slope ? ar * ar + ai * ai : 1.0f) / (dr * dr + di * di + 1e-6f));
 }
-static float pic_envmod(void) { return (float)jp_p[P_ENVMOD] * (jp_p[P_VCFENV] == VE_NEG1 ? -9.0f / 127.0f : 9.0f / 127.0f); }
+static float pic_envmod(void) { return (float)jp_p[P_ENVMOD] * (jp_p[P_VCFENV] == VE_NEG1 && !jp_p[P_VCFE3] ? -9.0f / 127.0f : 9.0f / 127.0f); }
 static void pic_reach(int32_t x0, int32_t w, int32_t y, int32_t h, float from, float to, uint16_t c)    /* from .. to, in octaves on an axis of ten */
 {
     int32_t a, b;
@@ -568,7 +568,7 @@ static void pic_draw(uint32_t pg)
         hi[2] = 2.0f * unit(jp_p[P_KEYFLW]); lo[2] = -hi[2];                    /* two octaves of keys to each side */
         hi[3] = 1.2f * unit(jp_p[P_VCFVEL]); lo[3] = -1.5f * hi[3];
         for (i = 0; i < 4; i++) {
-            pic_text(8, i * 20 + 1, i ? ROW[i] : N_ENVSEL[jp_p[P_VCFENV] > 2u ? 0u : jp_p[P_VCFENV]], C_TEXT);
+            pic_text(8, i * 20 + 1, i ? ROW[i] : N_ENVSEL[valget(&PAGES[PG_VCFMOD].k[0]) & 3u], C_TEXT);
             D_cv_rect(64, i * 20 + 9, 168, 1, C_GRID);
             pic_reach(64, 167, i * 20 + 4, 11, v + lo[i], v + hi[i], i ? c : C_AMBER);
         }

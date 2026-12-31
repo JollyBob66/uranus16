@@ -27,9 +27,9 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **VCO-modulator**: LFO och ENV-3 styr tonhöjden för VCO-1, VCO-2 eller båda.
 - **Pulsbredd**, en för varje VCO: ställs för hand eller styrs av LFO eller ENV-3. VCO-2:ans är `=VCO-1`, alltså samma som VCO-1:ans, tills du vrider på den.
 - **Filter**: ett icke-resonant HPF följt av ett resonant 4-poligt lågpassfilter (24 dB, eller ett uttag på 12 dB) med mjuk mättning. Filtret självsvänger på högsta resonans.
-- **Filtermodulation**: ENV-1 eller ENV-2, LFO, key follow och anslag.
+- **Filtermodulation**: ENV-1, ENV-1 upp och ner, ENV-2 eller ENV-3, LFO, key follow och anslag.
 - **Anslag**: ett hårt tryck låter starkare och ljusare än ett löst, mest på klaviaturljud, basar och brass, lite på mattor och inte alls på orglar. Ställs med VELO på VCA/KEY och VCF MOD. På FM-1:ans egna tangenter känner de två nedre raderna av det; den översta (de sju högsta tangenterna) spelar alltid lika.
-- **Tre ADSR**, med key follow på tiderna: ENV-1 till filtret, ENV-2 till VCA:n och ENV-3 till tonhöjd och pulsbredd. Med ATTACK längst ner står ENV-3 på `=ENV-1`: den följer ENV-1, som på originalet. Vrid på någon av dess rattar så går den sin egen väg, från där ENV-1 var.
+- **Tre ADSR**, med key follow på tiderna: ENV-1 till filtret, ENV-2 till VCA:n och ENV-3 till tonhöjd och pulsbredd, och till filtret om du väljer den där. Med ATTACK längst ner står ENV-3 på `=ENV-1`: den följer ENV-1, som på originalet. Vrid på någon av dess rattar så går den sin egen väg, från där ENV-1 var.
 - **LFO**: triangel, såg, fyrkant, slump och KEY (ett nytt slumpvärde för varje ton), med fördröjning per röst och VCA-modulation (tremolo).
 - **ANALOG**: låter tonhöjd och filter glida lite olika i varje röst.
 - **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento. I UNISON och SOLO spelas toner som överlappar legato. **UNI TR** och **SOLO TR** är samma sak men med ny ansats på varje tangent.
@@ -52,7 +52,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 
 ## Ljuden
 
-Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de ljudtyper som originalet från 1981 levererades med, justerade genom att mäta ljudstyrka, filterrörelse och attack mot inspelningar av instrumentet. Inga av tillverkarens egna inställningar används, och ljuden har ingen chorus eftersom originalet saknade det.
+Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de ljudtyper som originalet från 1981 levererades med, justerade genom att mäta klangens ljushet, filterrörelse och attack mot inspelningar av instrumentet. Inga av tillverkarens egna inställningar används, och ljuden har ingen chorus eftersom originalet saknade det.
 
 | Platser | Grupp | Ljud |
 | --- | --- | --- |
@@ -73,12 +73,14 @@ En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs 
 
 [Ljudeditorn](https://jollybob66.github.io/uranus16/editor.html) körs i webbläsaren, utan att något behöver installeras. Den har alla 60 reglage som ett ljud består av, och du hör ljudet där eller på din FM-1.
 
-- **Flikarna** följer hur ett ljud byggs: Sound source, Filter, Volume, Movement, Effects och Playing. Varje del har samma bild som på FM-1, och den följer med när du vrider. **Everything** visar hela panelen på en gång.
+- **Flikarna** följer hur ett ljud byggs: Sound source, Filter, Volume, Movement, Effects, Playing och Rhythm. Varje del av ett ljud har samma bild som på FM-1, och den följer med när du vrider. **Everything** visar hela panelen på en gång.
+- **Rhythm** gör trumtakter och en sekvens, och du hör dem i webbläsaren först. Klicka på stegen, eller tryck på **New beat** och **Make a new one**. För sekvensen väljer du sort (Bass, Arpeggio, Melody, Acid, Slow pads), tonart och skala, hur många toner, hur stora hopp och hur mycket överraskning. **Vary** ändrar lite. **Back to the original** ger en takt stegen som den hade från början.
+- **Send to the FM-1** i Rhythm skickar takten som visas, eller sekvensen, och inget annat. **Put back** lägger tillbaka det som FM-1 hade där. **Get both from the FM-1** hämtar dess takter och sekvens. Det kräver version 1.2 på FM-1, och att URANUS 16 är vald där.
 - **More** innehåller Compare (ljudet som det var när det laddades), Vary, Start from scratch, filer och länkar.
 - **Anslut FM-1** med USB och tryck på **Connect the FM-1** (Chrome eller Edge). Det du vrider på skärmen vrids på synten, och tvärtom. Namnet följer med, och ett ljud du väljer med PRESETS öppnas i editorn.
 - **Spara ett ljud på FM-1** genom att trycka SAVE två gånger. Ett nytt ljud visar `---` tills dess, och SAVE föreslår den första lediga platsen, eller platsen som redan har samma namn. Med PRESETS väljer du en annan. `NOT SAVED: NO ROOM` betyder att andra syntars ljud fyller FM-1: alla delar på nio platser, och URANUS 16 använder upp till fyra.
 - **Ditt bibliotek** sparas i just den webbläsaren. **Back up mine** sparar allt i en fil. Ett enstaka ljud kan sparas som fil eller skickas som länk.
-- **Alla ljud som är sparade på FM-1** kan läggas i en fil: öppna **Library** och tryck på **Back up all sounds** (med USB, i Chrome eller Edge). **Restore from file** visar vilka platser som ändras innan något skrivs, och gör först en fil av FM-1 som den är. Det fungerar med alla versioner sedan 1.0. Sequencer, trummönster och inställningar följer inte med i filen.
+- **Alla ljud som är sparade på FM-1** kan läggas i en fil: öppna **Library** och tryck på **Back up all sounds** (med USB, i Chrome eller Edge). **Restore from file** visar vilka platser som ändras innan något skrivs, och gör först en fil av FM-1 som den är. Det fungerar med alla versioner sedan 1.0. Från version 1.2 är trumtakterna, sekvensen och rattarna i DRUM KIT också med i filen. Inställningarna är det inte.
 - REVERB, DELAY och LOW COMP har inställningar som är gemensamma för alla ljud. De finns bara på FM-1.
 
 ## MIDI
@@ -95,7 +97,7 @@ En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs 
 | VCO MOD | 22 LFO | 23 ENV-3 | 24 mål | 25 PWM-källa |
 | MIXER | 26 VCO-1 | 27 VCO-2 | 28 HPF | 29 nivå |
 | VCF | 74 cutoff | 71 resonans | 30 lutning | 31 env mod |
-| VCF MOD | 85 env | 86 LFO | 87 key follow | 88 anslag |
+| VCF MOD | 85 env (92: 64–127 är ENV-3) | 86 LFO | 87 key follow | 88 anslag |
 | ENV-1 | 102 A | 103 D | 104 S | 105 R |
 | ENV-2 | 73 A | 75 D | 79 S | 72 R |
 | ENV-3 | 80 A | 81 D | 82 S | 83 R |
@@ -142,18 +144,7 @@ Säkerhetsnät från fm1-dock:
 - [The Firmware Hub](https://thefirmwarehub.com/#official) tar dig tillbaka till originalets V15. Dina ljud i URANUS 16 sparas där V15 har sina 128 ljud, så ljudnamnen i V15 kan se ut som rappakalja, och V15:s egen *Reset Patches* hjälper inte. M-VAVE:s [FM1 Workbench](https://open.m-vave.com/fm1-workbench) lägger tillbaka dem (Chrome, *Device update* › *Restore factory voices*, med V15 igång). **Det skriver över dina egna ljud i URANUS 16, så spara dem först med Back up all sounds i [ljudeditorn](https://jollybob66.github.io/uranus16/editor.html).** Då måste URANUS 16 finnas på FM-1: gör det innan du går tillbaka till V15. Om V15 redan är på den installerar du URANUS 16 igen, gör en backup och går sedan tillbaka.
 - URANUS 16 läser inte andra firmwares ljud, projekt eller samplingar.
 - Batteriet visas uppe till höger: tre streck, två, ett, och rött med LOW BATTERY när det är dags att ladda. Under laddning visar det mer än vad batteriet har. Ladda FM-1 innan du installerar något.
-
-## Trumtakterna
-
-Så här är de åtta takterna från början. Har du råkat ändra ett steg kan du lägga tillbaka det härifrån. Det går inte att ångra, och takterna följer inte med i **Back up all sounds**.
-
-![De åtta trumtakterna, steg för steg](docs/drums.svg)
-
-1. Tryck på SEQ tills det står DRUM MACHINE och välj takt med ratt 1 (PATTERN).
-2. Välj instrument med en svart tangent: BD, SD, LT, CP, RS, CB, CH, OH och AC, från vänster. AC är accenten.
-3. De 16 vita tangenterna är stegen. Varje tryck slår på eller av ett steg, och på skärmen syns alla nio raderna, med den valda lite ljusare.
-
-En ändring sparas när allt har varit tyst i ungefär tre sekunder. Har trummorna spelat hela tiden sedan misstaget stänger du av FM-1 medan de spelar, så är takten som den var. Det gäller också allt annat som ändrats sedan det senast var tyst, utom ljud som sparats med SAVE.
+- Trumtakter, sekvensen och inställningar sparas när allt har varit tyst i ungefär tre sekunder. Stoppa trummorna innan du stänger av FM-1, annars försvinner de senaste ändringarna. Ljud sparas med SAVE.
 
 ## Bygga
 

@@ -7,19 +7,19 @@ the README exists in both languages and both must say the same.
 
 ## Where things are
 - `modules/uranus88/`: the firmware module (the old project name lives on in the paths; do not rename it, saved sounds depend on the identity).
-  `jp_engine.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_pics.h` the picture on each page, `jp_params.h` the 60 values of a sound,
+  `jp_engine.h` engine, `uranus88.c` screens, buttons, MIDI, storage, `jp_pics.h` the picture on each page, `jp_params.h` the 61 values of a sound,
   `jp_presets.h` factory sounds (**generated**: edit `tools/make_presets.py` and `tools/classic_sounds.py`, run the former).
 - `web/`: `wasm.c` stand-in host, `template.html` player, `editor.html` editor and library, `cheat.py` cheat sheet (must stay at two
   A4 pages), `make.py` puts them together from the firmware's own source.
   The editor's pictures are `jp_pics.h`'s too: `jp_pic` in `wasm.c` writes down what `pic_draw` draws, and `picture()` in `editor.html` makes an SVG of it.
 - `web/fm1bank.js`: the FM-1's banks over USB and the `.hbk` file, for the editor's **My FM-1** (`make.py` puts it in the page).
-- `docs/drums.svg`: the drum patterns in the manuals (**generated** from `jp_drums.h`: run `tools/patterns.py` when a pattern changes; `run.sh` checks it).
+- `web/rhythm.js`: what makes up drum patterns and sequences, for the editor's **Rhythm** tab, and the 201 bytes they are (`make.py` puts it in, with the firmware's own patterns). No page in it.
 - `tests/`: `host.c` holds the native tests, one mode each, on the stand-in FM-1 in `host_fm1.h`; `screen.c` those of the screen (its pages as pictures in `out/screens/pages`). `tests/editor/` drives the editor in Chrome.
 - `fmhub.json`: the hub's card. `what` is cut at 300 characters and may hold no links; `play`, `editor`, `cheat` are link fields.
 
 ## Run it
     sh tests/setup.sh          # once: fm1-dock at the pinned commit, and the splash
-    sh tests/run.sh            # native tests under ASan/UBSan, 22 modes, the last line must be "editor ok"
+    sh tests/run.sh            # native tests under ASan/UBSan, 23 modes, the last line must be "editor ok"
     sh web/build.sh            # site/
     sh tests/editor/run.sh     # editor tests in Chrome (playwright)
 A push to `main` builds the firmware (the run's `packages` artifact is a test build) and publishes the site when `web/` or the module changed.
@@ -60,7 +60,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - **fm1-dock loses about one message in a hundred that comes to it** (`platform_poll`: one that arrives between its own look and `ota_service`'s is
   thrown away). Whatever talks to it has to ask again, and a list has to be checked against the count in its end, or a backup is half without a word.
 - After a name's 0 the real FM-1 sends whatever was in its memory; fm1-dock's simulated device sends zeros.
-- Not in the file: sounds that were never saved, sequences, drum patterns, settings. Those need new firmware.
+- Not in the file: sounds that were never saved, and the settings. The drum patterns, the sequence and the kit are, from 1.2.
 - Known and left: a SAVE or a restore cut off by the power, and the very next one cut off too, can cost one slot what it had new in 1.1 (never its 50 values or its name).
 - Known and left: with two FM-1s connected only the first can be used; when all nine bank places are taken, a new bank takes the place of one whose synth is
   no longer installed (as SAVE does); on 1.0 to 1.0.2 the list shows slot 81 as 1.0.3 would.
@@ -69,21 +69,33 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - With 1.1 a file can hold four banks. A restore writes the store first, then the halves (`storeFor` in `editor.html`, `jp_merge` in `web/wasm.c`, which is the
   firmware's own loading), so that a cut anywhere leaves each slot as the old sound or the new one, whole. It writes no store when the halves come right without.
 
+## The rhythm by USB, from 1.2 (`data()` in uranus88.c, `Unit.rhythm` in fm1bank.js)
+- 201 bytes in one order everywhere: eight patterns, LENGTH, track 1, track 2, DRUM KIT. fm1-dock's MODULE message carries them, one byte in each answer, so the sum is asked for first: often the editor
+  has the same already. Written all or none, and never while the FM-1 records. The message goes to the synth that plays: so the editor first asks which one that is.
+- Send writes the shown pattern, or LENGTH and both tracks (track 2 sounds too, so it is emptied when a sequence is made), and nothing else. What was there is kept first (localStorage `uranus16.had`) for **Put back**.
+- In a `.hbk` it is an entry named `URANUS 16 RHYTHM`: older editors and fm1-dock's own tools skip it. A restore writes it last, since a bank that is written starts the module again with what it had stored; one
+  that the file does not have is put back as it was.
+- With 1.0 or 1.1 on the FM-1 everything works but Send, Get and that entry, and the page says that 1.2 is needed.
+- Tests: `tests/host.c rhythm`, `tests/editor/rhythm.py`, `tests/editor/backup.py beats`. `tests/emulator/backup.mjs` does not cover it yet: do that when there is a finished 1.2 file. How long 201 bytes take on a real FM-1 is not measured.
+
 ## The storage from 1.1 on ("The store" in uranus88.c)
 - Banks 0 and 1 are as they always were: 128 sounds of 62 bytes (`NS` = 50 values, 12 letters), readable by every version. **Never change them.**
 - What a sound has more (`NX` values, from `P_PW2` on) is in the store: all 256 in one bank of 7944 bytes, in two copies, banks 2 and 3, written by turns with a
   counter. A record holds a check of the 62 bytes it belongs to: one that does not fit its sound (saved by 1.0.x in between, or a cut) is not used.
 - SAVE writes the store first and then the bank, and the store only when the sound has something new, or had. Room is asked for first (`bank_free`), and a refused
   SAVE changes nothing. All the synths on an FM-1 share nine places, and this one takes at most four.
-- 29 values fit in a record and 10 are used, so **19 are free**. A new one: last in the enum in `jp_params.h`, its default last in `NEW0`, its CC last in `P_CC`, on a page that is
+- 29 values fit in a record and 11 are used, so **18 are free**. A new one: last in the enum in `jp_params.h`, its default last in `NEW0`, its CC last in `P_CC`, on a page that is
   last in `PAGES` (the settings store the page's number; `make.py` puts it in its place on the web). In a record saved before it came its place holds 0 and not the
   default, so either 0 means "as before" or `store_load` has to know the difference.
-- CC 119: `4` from the editor asks for 1.1, and `6` is its yes. An older synth says nothing, and the editor then says once that it does not hear the new controls.
+- CC 119: `4` from the editor asks what the synth knows: `6` is 1.1's yes, and 1.2 says `7` too. An older synth says nothing, and the editor then says once that it does not hear the new controls.
+- ENV-3 as the filter's envelope (1.2) is a value of its own, `P_VCFE3` with CC 92, but on the screen and in the editor it is the fourth choice of ENV in VCF MODULATION (`env_knob`, `knob_max`; `VCFE3` in `editor.html`).
+  `P_VCFENV` is set to ENV-1 beside it, for older versions, and CC 85 turns it off: so 92 always comes after 85. A 1.1 that saves a sound drops it, since it writes only its own ten values.
 
 ## What the owner has decided
 - Few but really good sounds in each group, the classics first, numbered straight through. Few *effect* sounds (that is not about chorus, delay or flanger).
 - Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
 - From 1.2 it stands on its own: "a polysynth of its own". The Roland Jupiter-8 is named once as the inspiration, in each README and in the hub card (so that a search for it finds this), not in a headline. It stays the same synth, with the same identity: never a second one. The editor has to be easy to find everywhere.
+- 1.1 is tested on the owner's FM-1 and everything went well; the most CPU they saw was about 50% (31 December 2026).
 - Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
 - 256 slots stay (1.1), and what is new is off by itself. VCO-1's width, ENV-1 and the chorus work as before until one of the new knobs is turned.
 
@@ -95,15 +107,9 @@ Nothing a knob or a button does changes, and no sound does.
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
 - **The editor (built, but for the Rhythm tab).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
   pictures and a line of plain words. Library, the sound, Undo, Redo, Name and Keep on top, the rest under More. A tab and the keyboard fit a laptop without scrolling.
-- **The editor's Rhythm tab: drums and sequence.** All of it is heard in the browser first; nothing on the FM-1 changes until **Send to the FM-1** is pressed.
-  - Drums: patterns 1..8 as nine rows of 16 steps to click, Play, New beat, Vary, and **Back to the original** (`DR_FACTORY`'s pattern).
-  - Sequence: a generator of 16 steps. The kind (Bass, Arpeggio, Melody, Acid, Slow pads), key and scale, three sliders (Notes: few to many; Leaps: small to large;
-    Surprise: safe to wild), Play, Make a new one, Vary. The notes stay in the scale.
-  - The FM-1 holds one sequence, and Send writes over it: so the editor fetches the FM-1's patterns and sequence first, and Undo can put them back.
-  - **Back up all sounds** and Restore take the patterns and the sequence too; the older files must still open.
-  - The firmware cannot yet send or receive patterns and steps: that is new, over USB, and the editor must still work with a 1.0 or 1.1 on the FM-1 (without this tab's Send).
-  - When Back to the original works, "The drum patterns" goes from both READMEs, with `docs/drums.svg`, `tools/patterns.py` and its line in `run.sh` (the owner's wish).
-    Until then it stays: in 1.1 it is the only help.
+- **The editor's Rhythm tab (built; the owner has not judged it yet).** Drums: eight patterns to click, New beat, Vary, Back to the original. Sequence: a kind, key, scale and three sliders make up 16 steps.
+  All of it is heard in the browser, from the firmware's own drums and sequencer. Send, Put back, Get and the backup are below, "The rhythm by USB".
+- **ENV-3 to the filter (built; the owner has not heard it yet)**, their wish while testing 1.1: the fourth choice of ENV in VCF MODULATION, and ENV-3 is on the editor's Filter tab too.
 - The player on the web shows the same screen, so the owner can judge it there first.
 
 ## Later (ideas, nothing is decided)
