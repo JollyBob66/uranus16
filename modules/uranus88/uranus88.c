@@ -40,11 +40,8 @@ static uint16_t dc(uint16_t c)
     return (uint16_t)(r << 11 | g << 5 | b);
 }
 static void D_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { H->fill(x, y, w, h, dc(c)); }
-static void D_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *t, uint16_t fg, uint32_t center)
-{ H->text(x, y, w, big, t, dc(fg), center); }
 static void D_cv_begin(int32_t w, int32_t h, uint16_t bg) { H->cv_begin(w, h, dc(bg)); }
 static void D_cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { H->cv_rect(x, y, w, h, dc(c)); }
-static void D_cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c) { H->cv_line(x0, y0, x1, y1, dc(c)); }
 static void D_cv_pixel(int32_t x, int32_t y, uint16_t c) { H->cv_pixel(x, y, dc(c)); }
 static void D_cv_text(int32_t x, int32_t y, uint32_t big, const char *t, uint16_t fg) { H->cv_text(x, y, big, t, dc(fg)); }
 
@@ -122,7 +119,7 @@ static const jp_page_t PAGES[NPAGES] = {
     {"SEQUENCER", CO_BLUE, {{1, G_TEMPO, 200, K_BPM, "TEMPO", 0}, {1, G_SEQLEN, 15, K_INT1, "LENGTH", 0},
                             {1, G_GATE, 127, K_10, "GATE", 0}, {1, G_SWING, 127, K_10, "SWING", 0}}},
     {"GLOBAL", CO_GREY, {{1, G_VOICES, 3, K_ENUM, "VOICES", N_VO}, {1, G_TUNE, 127, K_PM, "TUNE", 0},
-                         {1, G_SEQKEY, 1, K_ENUM, "SEQ KEYS", N_SK}, {1, G_SPREAD, 127, K_10, "SPREAD", 0}}},
+                         {1, G_SEQKEY, 1, K_ENUM, "SEQ KEY", N_SK}, {1, G_SPREAD, 127, K_10, "SPREAD", 0}}},
     {"DRUM MACHINE", CO_ORANGE, {{1, G_PATTERN, 7, K_INT1, "PATTERN", 0}, {1, G_PLAYMODE, 2, K_ENUM, "PLAY", N_PM},
                                  {1, G_DRLEVEL, 127, K_10, "LEVEL", 0}, {1, G_ACCENT, 127, K_10, "ACCENT", 0}}},
     {"DRUM KIT", CO_ORANGE, {{1, G_DRINST, 8, K_ENUM, "INST", N_DRI}, {2, 0, 127, K_10, "TUNE", 0},
@@ -148,6 +145,25 @@ enum { PG_VCO1, PG_VCO2, PG_VCOMOD, PG_MIX, PG_VCF, PG_VCFMOD, PG_ENV1, PG_ENV2,
        PG_ASSIGN, PG_ARP, PG_SEQ, PG_GLOBAL, PG_DRUMS, PG_KIT, PG_KEYMODE, PG_LIGHTS, PG_REVERB, PG_LOWCOMP, PG_DELAY,
        PG_PW, PG_ENV3, PG_FLANGER };            /* a new page last: the settings keep a page's number */
 #define DRUM_PAGE (page == PG_DRUMS || page == PG_KIT)
+/* the button that leads to a page, and the order it goes through its pages in */
+typedef struct { uint8_t btn, n, pg[5]; const char *name; } jp_row_t;
+static const jp_row_t ROWS[8] = {
+    {HB_BTN_EDIT, 5, {PG_VCO1, PG_VCO2, PG_PW, PG_VCOMOD, PG_MIX}, "EDIT"},
+    {HB_BTN_SEL, 3, {PG_VCF, PG_VCFMOD, PG_VCA}, "SEL"},
+    {HB_BTN_ENV, 3, {PG_ENV1, PG_ENV2, PG_ENV3}, "ENV"},
+    {HB_BTN_LFO, 1, {PG_LFO}, "LFO"},
+    {HB_BTN_FX, 5, {PG_CHORUS, PG_FLANGER, PG_DELAY, PG_REVERB, PG_LOWCOMP}, "FX"},
+    {HB_BTN_GLO, 4, {PG_ASSIGN, PG_GLOBAL, PG_KEYMODE, PG_LIGHTS}, "GLO"},
+    {HB_BTN_ARP, 1, {PG_ARP}, "ARP"},
+    {HB_BTN_SEQ, 3, {PG_SEQ, PG_DRUMS, PG_KIT}, "SEQ"},
+};
+static const jp_row_t *row_of(uint32_t pg, uint32_t *at)
+{
+    uint32_t i, j;
+    for (i = 0; i < 8u; i++) for (j = 0; j < ROWS[i].n; j++) if (ROWS[i].pg[j] == pg) { *at = j; return &ROWS[i]; }
+    *at = 0;
+    return &ROWS[0];
+}
 
 /* ------------------------------------------------------------------------------------------------ state */
 static jp_patch_t lib[JP_PATCHES];
@@ -169,6 +185,8 @@ static volatile uint32_t clk_ms;                /* the last MIDI clock tick (wri
 static char ed_name[JP_NAME];
 static uint8_t ed_named, ed_new, ed_seq;        /* ed_seq: counts the names, for the screen */
 static uint8_t ed_dirty;                        /* another slot was chosen here: the editor has to hear of it */
+static uint8_t hot = 255u, hot_page;           /* the knob turned last, lit for a moment */
+static uint32_t hot_ms;
 static uint32_t settings_due, msg_until, touched;   /* touched: the last ms a hand was on it (LIGHTS > DIM) */
 static const char *msg;
 
@@ -282,16 +300,10 @@ static void say(const char *s, uint32_t ms) { msg = s; msg_until = H->ms() + ms;
 /* ------------------------------------------------------------------------------------------------ panel */
 static void leds(void)
 {
-    static const uint8_t PAGE_BTN[NPAGES] = {HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_EDIT, HB_BTN_SEL,
-        HB_BTN_SEL, HB_BTN_ENV, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_SEL, HB_BTN_GLO, HB_BTN_ARP, HB_BTN_SEQ,
-        HB_BTN_GLO, HB_BTN_SEQ, HB_BTN_SEQ, HB_BTN_GLO, HB_BTN_GLO, HB_BTN_FX, HB_BTN_FX, HB_BTN_FX, HB_BTN_EDIT, HB_BTN_ENV,
-        HB_BTN_FX};
-    static const uint8_t BTNS[] = {HB_BTN_EDIT, HB_BTN_SEL, HB_BTN_ENV, HB_BTN_LFO, HB_BTN_FX, HB_BTN_GLO,
-                                   HB_BTN_SEQ};
-    uint32_t i, o = jp_g[G_BTNLT] >= 2u ? 1u : jp_g[G_BTNLT] ? 2u : 0u;   /* LIGHTS > BUTTONS: OFF, GLOW (what is not
+    uint32_t i, here = row_of(page, &i)->btn, o = jp_g[G_BTNLT] >= 2u ? 1u : jp_g[G_BTNLT] ? 2u : 0u;   /* LIGHTS > BUTTONS: OFF, GLOW (what is not
                                                 * lit glows), FULL (every button lit) */
-    for (i = 0; i < sizeof BTNS; i++) H->led(BTNS[i], BTNS[i] == PAGE_BTN[page] ? 1u : o);
-    H->led(HB_BTN_ARP, jp_arp_on ? 1u : PAGE_BTN[page] == HB_BTN_ARP ? 2u : o);
+    for (i = 0; i < 8u; i++) if (ROWS[i].btn != HB_BTN_ARP) H->led(ROWS[i].btn, ROWS[i].btn == here ? 1u : o);
+    H->led(HB_BTN_ARP, jp_arp_on ? 1u : here == HB_BTN_ARP ? 2u : o);
     H->led(HB_BTN_PLAY, jp_seq_play ? 1u : o);
     H->led(HB_BTN_REC, jp_seq_rec ? 1u : o);
     H->led(HB_BTN_SAVE, save_mode ? 1u : o);
@@ -385,20 +397,21 @@ static uint32_t save_first(void)                /* where SAVE starts: a sound fr
     return cur;
 }
 
+static void row_next(uint32_t id)               /* a button: the first of its pages, or the one after this */
+{
+    uint32_t at, i;
+    const jp_row_t *r = row_of(page, &at);
+    if (r->btn == id) { page_go(r->pg[(at + 1u) % r->n]); return; }
+    for (i = 0; i < 8u; i++) if (ROWS[i].btn == id) page_go(ROWS[i].pg[0]);
+}
+
 static void button(uint32_t id)
 {
     if (save_mode && id != HB_BTN_SAVE) { save_mode = 0; say("SAVE CANCELLED", 1000); return; }
     if (jp_seq_rec && id == HB_BTN_SEL) { rec_write(SEQ_REST); return; }
     if (jp_seq_rec && id == HB_BTN_EDIT) { rec_write(SEQ_TIE); return; }
     switch (id) {
-    case HB_BTN_EDIT: page_go(page == PG_VCO1 ? PG_VCO2 : page == PG_VCO2 ? PG_PW : page == PG_PW ? PG_VCOMOD : page == PG_VCOMOD ? PG_MIX : PG_VCO1); break;
-    case HB_BTN_SEL: page_go(page == PG_VCF ? PG_VCFMOD : page == PG_VCFMOD ? PG_VCA : PG_VCF); break;
-    case HB_BTN_ENV: page_go(page == PG_ENV1 ? PG_ENV2 : page == PG_ENV2 ? PG_ENV3 : PG_ENV1); break;
-    case HB_BTN_LFO: page_go(PG_LFO); break;
-    case HB_BTN_FX: page_go(page == PG_CHORUS ? PG_FLANGER : page == PG_FLANGER ? PG_DELAY : page == PG_DELAY ? PG_REVERB : page == PG_REVERB ? PG_LOWCOMP : PG_CHORUS); break;
-    case HB_BTN_GLO:
-        page_go(page == PG_ASSIGN ? PG_GLOBAL : page == PG_GLOBAL ? PG_KEYMODE : page == PG_KEYMODE ? PG_LIGHTS : PG_ASSIGN);
-        break;
+    case HB_BTN_EDIT: case HB_BTN_SEL: case HB_BTN_ENV: case HB_BTN_LFO: case HB_BTN_FX: case HB_BTN_GLO: case HB_BTN_SEQ: row_next(id); break;
     case HB_BTN_HOME:                           /* home: the first page (held 1.5 s, the host opens its menu) */
         if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); }
         page_go(PG_VCO1);
@@ -409,7 +422,6 @@ static void button(uint32_t id)
         page_go(PG_ARP);
         say(jp_arp_on ? "ARPEGGIO ON" : "ARPEGGIO OFF", 900);
         break;
-    case HB_BTN_SEQ: page_go(page == PG_SEQ ? PG_DRUMS : page == PG_DRUMS ? PG_KIT : PG_SEQ); break;
     case HB_BTN_PLAY:
         if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); }
         jp_seq_play = !jp_seq_play;
@@ -625,9 +637,9 @@ static void ui(uint32_t ev, int32_t arg)
     touched = H->ms();
     switch (HB_EV_KIND(ev)) {
     case HB_EV_ENC:
-        if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) knob(&PAGES[page].k[id - HB_ENC_KNOB1], id, arg);
+        if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) { hot = (uint8_t)(id - HB_ENC_KNOB1); hot_page = page; hot_ms = touched; knob(&PAGES[page].k[hot], id, arg); }
         else if (id == HB_ENC_SELECT) page_go((uint32_t)((int32_t)page + NPAGES * 4 + arg));
-        else if (id == HB_ENC_ALGORITHM) { knob(&PAGES[PG_VCF].k[0], id, arg); cutoff_say(); }
+        else if (id == HB_ENC_ALGORITHM) { if (page == PG_VCF) { hot = 0; hot_page = page; hot_ms = touched; } knob(&PAGES[PG_VCF].k[0], id, arg); cutoff_say(); }
         else if (id == HB_ENC_PRESETS) {
             static const uint8_t FAR[5] = {1, 1, 1, 3, 8};     /* fast: further */
             int32_t step = arg * FAR[turn_speed(id, arg)];
@@ -751,19 +763,6 @@ static const uint16_t STEP4[4] = {HB_RGB(218, 56, 44), HB_RGB(240, 178, 44), HB_
 #define C_LEDOFF HB_RGB(52, 10, 8)
 #define C_WIN    HB_RGB(18, 4, 4)
 
-static void seg_digit(int32_t x, int32_t y, uint32_t d)
-{
-    static const uint8_t SEG[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};  /* gfedcba */
-    uint32_t s = d < 10u ? SEG[d] : d == 11u ? 0x40u : 0u;       /* 11: a dash */
-    D_fill(x + 4, y, 14, 4, s & 1u ? C_LED : C_LEDOFF);          /* a */
-    D_fill(x + 18, y + 4, 4, 15, s & 2u ? C_LED : C_LEDOFF);     /* b */
-    D_fill(x + 18, y + 23, 4, 15, s & 4u ? C_LED : C_LEDOFF);    /* c */
-    D_fill(x + 4, y + 38, 14, 4, s & 8u ? C_LED : C_LEDOFF);     /* d */
-    D_fill(x, y + 23, 4, 15, s & 16u ? C_LED : C_LEDOFF);        /* e */
-    D_fill(x, y + 4, 4, 15, s & 32u ? C_LED : C_LEDOFF);         /* f */
-    D_fill(x + 4, y + 19, 14, 4, s & 64u ? C_LED : C_LEDOFF);    /* g */
-}
-
 static char *put(char *b, const char *s) { while (*s) *b++ = *s++; *b = 0; return b; }
 static char *put_u(char *b, uint32_t v)
 {
@@ -865,215 +864,119 @@ static void draw_batt(void)
     uint16_t o = batt_lvl ? C_DIM : C_LED;      /* empty: the outline red */
     if (batt_avg < 0) return;
     D_fill(212, 5, 19, 10, o);
-    D_fill(213, 6, 17, 8, C_BG);
+    D_fill(213, 6, 17, 8, C_WIN);
     D_fill(231, 8, 2, 4, o);
     for (i = 0; i < batt_lvl; i++) D_fill(215 + (int32_t)i * 5, 7, 3, 6, batt_lvl == 1u ? C_AMBER : C_TEXT);
 }
 
-static void draw_header(void)
+static uint32_t sh_patch = ~0u, sh_page = ~0u, sh_vals = ~0u, sh_status = ~0u, sh_bottom = ~0u, sh_pic = ~0u, pic_ms;
+
+#include "jp_pics.h"
+
+/* rows 0..37 the sound, 39..60 the page, 63..142 its picture (jp_pics.h), 146..211 the knobs, 212..239 the bottom line */
+#define C_SOFT HB_RGB(150, 150, 150)
+static int32_t chip(int32_t x, const char *s)   /* something that is on, right to left */
 {
-    uint32_t i;
-    D_fill(0, 0, 240, 240, C_BG);
-    D_text(8, 2, 110, 0, "URANUS 16", C_TEXT, 0);
-    D_text(batt_avg < 0 ? 138 : 112, 2, 96, 0, "16 VOICES", C_DIM, 0);
-    draw_batt();
-    for (i = 0; i < 5u; i++) D_fill((int32_t)i * 48, 20, 48, 3, SEC[i]);
-    D_fill(6, 27, 228, 50, C_LINE);            /* the window's bezel */
-    D_fill(8, 29, 224, 46, C_WIN);
+    int32_t w = H->text_w(0, s);
+    D_cv_rect(x - w - 6, 20, w + 6, 16, C_LED);
+    D_cv_text(x - w - 3, 20, 0, s, C_BG);
+    return x - w - 8;
 }
-
-static uint32_t sh_patch = ~0u, sh_page = ~0u, sh_vals = ~0u, sh_status = ~0u, sh_bottom = ~0u;
-
 static void draw_patch(void)
 {
     char b[24], *e;
-    const char *as = N_AS[jp_p[P_ASSIGN] <= AS_SOLO_TR ? jp_p[P_ASSIGN] : 0u];
-    uint32_t show = save_mode ? save_to : cur;
-    uint32_t dash = ed_new && !save_mode;       /* a sound from the editor, in no slot yet: --- */
-    show++;                                     /* 1..256 on three LED digits, the leading zeros dark */
-    seg_digit(12, 31, dash ? 11u : show >= 100u ? show / 100u : 10u);
-    seg_digit(35, 31, dash ? 11u : show >= 10u ? show / 10u % 10u : 10u);
-    seg_digit(58, 31, dash ? 11u : show % 10u);
-    D_fill(82, 70, 3, 3, edited && !save_mode ? C_LED : C_WIN);   /* the edit dot */
-    D_cv_begin(142, 42, C_WIN);
-    if (save_mode) D_cv_text(0, 2, 0, "SAVE TO ?  PRESETS", C_LED);
-    else {                                      /* a 12-letter name fills the field and has no 0 after it */
-        char nm[JP_NAME + 1];
-        uint32_t j;
-        for (j = 0; j < JP_NAME; j++) nm[j] = name_now()[j];
-        nm[JP_NAME] = 0;
-        D_cv_text(0, 2, 0, nm, C_AMBER);
+    uint32_t dash = ed_new && !save_mode, j;    /* a sound from the editor, in no slot yet: --- */
+    const char *from = save_mode ? lib[save_to].name : name_now();
+    int32_t x = 234;
+    D_cv_begin(240, 38, C_WIN);
+    if (dash) put(b, "---"); else put_u(b, (save_mode ? save_to : cur) + 1u);
+    D_cv_text(8, 3, 1, b, C_LED);
+    if (edited && !save_mode) D_cv_rect(10 + H->text_w(1, b), 27, 4, 4, C_LED);     /* the edit dot */
+    for (j = 0; j < JP_NAME; j++) b[j] = from[j];   /* (a 12-letter name has no 0 after it) */
+    b[JP_NAME] = 0;
+    if (save_mode) {                            /* what would be written over */
+        uint32_t fr = slot_free(save_to);
+        D_cv_text(68, 2, 0, fr ? "SAVE TO" : "SAVE OVER", C_LED);
+        D_cv_text(68, 20, 0, fr ? "EMPTY" : b, C_AMBER);
+    } else {
+        D_cv_text(68, 2, 0, b, C_AMBER);
+        if (jp_g[G_KEYMODE] == KM_SPLIT || jp_g[G_KEYMODE] == KM_DUAL) {    /* the LOWER patch beside */
+            e = put(b, jp_g[G_KEYMODE] == KM_SPLIT ? "SPLIT " : "DUAL ");
+            put_u(e, (uint32_t)jp_g[G_LOWER] + 1u);
+        } else put(b, N_AS[jp_p[P_ASSIGN] <= AS_SOLO_TR ? jp_p[P_ASSIGN] : 0u]);
+        D_cv_text(68, 20, 0, b, C_SOFT);
+        if (jp_seq_rec) x = chip(x, "REC");
+        if (jp_seq_play) x = chip(x, "SEQ");
+        if (jp_arp_on) chip(x, "ARP");
     }
-    if (jp_g[G_KEYMODE] == KM_SPLIT || jp_g[G_KEYMODE] == KM_DUAL) {   /* the LOWER patch beside */
-        char n[4];
-        put_u(n, (uint32_t)jp_g[G_LOWER] + 1u);
-        e = put(b, jp_g[G_KEYMODE] == KM_SPLIT ? "SPLIT " : "DUAL ");
-        e = put(e, n);
-    } else e = put(b, as);
-    if (jp_arp_on) e = put(e, " ARP");
-    if (jp_seq_play) e = put(e, " SEQ");
-    if (jp_seq_rec) e = put(e, " REC");
-    D_cv_text(0, 23, 0, b, C_TEXT);
-    H->cv_blit(88, 31);
+    H->cv_blit(0, 0);
+    draw_batt();
 }
 
 static void draw_page(void)
 {
     const jp_page_t *pg = &PAGES[page];
-    char b[8], *e;
     uint16_t c = SEC[pg->color];
-    D_fill(0, 81, 240, 22, c);
-    D_fill(0, 103, 240, 2, C_BG);
+    uint32_t at, i;
+    const jp_row_t *r = row_of(page, &at);
+    int32_t x = 232 - (int32_t)r->n * 11;
     D_cv_begin(240, 22, c);
     D_cv_text(8, 3, 0, pg->title, C_BG);
-    e = put_u(b, page + 1u); e = put(e, "/"); put_u(e, NPAGES);
-    D_cv_text(232 - H->text_w(0, b), 3, 0, b, C_BG);
-    H->cv_blit(0, 81);
-}
-
-static void wave_icon(int32_t x, int32_t y, uint32_t w)   /* 24 x 12, in the button: 0 tri 1 saw 2 pulse 3 square 4 sine
-                                                         * 5 noise 6 falling saw 7 random steps */
-{
-    static const int8_t SINE[13] = {6, 3, 1, 0, 1, 3, 6, 9, 11, 12, 11, 9, 6};
-    static const int8_t RND[6] = {3, 9, 1, 7, 11, 5};
-    uint16_t c = C_BG;
-    int32_t i;
-    switch (w) {
-    case 0: D_cv_line(x, y + 12, x + 6, y, c); D_cv_line(x + 6, y, x + 18, y + 12, c); D_cv_line(x + 18, y + 12, x + 24, y, c); break;
-    case 1: D_cv_line(x, y + 12, x + 12, y, c); D_cv_line(x + 12, y, x + 12, y + 12, c); D_cv_line(x + 12, y + 12, x + 24, y, c); break;
-    case 6: D_cv_line(x, y, x + 12, y + 12, c); D_cv_line(x + 12, y + 12, x + 12, y, c); D_cv_line(x + 12, y, x + 24, y + 12, c); break;
-    case 2: case 3: {
-        int32_t hi = w == 2 ? 4 : 12;
-        D_cv_line(x, y + 12, x, y, c); D_cv_line(x, y, x + hi, y, c); D_cv_line(x + hi, y, x + hi, y + 12, c);
-        D_cv_line(x + hi, y + 12, x + 24, y + 12, c);
-        break;
+    D_cv_text(9, 3, 0, pg->title, C_BG);        /* (bold) */
+    for (i = 0; i < r->n; i++) {                /* the button's pages, this one filled */
+        D_cv_rect(x + (int32_t)i * 11 + 1, 7, 9, 9, C_BG);
+        if (i != at) D_cv_rect(x + (int32_t)i * 11 + 2, 8, 7, 7, c);
     }
-    case 4: for (i = 0; i < 12; i++) D_cv_line(x + i * 2, y + SINE[i], x + i * 2 + 2, y + SINE[i + 1], c); break;
-    case 5: for (i = 0; i < 40; i++) D_cv_pixel(x + (int32_t)(H->rand() % 25u), y + (int32_t)(H->rand() % 13u), c); break;
-    default:
-        for (i = 0; i < 6; i++) {
-            D_cv_line(x + i * 4, y + RND[i], x + i * 4 + 4, y + RND[i], c);
-            if (i < 5) D_cv_line(x + i * 4 + 4, y + RND[i], x + i * 4 + 4, y + RND[i + 1], c);
-        }
-        break;
-    }
+    D_cv_text(x - 5 - H->text_w(0, r->name), 3, 0, r->name, C_BG);
+    H->cv_blit(0, 39);
 }
 
-/* LOW COMP's meter: how hard it holds the low end back, 0 dB at the right (as such a needle does), 12 at the left */
-static uint32_t meter_pos(void)
-{
-    static const float GR[12] = {0.281f, 0.316f, 0.355f, 0.398f, 0.447f, 0.501f, 0.562f, 0.631f, 0.708f, 0.794f, 0.891f, 0.97f};
-    uint32_t i, p = 0;
-    float g = jp_lc_gr;
-    if (!jp_g[G_LOWC]) return 12;               /* off: at rest, 0 dB */
-    for (i = 0; i < 12u; i++) if (g > GR[i]) p = i + 1u;
-    return p;
-}
-static void draw_meter(uint32_t pos)
-{
-    static const int8_t DX[13] = {-31, -26, -22, -16, -11, -6, 0, 6, 11, 16, 22, 26, 31};
-    static const int8_t DY[13] = {34, 38, 41, 43, 45, 46, 46, 46, 45, 43, 41, 38, 34};
-    uint32_t on = jp_g[G_LOWC];                 /* a dark window as the sound's; at rest its marks go dim */
-    uint16_t mark = on ? C_AMBER : HB_RGB(84, 58, 20), red = on ? C_LED : HB_RGB(96, 22, 14), nd = on ? C_TEXT : C_DIM;
-    int32_t x0 = 126, y0 = 14, px = x0 + 54, py = y0 + 66, i;
-    D_cv_rect(x0 - 2, y0 - 2, 112, 66, C_LINE);
-    D_cv_rect(x0, y0, 108, 62, C_WIN);
-    for (i = 0; i < 13; i++)                    /* the scale; red where it holds hardest */
-        D_cv_rect(px + DX[i] * 5 / 4 - 1, py - DY[i] * 5 / 4, i % 3 ? 2 : 3, i % 3 ? 3 : 5, i < 2 ? red : mark);
-    D_cv_text(x0 + 4, y0 + 44, 0, "12", red);
-    D_cv_text(x0 + 96, y0 + 44, 0, "0", mark);
-    for (i = 5; i <= DY[pos]; i++) D_cv_rect(px + DX[pos] * i / DY[pos], py - i, 2, 1, nd);
-    D_cv_rect(px - 5, py - 8, 11, 4, nd);
-}
-
-static void draw_knobs(void)
+static void draw_knobs(uint32_t lit)            /* lit: the knob turned just now, or 4 and more */
 {
     const jp_page_t *pg = &PAGES[page];
     uint16_t c = SEC[pg->color];
-    uint32_t i;
-    D_cv_begin(240, 96, C_BG);
+    uint32_t i, j;
+    D_cv_begin(240, 66, C_BG);
     for (i = 0; i < 4u; i++) {
         const jp_knob_t *k = &pg->k[i];
-        int32_t x0 = (int32_t)i * 60, w;
+        int32_t x = (int32_t)i * 60, at;
         uint8_t v = valget(k);
         char b[16];
+        uint32_t big;
         if (k->kind == K_NONE) continue;
-        if (i) D_cv_rect(x0, 4, 1, 88, C_PANEL);
-        w = H->text_w(0, k->label);
-        D_cv_text(x0 + (60 - w) / 2, 0, 0, k->label, C_TEXT);
-        if (k->kind == K_ENUM) {                /* a row of LEDs and the button */
-            uint32_t j, n = (uint32_t)k->max + 1u, dx = n > 6u ? 6u : n > 4u ? 8u : 11u;
-            int32_t lx = x0 + 30 - (int32_t)(n * dx) / 2;
-            for (j = 0; j < n; j++)
-                D_cv_rect(lx + (int32_t)(j * dx) + 1, 26, (int32_t)dx - 3, 5, j == v ? C_LED : C_LEDOFF);
-            D_cv_rect(x0 + 12, 40, 36, 24, c);
-            D_cv_rect(x0 + 12, 60, 36, 4, C_PANEL);
-            if (k->names == N_W1 || k->names == N_W2 || k->names == N_LW)
-                wave_icon(x0 + 18, 44, k->names == N_W1 ? v : k->names == N_W2 ? (v == W2_SIN ? 4u : v == W2_NOISE ? 5u : v)
-                          : (v == LW_TRI ? 0u : v == LW_SAW ? 6u : v == LW_SQR ? 3u : 7u));
-        } else {                                /* a slider: the groove, the marks, the cap */
-            int32_t top = 22, h = 52, cy;
-            uint32_t j;
-            for (j = 0; j <= 10u; j++)
-                D_cv_rect(x0 + 16, top + h - (int32_t)(j * (uint32_t)h / 10u), j % 5u ? 4 : 7, 1, C_DIM);
-            D_cv_rect(x0 + 28, top - 2, 4, h + 4, HB_RGB(0, 0, 0));
-            D_cv_rect(x0 + 29, top + h - (int32_t)v * h / (int32_t)k->max, 2,
-                       (int32_t)v * h / (int32_t)k->max, c);
-            cy = top + h - (int32_t)v * h / (int32_t)k->max;
-            D_cv_rect(x0 + 19, cy - 5, 22, 10, HB_RGB(36, 36, 40));
-            D_cv_rect(x0 + 19, cy - 5, 22, 1, HB_RGB(110, 110, 116));
-            D_cv_rect(x0 + 19, cy, 22, 2, C_TEXT);
-        }
+        D_cv_rect(x + 2, 0, 56, 65, i == lit ? HB_RGB(48, 48, 56) : HB_RGB(17, 17, 20));
+        D_cv_text(x + 30 - H->text_w(0, k->label) / 2, 3, 0, k->label, i == lit ? HB_RGB(255, 255, 255) : C_SOFT);
         val_text(k, v, b);
-        w = H->text_w(0, b);
-        D_cv_text(x0 + (60 - w) / 2, 78, 0, b, C_AMBER);
+        big = H->text_w(1, b) <= 54;
+        D_cv_text(x + 30 - H->text_w(big, b) / 2, big ? 18 : 26, big, b, C_AMBER);
+        if (k->kind == K_ENUM) {                /* a lamp for each choice */
+            int32_t n = k->max + 1, d = 50 / n > 14 ? 14 : 50 / n;
+            for (j = 0; j < (uint32_t)n; j++) D_cv_rect(x + 30 - d * n / 2 + (int32_t)j * d + 1, 55, d - 2, 5, j == v ? C_LED : C_LEDOFF);
+            continue;
+        }
+        at = x + 6 + (int32_t)v * 46 / k->max;  /* a thin bar: from the left, or from its middle */
+        D_cv_rect(x + 6, 56, 48, 3, HB_RGB(52, 52, 58));
+        if (k->kind == K_PM) D_cv_rect(at < x + 29 ? at : x + 29, 56, (at < x + 29 ? x + 29 - at : at - x - 29) + 1, 3, c);
+        else D_cv_rect(x + 6, 56, at - x - 6, 3, c);
+        D_cv_rect(at, 53, 3, 9, C_TEXT);
     }
-    if (page == PG_LOWCOMP) {
-        draw_meter(meter_pos());
-        D_cv_text(180 - H->text_w(0, "COMP DB") / 2, 78, 0, "COMP DB", C_DIM);
-    }
-    H->cv_blit(0, 106);
+    H->cv_blit(0, 146);
 }
 
 static void draw_bottom(void)
 {
     char b[40], *e;
-    uint32_t i;
-    D_cv_begin(240, 34, C_BG);
-    D_cv_rect(0, 0, 240, 1, C_PANEL);
-    if (msg && H->ms() < msg_until) {
-        D_cv_text(120 - H->text_w(0, msg) / 2, 9, 0, msg, C_AMBER);
-    } else if (DRUM_PAGE && !jp_seq_rec) {      /* the row's 16 steps, in four colours of four */
-        uint32_t row = jp_g[G_DRINST] < DR_ROWS ? jp_g[G_DRINST] : 0u, bits = jp_pat[jp_g[G_PATTERN] % DR_PATTERNS][row];
-        for (i = 0; i < 16u; i++) {
-            int32_t x = 6 + (int32_t)i * 14;
-            D_cv_rect(x, 10, 12, 16, bits >> i & 1u ? STEP4[i / 4u] : HB_RGB(40, 40, 46));
-            if (i == jp_dr_step_shown) D_cv_rect(x, 4, 12, 3, C_LED);
-        }
-    } else if (page == PG_SEQ || jp_seq_rec) {  /* the steps */
-        uint32_t len = (uint32_t)jp_g[G_SEQLEN] + 1u, at = jp_seq_rec ? rec_pos : jp_seq_pos_shown;
-        for (i = 0; i < JP_STEPS; i++) {        /* track 1 above, track 2 (LOWER) below */
-            int32_t x = 6 + (int32_t)i * 14;
-            uint32_t t;
-            for (t = 0; t < 2u; t++) {
-                uint8_t s = t ? jp_seq2[i] : jp_seq[i];
-                uint16_t c = i >= len ? C_PANEL : s < 128u ? SEC[t ? CO_ORANGE : CO_BLUE] : s == SEQ_TIE ? C_DIM
-                           : HB_RGB(40, 40, 46);
-                D_cv_rect(x, 9 + (int32_t)t * 10, 12, 8, c);
-                if (jp_seq_rec == t + 1u && i == at) D_cv_rect(x, 9 + (int32_t)t * 10, 12, 8, C_LED);
-            }
-            if (i == at) D_cv_rect(x, 3, 12, 3, C_LED);
-            if (!(i & 3u)) D_cv_rect(x, 29, 2, 3, C_DIM);
-        }
-    } else {
-        e = put_u(b, jp_active); e = put(e, "/"); e = put_u(e, jp_nv_now);
-        e = put(e, " VOICES  CPU "); e = put_u(e, jp_cpu); put(e, "%");
-        D_cv_text(6, 9, 0, b, C_DIM);
+    const char *m = msg && H->ms() < msg_until ? msg : save_mode ? "PRESETS: WHERE  SAVE: YES" : 0;
+    D_cv_begin(240, 28, C_BG);
+    if (m) D_cv_text(120 - H->text_w(0, m) / 2, 7, 0, m, C_AMBER);
+    else {
         e = put(b, "OCT ");
-        if (octave >= 2u) { e = put(e, "+"); put_u(e, octave - 2u); } else { e = put(e, "-"); put_u(e, 2u - octave); }
-        D_cv_text(234 - H->text_w(0, b), 9, 0, b, C_DIM);
+        if (octave > 2u) { e = put(e, "+"); put_u(e, octave - 2u); } else { if (octave < 2u) e = put(e, "-"); put_u(e, 2u - octave); }
+        D_cv_text(8, 7, 0, b, C_DIM);
+        e = put(b, "VOICES "); e = put_u(e, jp_active); e = put(e, "/"); put_u(e, jp_nv_now);
+        D_cv_text(232 - H->text_w(0, b), 7, 0, b, C_DIM);
     }
-    H->cv_blit(0, 206);
+    H->cv_blit(0, 212);
 }
 
 static uint32_t vals_sig(void)
@@ -1099,6 +1002,7 @@ static void splash_draw(void)
 }
 #endif
 
+#define PIC_MS 40u
 static void draw(uint32_t full)
 {
     static uint8_t batt_shown;
@@ -1123,11 +1027,11 @@ static void draw(uint32_t full)
     if (jp_g[G_BTNLT] != btnlt_shown) { btnlt_shown = jp_g[G_BTNLT]; leds(); }
     for (j = 0; j < NP; j++) jp_p2[j] = slot_val(jp_g[G_LOWER] % JP_PATCHES, j);   /* the LOWER patch, as saved */
     j = batt_avg < 0 ? 0u : batt_lvl + 1u;
-    if (!full && j != batt_shown) { if (!batt_shown) full = 1; else draw_batt(); }   /* its first: the header too */
+    if (!full && j != batt_shown) draw_batt();
     batt_shown = (uint8_t)j;
     if (full) {
-        draw_header();
-        sh_patch = sh_page = sh_vals = sh_status = sh_bottom = ~0u;
+        D_fill(0, 0, 240, 240, C_BG);
+        sh_patch = sh_page = sh_vals = sh_status = sh_bottom = ~0u; pic_ms = now - 1000u;
         key_leds_shown = key_glow_shown = 0xFFFFFFFFu;
     }
     sig = (save_mode ? 0x100u + save_to : cur) | (uint32_t)edited << 9 | (uint32_t)jp_arp_on << 10
@@ -1135,20 +1039,18 @@ static void draw(uint32_t full)
         | (uint32_t)(jp_g[G_KEYMODE] & 3u) << 16 | (uint32_t)jp_g[G_LOWER] << 18
         | (ed_named ? 1u + ed_seq % 63u : 0u) << 26;
     if (sig != sh_patch) { sh_patch = sig; draw_patch(); leds(); }
-    if (page != sh_page) { sh_page = page; sh_vals = ~0u; draw_page(); leds(); }
-    sig = vals_sig();
-    if (page == PG_LOWCOMP) sig ^= meter_pos() << 27;
-    if (sig != sh_vals) { sh_vals = sig; draw_knobs(); }
-    sig = (((uint32_t)jp_active | (uint32_t)jp_nv_now << 5) ^ (uint32_t)(jp_cpu / 4u) << 10)
-        | (uint32_t)(page == PG_SEQ || jp_seq_rec) << 16 | (uint32_t)jp_seq_pos_shown << 17
-        | (uint32_t)rec_pos << 25 | (uint32_t)octave << 29 | (msg && now < msg_until ? 1u << 31 : 0u);
-    if (DRUM_PAGE && !jp_seq_rec) {
-        uint32_t row = jp_g[G_DRINST] < DR_ROWS ? jp_g[G_DRINST] : 0u;
-        sig = 0x80000000u | (uint32_t)(jp_dr_step_shown & 31u) | row << 5 | (uint32_t)(jp_g[G_PATTERN] & 7u) << 9
-            | (uint32_t)jp_pat[jp_g[G_PATTERN] % DR_PATTERNS][row] << 12 | (msg && now < msg_until ? 1u << 30 : 0u);
+    if (page != sh_page) { sh_page = page; sh_vals = ~0u; pic_ms = now - 1000u; draw_page(); leds(); }
+    j = hot < 4u && hot_page == page && now - hot_ms < 1500u ? hot : 4u;
+    sig = mix(vals_sig(), j);
+    if (sig != sh_vals) { sh_vals = sig; draw_knobs(j); }
+    if (full || now - pic_ms >= PIC_MS) {       /* the picture, not oftener than this: a knob that is spun does not wait for it */
+        uint32_t pg = jp_seq_rec ? (uint32_t)PG_SEQ : page;     /* (while recording: the steps, on every page) */
+        sig = pic_sig(pg);
+        if (full || sig != sh_pic) { sh_pic = sig; pic_ms = now; pic_draw(pg); }
     }
-    if (msg && now < msg_until) sig ^= (uint32_t)jp_p[P_CUTOFF] << 10;   /* a message that counts */
-    if (sig != sh_bottom || (page == PG_SEQ && (now & 0x3FFu) < 20u)) { sh_bottom = sig; draw_bottom(); }
+    sig = (uint32_t)jp_active | (uint32_t)jp_nv_now << 5 | (uint32_t)octave << 10 | (uint32_t)save_mode << 13 | (msg && now < msg_until ? 1u << 14 : 0u);
+    if (msg && now < msg_until) for (j = 0; msg[j]; j++) sig = mix(sig, (uint32_t)(uint8_t)msg[j]);
+    if (sig != sh_bottom) { sh_bottom = sig; draw_bottom(); }
     key_leds();
     if (settings_due && (int32_t)(now - settings_due) >= 0 && quiet(now)) { settings_due = 0; settings_save(); }
 }
