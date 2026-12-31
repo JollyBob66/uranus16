@@ -1,9 +1,9 @@
 # The FM-1's own sounds in a file, and back. The FM-1 is fm1-dock's simulated one (docs/demo.js), which answers the bank commands
-# as its dock.c does; the files are checked with fm1-dock's own tools/hbdeploy.py. In four parts that can go at the same time:
-#   backup.py (the file, back up, put back)    backup.py lost (what gets lost, or is pressed, on the way)    backup.py store (what 1.1 keeps beside the banks)    backup.py cut (the same, cut off; cut 1, 2 or 3: at that bank)
+# as its dock.c does; the files are checked with fm1-dock's own tools/hbdeploy.py. In parts that can go at the same time:
+#   backup.py (the file, back up, put back)    backup.py lost (what gets lost, or is pressed, on the way)    backup.py store (what 1.1 keeps beside the banks)    backup.py beats (the drum patterns and the sequence, from 1.2)    backup.py cut (the same, cut off; cut 1, 2 or 3: at that bank)
 import datetime,functools,http.server,json,os,struct,sys,threading,zlib
 from playwright.sync_api import sync_playwright
-PART=(sys.argv[1:] or ['backup'])[0]; LOST=PART=='lost'; STORE=PART in ('store','cut'); CUT=[int(k) for k in sys.argv[2:]] or [1,2,3]; PORT=8126+['backup','lost','store'].index(PART) if PART!='cut' else 8130+CUT[0]; T='build/editor/%s-'%''.join(sys.argv[1:] or ['backup'])      # (a port and files of its own)
+PART=(sys.argv[1:] or ['backup'])[0]; LOST=PART=='lost'; STORE=PART in ('store','cut'); CUT=[int(k) for k in sys.argv[2:]] or [1,2,3]; PORT=8126+['backup','lost','store','beats'].index(PART) if PART!='cut' else 8130+CUT[0]; T='build/editor/%s-'%''.join(sys.argv[1:] or ['backup'])      # (a port and files of its own)
 DOCK=os.environ.get('FM1_DOCK','fm1-dock'); sys.path.insert(0,DOCK+'/tools'); import hbdeploy as hb
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self,p): return DOCK+p[5:].split('?')[0] if p.startswith('/dock/') else super().translate_path(p)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
 
     # ---- an FM-1 at the page's MIDI. As in Chrome: every access has ports of its own, and only one that asked for SysEx may send or hear it
     FAKE="""(()=>{const sc=%s;window.asked=[];window.cmds=[];window.other=[];
-    const dev=window.devP=sc?import('/dock/docs/demo.js').then(({Device})=>{const d=new Device(sc,0x2400,null,null),f=d.dock.bind(d);
+    const dev=window.devP=sc?import('/dock/docs/demo.js').then(({Device})=>{const d=new Device(sc,0x2400,null,null),f=d.dock.bind(d);d.cur=Math.max(0,d.modules().findIndex(m=>m.name==='URANUS 16'));
       d.dock=r=>{if(r){cmds.push(r.cmd===0x26?'W'+String.fromCharCode(r.d[0]):r.cmd);if(window.onCmd&&onCmd(r,d)===false)return}f(r)};/* the real one leaves whatever was in its memory after a name's 0 (tests/emulator/backup.mjs found it) */
       const say=d.reply.bind(d);d.reply=(c,s,p,ms)=>{p=[...p];const at=p[1]===255?0:c===2?16:c===0x24?20:0;if(at)for(let k=p.indexOf(0,at)+1;k<at+24;k++)p[k]=0xC0+k;say(c,s,p,ms)};
       return window.dev=d}):Promise.resolve(null);
@@ -149,6 +149,39 @@ with sync_playwright() as p:
         for t,js in (('ordern att skriva','window.onCmd=(r,d)=>!(r.cmd===0x26&&r.d[0]===0x45&&++nr===1)'),('svaret på den','window.eatReply=(c,p)=>c===0x26&&p[1]===0x45&&++nr===1')):
             g=lossy(js,(0,A2)); save(g,lambda:give(g,hbk((0,A)))); g.click('#fgo'); g.wait_for_timeout(100); idle(g); ck(on(g)=={0:A} and 'Restored' in st(g),'%s tappas: %s'%(t,st(g))); g.context.close()
         g=unit(ON,(0,A2)); g.click('#midi'); g.wait_for_timeout(200); g.evaluate('()=>{window.ccs=0;const rx=dev.rx.bind(dev);dev.rx=d=>{if(d[0]===0xB0&&d[1]!==119)ccs++;rx(d)}}'); save(g,lambda:give(g,hbk((0,A)))); g.click('#fgo'); g.wait_for_timeout(100); idle(g); g.wait_for_timeout(100); ck(on(g)[0]==A and g.evaluate('ccs')>=50 and not g.evaluate('other.length'),'ansluten: ljudet i editorn skickas igen efteråt, synten bredvid får inget'); g.context.close()
+    if PART=='beats':
+        # ---- the drum patterns, the sequence and the kit. Behind the simulated device's MODULE message (0x23) is the firmware itself; after a bank is written it starts again, with what it had stored
+        W=__import__('base64').b64encode(open('build/editor/synth.wasm','rb').read()).decode(); RN='URANUS 16 RHYTHM'
+        def beat(*banks,js=''):
+            g=unit(ON,*banks); g.evaluate('''async w=>{const x=(await WebAssembly.instantiate(Uint8Array.from(atob(w),c=>c.charCodeAt(0)),{})).instance.exports;x.jp_init();window.fm=x;window.now=()=>Array.from({length:201},(_,i)=>x.jp_rh_at(i));window.set=b=>b.forEach((v,i)=>x.jp_rh(i,v));window.saved=now();window.asks=0;
+              window.onCmd=(r,d)=>{if(window.eat&&eat(r,d))return false;if(r.cmd===0x26&&r.d[0]===0x45)setTimeout(()=>set(saved),0);if(r.cmd!==0x23)return;asks++;if(window.peek)peek(r);new Uint8Array(x.memory.buffer,x.t_buf(),512).set(r.d);const rc=x.t_data(r.d.length);d.reply(0x23,r.seq,[rc?11:0,rc&255,d.cur]);return false}}''',W); g.click('#lib'); g.locator('[role=tab]').filter(has_text='Rhythm').click(); return g
+        lib=lambda g:g.click('#lib'); NOW=lambda g:g.evaluate('now()'); ED=lambda g:g.evaluate('[...Rhythm.pack(uranusEd.S.r)]'); say=lambda g:g.inner_text('#st')
+        def do(g,b): g.click(b); g.wait_for_timeout(60); g.wait_for_function('!document.getElementById("dsend").disabled',timeout=20000)
+        g=beat((0,A)); base=NOW(g); ck(g.evaluate('asks')==0 and not g.locator('#dback').is_visible(),'inget frågas eller skickas av sig självt')
+        g.click('#pats button:nth-child(3)'); g.click('#dnew'); g.click('#snew'); e=ED(g); ck(NOW(g)==base,'nytt i editorn: synten är som den var'); do(g,'#dsend'); n=NOW(g); ck(n[36:54]==e[36:54]!=base[36:54] and n[:36]+n[54:]==base[:36]+base[54:] and g.evaluate('fm.t_pattern()')==2 and 'Pattern 3' in say(g),'Send: bara mönster 3, och det är valt på synten: '+say(g)); ck(g.evaluate('asks')<20 and not wrote(g),'en synt med de vanliga takterna läses fort, och inga ljud rörs')
+        do(g,'#dsend'); ck('already' in say(g),'en gång till: '+say(g)); do(g,'#dback'); ck(NOW(g)==base and not g.locator('#dback').is_visible() and ED(g)==e,'Put back: '+say(g))
+        do(g,'#ssend'); n=NOW(g); ck(n[144:177]==e[144:177] and n[:144]+n[177:]==base[:144]+base[177:],'Send för slingan: bara den: '+say(g)); do(g,'#dsend'); do(g,'#sback'); n=NOW(g); ck(n[144:177]==base[144:177] and n[36:54]==e[36:54] and g.locator('#dback').is_visible(),'de läggs tillbaka var för sig')
+        own=g.evaluate('()=>{const b=now();b[5]=0x81;b[100]=7;b[144]=6;b[146]=254;b[150]=61;b[165]=40;b[180]=99;set(b);return b}'); do(g,'#rget'); ck(ED(g)==own and g.evaluate('uranusEd.S.g.made')==False,'Get: allt som synten har, trumljuden också: '+say(g)); g.click('#undo'); ck(ED(g)==e,'och ångra ger tillbaka mina'); g.context.close()
+        # what can go wrong
+        g=beat((0,A)); g.evaluate('()=>{window.nr=0;window.eat=r=>++nr%9===0;const b=now();b[7]=3;set(b)}'); g.click('#dnew'); do(g,'#dsend'); ck(NOW(g)[:18]==ED(g)[:18] and NOW(g)[7]==ED(g)[7],'var nionde fråga tappas: framme ändå: '+say(g)); g.context.close()
+        g=beat((0,A)); g.evaluate('()=>{const b=now();b[7]=3;set(b);window.peek=r=>{if(asks===40)fm.jp_rh(6,9);if(asks===41)fm.jp_rh(200,9)}}'); do(g,'#rget'); n=NOW(g); ck(n[6]==9 and n[200]==9 and ED(g)==n,'ett steg ändras på synten medan den läses: läser om'); g.context.close()
+        g=beat((0,A)); g.evaluate('fm.t_rec(1)'); g.click('#snew'); do(g,'#ssend'); ck(NOW(g)==base and 'recording' in say(g) and not g.locator('#sback').is_visible(),'synten spelar in: '+say(g)); g.context.close()
+        g=beat((0,A)); g.evaluate('()=>{window.eat=r=>r.cmd===0x23&&r.d[0]===0x77}'); g.click('#snew'); do(g,'#ssend'); ck(NOW(g)==base and 'did not answer' in say(g) and g.locator('#sback').is_visible(),'inget svar: '+say(g)); g.evaluate('eat=null'); do(g,'#sback'); ck(NOW(g)==base and 'as it was' in say(g),'det som var går att lägga tillbaka, om det ändå kom fram')
+        do(g,'#ssend'); g.reload(); g.wait_for_function('window.uranusEd'); ck(g.locator('#sback').is_hidden() is False or g.locator('[role=tab][aria-selected=true]').inner_text().startswith('Rhythm') and g.locator('#sback').is_visible(),'Put back finns kvar när sidan laddats om'); g.context.close()
+        g=beat((0,A)); g.evaluate('dev.cur=0'); do(g,'#dsend'); ck('Another synth' in say(g) and g.evaluate('asks')==0,'en annan synt är vald: den får inget: '+say(g)); lib(g); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A)) and 'are not in it' in st(g),'och backupen säger att takterna inte är med: '+st(g)); g.context.close()
+        g=unit(ON,(0,A)); g.click('#lib'); g.locator('[role=tab]').filter(has_text='Rhythm').click(); g.click('#dnew'); do(g,'#dsend'); ck('1.2' in say(g),'1.1 på synten: '+say(g)); e=ED(g); do(g,'#rget'); ck('1.2' in say(g) and ED(g)==e,'Get också: '+say(g)); g.evaluate('deny=1'); do(g,'#dsend'); ck('Allow' in say(g),'nej i webbläsaren: '+say(g)); g.context.close()
+        g=unit(None); g.click('#lib'); g.locator('[role=tab]').filter(has_text='Rhythm').click(); do(g,'#ssend'); ck('No FM-1' in say(g) and not g.evaluate('other.length'),'ingen FM-1: '+say(g)); g.context.close()
+        # ---- in the backup
+        def file(rh,*banks,ver=1): return hb.hbk_pack([dict(name=NAME,idx=i,version=ver,data=d) for i,d in banks]+([dict(name=RN,idx=0,version=ver,data=bytes(rh))] if rh else []))
+        MY=list(base); MY[2]=0x55; MY[160]=62; OLD=list(base); OLD[20]=0xF0
+        g=beat((0,A),(1,B)); g.evaluate('b=>set(b)',MY); lib(g); n,f=save(g,lambda:g.click('#fbk')); ck(f==file(MY,(0,A),(1,B)) and 'drum patterns' in st(g),'takterna och slingan är med i backupen: '+st(g)); u=hb.hbk_unpack(f); ck(len(u)==3 and u[2]['name']==RN and bytes(u[2]['data'])==bytes(MY),'fm1-docks eget verktyg läser filen')
+        ck(quiet(g,lambda:give(g,f)) and 'already' in st(g),'samma fil tillbaka: '+st(g))
+        g.evaluate('b=>set(b)',OLD); n,s=save(g,lambda:give(g,f)); ck(s==file(OLD,(0,A),(1,B)) and g.locator('#fp li').count()==1 and 'rum patterns' in rows(g)[0],'bara takterna skiljer: %s %s'%(rows(g),g.inner_text('#fp p'))); ck(NOW(g)==OLD,'inget skrivet än'); go(g); ck(NOW(g)==MY and not wrote(g) and 'Restored' in st(g),'Restore: tillbaka, utan att ljuden skrivs om: '+st(g)); g.context.close()
+        g=beat((0,A2)); g.evaluate('b=>{set(b);saved=now()}',OLD); lib(g); save(g,lambda:give(g,file(MY,(0,A)))); ck(g.locator('#fp li').count()==4,'ljud och takter i samma lista'); go(g); ck(on(g)=={0:A} and NOW(g)==MY and 'Restored' in st(g),'båda skrivna, fast synten startar om emellan: '+st(g)); g.context.close()
+        g=beat((0,A2)); g.evaluate('b=>set(b)',MY); lib(g); save(g,lambda:give(g,hbk((0,A)))); ck(not any('rum patterns' in x for x in rows(g)),'en äldre fil: takterna nämns inte'); go(g); ck(on(g)=={0:A} and NOW(g)==MY,'och är som de var, fast synten inte hunnit spara dem'); g.context.close()
+        g=beat(); g.evaluate('b=>set(b)',MY); lib(g); n,f=save(g,lambda:g.click('#fbk')); ck(f==file(MY),'inga sparade ljud: takterna ändå'); g.evaluate('b=>set(b)',OLD); save(g,lambda:give(g,f)); go(g); ck(NOW(g)==MY and not wrote(g),'och tillbaka')
+        bad1=list(MY); bad1[144]=99; ck(quiet(g,lambda:give(g,file(bad1,(0,A)))) and 'damaged' in st(g) and quiet(g,lambda:give(g,file(MY+[1],(0,A)))) and 'newer' in st(g) and not wrote(g) and NOW(g)==MY,'konstiga takter i filen: inget av den används: '+st(g)); g.context.close()
+        g=unit(ON,(0,A2)); save(g,lambda:give(g,file(MY,(0,A)))); ck('1.2' in g.inner_text('#fp p') and g.locator('#fp li').count()==3,'till en FM-1 med 1.1: '+g.inner_text('#fp p')); go(g); ck(on(g)=={0:A} and 'Restored' in st(g),'ljuden kommer tillbaka'); ck(quiet(g,lambda:give(g,file(MY))) and '1.2' in st(g),'bara takter i filen: '+st(g)); g.context.close()
     if STORE:
         # ---- the store: the values that came with 1.1, for all 256 in one bank, twice (uranus88.c, "The store")
         def ck16(s):
