@@ -27,9 +27,9 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **VCO modulator**: LFO and ENV-3 bend VCO-1, VCO-2 or both.
 - **Pulse width**, one for each VCO: set by hand, or moved by the LFO or by ENV-3. VCO-2's is `=VCO-1`, the same as VCO-1's, until you turn it.
 - **Filter**: a non-resonant HPF, then a resonant 4-pole low-pass (24 dB, or a 12 dB tap) with soft saturation. It self-oscillates at full resonance.
-- **Filter modulation**: ENV-1 or ENV-2, LFO, key follow and velocity.
+- **Filter modulation**: ENV-1, ENV-1 upside down, ENV-2 or ENV-3, LFO, key follow and velocity.
 - **Velocity**: a firm press is louder and brighter than a soft one, most on keys, basses and brass, little on pads, not at all on organs. Set it with VELO on VCA/KEY and VCF MOD. On the FM-1's own keys the two lower rows feel it; the top row (the seven highest keys) always plays the same.
-- **Three ADSRs**, with key follow on the times: ENV-1 for the filter, ENV-2 for the VCA, ENV-3 for pitch and pulse width. With ATTACK all the way down ENV-3 is `=ENV-1`: it follows ENV-1, as on the original. Turn any of its knobs and it goes its own way, from where ENV-1 was.
+- **Three ADSRs**, with key follow on the times: ENV-1 for the filter, ENV-2 for the VCA, ENV-3 for pitch and pulse width, and for the filter if you choose it there. With ATTACK all the way down ENV-3 is `=ENV-1`: it follows ENV-1, as on the original. Turn any of its knobs and it goes its own way, from where ENV-1 was.
 - **LFO**: triangle, saw, square, random and KEY (a new random value with every key), with a per-voice delay and VCA modulation (tremolo).
 - **ANALOG**: pitch and filter drift a little differently in every voice.
 - **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento. In UNISON and SOLO keys that overlap play legato; **UNI TR** and **SOLO TR** are the same with an attack on every key.
@@ -73,12 +73,14 @@ Updating never overwrites sounds of your own: a new factory sound only goes into
 
 The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in the browser, with nothing to install. It has all 60 controls that a sound is made of, and you hear it there or on your FM-1.
 
-- **The tabs** follow the way a sound is built: Sound source, Filter, Volume, Movement, Effects and Playing. Each part has the same picture as on the FM-1, and it follows the knobs. **Everything** shows the whole panel at once.
+- **The tabs** follow the way a sound is built: Sound source, Filter, Volume, Movement, Effects, Playing and Rhythm. Each part of a sound has the same picture as on the FM-1, and it follows the knobs. **Everything** shows the whole panel at once.
+- **Rhythm** makes drum patterns and a sequence, and you hear them in the browser first. Click the steps, or press **New beat** and **Make a new one**. For the sequence you choose the kind (Bass, Arpeggio, Melody, Acid, Slow pads), the key and the scale, how many notes, how large leaps and how much surprise. **Vary** changes a little. **Back to the original** gives a pattern the steps it came with.
+- **Send to the FM-1** in Rhythm sends the pattern that is shown, or the sequence, and nothing else. **Put back** brings back what the FM-1 had there. **Get both from the FM-1** fetches its patterns and its sequence. This needs version 1.2 on the FM-1, and URANUS 16 chosen there.
 - **More** holds Compare (the sound as it was loaded), Vary, Start from scratch, files and links.
 - **Connect the FM-1** by USB (Chrome or Edge). What you turn on the screen turns on the synth, and the other way round. The name follows too, and a sound you choose with PRESETS opens in the editor.
 - **To keep a sound on the FM-1**, press SAVE twice. A new sound shows `---` until then, and SAVE suggests the first free slot, or the slot that already has its name. PRESETS chooses another. `NOT SAVED: NO ROOM` means that other synths' sounds fill the FM-1: they all share nine places, and URANUS 16 uses up to four.
 - **Your library** is kept in that browser. **Back up mine** saves all of it in one file. A single sound can be saved as a file or sent as a link.
-- **All sounds saved on the FM-1** can be kept in a file: open **Library** and press **Back up all sounds** (by USB, in Chrome or Edge). **Restore from file** shows which slots will change before anything is written, and first makes a file of the FM-1 as it is. It works with every version since 1.0. Sequences, drum patterns and settings are not in the file.
+- **All sounds saved on the FM-1** can be kept in a file: open **Library** and press **Back up all sounds** (by USB, in Chrome or Edge). **Restore from file** shows which slots will change before anything is written, and first makes a file of the FM-1 as it is. It works with every version since 1.0. From version 1.2 the drum patterns, the sequence and the DRUM KIT knobs are in the file too. The settings are not.
 - REVERB, DELAY and LOW COMP have settings that all sounds share. Those are on the FM-1 only.
 
 ## MIDI
@@ -95,7 +97,7 @@ The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in th
 | VCO MOD | 22 LFO | 23 ENV-3 | 24 destination | 25 PWM source |
 | MIXER | 26 VCO-1 | 27 VCO-2 | 28 HPF | 29 level |
 | VCF | 74 cutoff | 71 resonance | 30 slope | 31 env mod |
-| VCF MOD | 85 env | 86 LFO | 87 key follow | 88 velocity |
+| VCF MOD | 85 env (92: 64–127 is ENV-3) | 86 LFO | 87 key follow | 88 velocity |
 | ENV-1 | 102 A | 103 D | 104 S | 105 R |
 | ENV-2 | 73 A | 75 D | 79 S | 72 R |
 | ENV-3 | 80 A | 81 D | 82 S | 83 R |
@@ -142,18 +144,7 @@ Safety nets from fm1-dock:
 - [The Firmware Hub](https://thefirmwarehub.com/#official) takes you back to the original V15. Your URANUS 16 sounds are saved where V15 keeps its 128 voices, so V15's preset names may then look like nonsense, and its own *Reset Patches* does not help. M-VAVE's [FM1 Workbench](https://open.m-vave.com/fm1-workbench) puts them right (Chrome, *Device update* › *Restore factory voices*, with V15 running). **That overwrites your own URANUS 16 sounds, so save them first, with Back up all sounds in the [sound editor](https://jollybob66.github.io/uranus16/editor.html).** That needs URANUS 16 on the FM-1: do it before you go back to V15. If V15 is already on it, install URANUS 16 again, back up, and then go back.
 - URANUS 16 does not read other firmwares' sounds, projects or samples.
 - The battery is at the top right: three bars, two, one, and red with LOW BATTERY when it is time to charge. While charging it shows more than the battery holds. Charge the FM-1 before you install anything.
-
-## The drum patterns
-
-These are the eight patterns as they come. A step changed by mistake can be put back from here: there is no undo, and **Back up all sounds** does not hold the patterns.
-
-![The eight drum patterns, step by step](docs/drums.svg)
-
-1. Press SEQ until it says DRUM MACHINE, and choose the pattern with knob 1 (PATTERN).
-2. Choose an instrument with a black key: BD, SD, LT, CP, RS, CB, CH, OH and AC, from the left. AC is the accent.
-3. The 16 white keys are the steps. Each press turns one on or off, and the screen shows all nine rows, the chosen one lighter.
-
-A change is stored when all has been silent for about three seconds. If the drums have been playing ever since the mistake, switch the FM-1 off while they play, and the pattern is as it was. So is everything else changed since it was last silent, apart from sounds kept with SAVE.
+- Drum patterns, the sequence and settings are stored when all has been silent for about three seconds. Stop the drums before you switch the FM-1 off, or the latest changes are lost. Sounds are kept with SAVE.
 
 ## Building
 

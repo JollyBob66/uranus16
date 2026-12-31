@@ -22,8 +22,9 @@ enum {
     P_DLYSEND,                                  /* DELAY: the same */
     NS,                                         /* so many are in the banks 0 and 1, as before 1.1; the rest is in the store */
     P_PW2 = NS, P_PWM2,                         /* PULSE WIDTH: VCO-2's own (P_PWM2 0: as VCO-1) */
-    P_A3, P_D3, P_S3, P_R3,                     /* ENV-3, for pitch and pulse width (P_A3 0: all four as ENV-1's) */
+    P_A3, P_D3, P_S3, P_R3,                     /* ENV-3, for pitch, pulse width and (P_VCFE3) the filter (P_A3 0: all four as ENV-1's) */
     P_FLMODE, P_FLRATE, P_FLDEPTH, P_FLFB,      /* FLANGER (P_FLFB 64: no feedback) */
+    P_VCFE3,                                    /* 1: ENV-3 moves the VCF, whatever P_VCFENV says. The fourth choice of its knob (from 1.2) */
     NP
 };
 #define NX (NP - NS)
