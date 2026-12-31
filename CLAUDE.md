@@ -105,7 +105,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 ## Next: version 1.2, a new look and a Rhythm tab (the owner said yes to the sketches)
 On the branch `claude/version-1.2`; the design and the plans are in `docs/superpowers/`. 1.1 is what `main` and the site have.
 Nothing a knob or a button does changes, and no sound does.
-- **The FM-1's screen (built; the owner has not judged it yet).** The sound in one short band at the top (number, name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
+- **The FM-1's screen (built; the owner has not judged it yet).** The sound in one short band at the top (the number on three red LED digits as in 1.1, the owner's wish; name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
   it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
 - **The editor (built; the owner has not judged it yet).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large

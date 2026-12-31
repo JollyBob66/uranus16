@@ -49,6 +49,25 @@ static void base(void)
     jp_nv_now = 12; drums_defaults(); jp_arp_on = 0; jp_seq_play = jp_seq_rec = 0; save_mode = 0; msg = 0;
 }
 
+/* what the three red digits say, read off the screen segment by segment: 0..256, -1 for ---, -9 for anything else */
+static int red_no(void)
+{
+    static const char *const SHAPE[12] = {"abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg", "", "g"};
+    static const int8_t MID[7][2] = {{7, 1}, {13, 7}, {13, 20}, {7, 26}, {1, 20}, {1, 7}, {7, 14}};      /* a..g */
+    int n = 0, seen = 0, dash = 0;
+    for (int d = 0; d < 3; d++) {
+        char on[8]; int k = 0, w = -1;
+        for (int i = 0; i < 7; i++) { uint16_t c = fb[(5 + MID[i][1]) * 240 + 5 + 18 * d + MID[i][0]]; if (c == C_LED) on[k++] = (char)('a' + i); else if (c != C_LEDOFF) return -9; }
+        on[k] = 0;
+        for (int j = 0; j < 12; j++) { int same = strlen(SHAPE[j]) == (size_t)k; for (int i = 0; i < k; i++) if (!strchr(SHAPE[j], on[i])) same = 0; if (same) w = j; }
+        if (w < 0) return -9;
+        if (w == 11) { dash++; continue; }
+        if (w == 10) { if (seen) return -9; continue; }
+        n = n * 10 + w; seen = 1;
+    }
+    return dash == 3 ? -1 : dash || !seen ? -9 : n;
+}
+
 static void fft(float *re, float *im, int n)
 {
     for (int i = 1, j = 0; i < n; i++) { int b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { float t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
@@ -111,7 +130,9 @@ int main(int argc, char **argv)
 
     /* the bands */
     base(); page = PG_VCF; redraw();
-    CHECK(wrote("49") && wrote("ARENA BRASS") && wrote("CHORD") == 0 && wrote("SPLIT 61") && wrote("SEL"), "the sound's band and the page's: number, name, SPLIT, the button");
+    CHECK(red_no() == 49 && wrote("ARENA BRASS") && wrote("CHORD") == 0 && wrote("SPLIT 61") && wrote("SEL"), "the sound's band and the page's: number, name, SPLIT, the button");
+    { int bad = 0; for (uint32_t i = 0; i < JP_PATCHES; i++) { cur = (uint8_t)i; ed_new = 0; hb_module.draw(1); if (red_no() != (int)i + 1) bad++; } CHECK(!bad, "the sound's number on red digits, 1 to %d", (int)JP_PATCHES);
+      ed_new = 1; hb_module.draw(1); CHECK(red_no() == -1, "--- for a sound in no slot"); ed_new = 0; base(); page = PG_VCF; }
     jp_g[G_KEYMODE] = 0; keep(); redraw(); CHECK(wrote("CHORD") && !wrote("ARP") && !wrote("SEQ") && !wrote("REC"), "KEY ASSIGN, and no chip when nothing is on");
     keep(); jp_arp_on = 1; ntexts = 0; hb_module.draw(0); CHECK(wrote("ARP") && rows_differ(0, 38) && !rows_differ(39, 61), "ARP on: its chip, and nothing else is drawn");
     jp_arp_on = 0; jp_seq_play = 1; ntexts = 0; hb_module.draw(0); CHECK(wrote("SEQ") && !wrote("ARP"), "SEQ"); jp_seq_play = 0; hb_module.draw(0);
@@ -130,9 +151,9 @@ int main(int argc, char **argv)
     CHECK(rows_differ(146, 212), "a knob that is turned is lit"); now_ms += 1700; hb_module.draw(0); CHECK(!rows_differ(146, 212), "and dark again after 1.6 s");
 
     /* SAVE says what it would write over */
-    press(HB_BTN_SAVE); ntexts = 0; hb_module.draw(0); CHECK(wrote("49") && wrote("SAVE OVER") && wrote("ARENA BRASS"), "SAVE: over what");
-    hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); ntexts = 0; hb_module.draw(0); CHECK(wrote("50") && wrote("SLOW BRASS"), "PRESETS: another sound's name");
-    save_to = 199; ntexts = 0; hb_module.draw(0); CHECK(wrote("200") && wrote("SAVE TO") && wrote("EMPTY"), "an empty one");
+    press(HB_BTN_SAVE); ntexts = 0; hb_module.draw(0); CHECK(red_no() == 49 && wrote("SAVE OVER") && wrote("ARENA BRASS"), "SAVE: over what");
+    hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); ntexts = 0; hb_module.draw(0); CHECK(red_no() == 50 && wrote("SLOW BRASS"), "PRESETS: another sound's name");
+    save_to = 199; ntexts = 0; hb_module.draw(0); CHECK(red_no() == 200 && wrote("SAVE TO") && wrote("EMPTY"), "an empty one");
     press(HB_BTN_HOME); run_ms(1200); hb_module.draw(0); CHECK(!save_mode, "any other button: out of it");
 
     /* every page: a picture for a look; each knob shows in the picture */
