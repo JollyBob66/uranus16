@@ -99,6 +99,8 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
 - From 1.2 it stands on its own: "a polysynth of its own". The Roland Jupiter-8 is named once as the inspiration, in each README and in the hub card (so that a search for it finds this), not in a headline. It stays the same synth, with the same identity: never a second one. The editor has to be easy to find everywhere.
 - 1.1 was released on 31 December 2026, after the owner had tested it on their FM-1: everything went well, and the most CPU they saw was about 50%.
+- **Keep the editor simple: not many people will dig into everything** (31 December 2026). One button for one thing, names that cannot be mixed up, and what is seldom needed under More. They said yes to one tab for volume and keys, no Import (Open file does it),
+  Back up library / Back up FM-1, Factory beat, and the list of devices only when the FM-1 is not found by itself. Repeat and the tab Everything may go too: they have not used them yet. On the synth no page goes, since saved sounds use its knobs.
 - Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
 - 256 slots stay (1.1), and what is new is off by itself. VCO-1's width, ENV-1 and the chorus work as before until one of the new knobs is turned.
 
@@ -108,9 +110,9 @@ Nothing a knob or a button does changes, and no sound does.
 - **The FM-1's screen (built; the owner has not judged it yet).** The sound in one short band at the top (the number on three red LED digits as in 1.1, the owner's wish; name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
   it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
-- **The editor (built; the owner has not judged it yet).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
+- **The editor (built; the owner has not judged it yet).** Every control is in the page once; a tab (`TABS`) only chooses which groups show. `tests/editor/tabs.py`. Tabs in the order a sound is built (Sound source, Filter, Volume & keys, Movement, Effects, Rhythm, and Everything: the whole panel as before), with large
   pictures and a line of plain words. Library, the sound, Undo, Redo, Name and Keep on top, the rest under More. A tab and the keyboard fit a laptop without scrolling.
-- **The editor's Rhythm tab (built; the owner has not judged it yet).** Drums: eight patterns to click, New beat, Vary, Back to the original. Sequence: a kind, key, scale and three sliders make up 16 steps.
+- **The editor's Rhythm tab (built; the owner has not judged it yet).** Drums: eight patterns to click, New beat, Vary, Factory beat. Sequence: a kind, key, scale and three sliders make up 16 steps.
   All of it is heard in the browser, from the firmware's own drums and sequencer, or on the FM-1 when it is connected and "Hear the FM-1" is chosen (the owner's wish after trying it): `there()` in `editor.html` counts the steps and plays every hit and
   note over MIDI, a little ahead of its time, so nothing is written on the FM-1 and it works from 1.0 (`tests/editor/onfm1.py`). GATE, SWING and ACCENT are then the page's, not the FM-1's knobs, and an ARP that is on there arpeggiates the notes.
   Send, Put back, Get and the backup are above, "The rhythm by USB".
