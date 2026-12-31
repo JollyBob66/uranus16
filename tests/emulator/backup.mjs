@@ -48,6 +48,6 @@ ck(a.length === b.length && miss < 0, "the real firmware answers all of it the s
 const back = real.slice(-Math.ceil(size / 240) - 3).filter(x => x.cmd === 0x25), got = Uint8Array.from(real.filter(x => x.cmd === 0x25).slice(-Math.ceil(size / 240)).flatMap(x => [...x.d.subarray(8)])).slice(0, size);
 ck(hex(got) === hex(next), "and has the restored bank in its flash");
 const p2 = { onmidimessage: null }, w = new FM1Bank.Unit(p2, { send: f => { const c = { cmd: f[4], seq: f[5] }, first = real.find(x => x.cmd === c.cmd).seq; setTimeout(() => real.filter(x => x.cmd === c.cmd && x.seq === first).forEach(x => p2.onmidimessage({ data: Uint8Array.from(FM1Bank.frame(x.cmd | 0x40, c.seq, x.d)) }))); } });
-ck(await w.version() === 1 && (await w.list()).length === 1, "the editor finds URANUS 16 and its bank in the real answers");
+ck([1, 2].includes(await w.version()) && (await w.list()).length === 1, "the editor finds URANUS 16 and its bank in the real answers");
 run([], "", 7000); console.log("     its screen after the next start: " + dir + "work/lcd.ppm (slot 1 has to be FROM BACKUP)");
 console.log(bad ? "FAILED" : "KLART"); process.exit(bad ? 1 : 0);

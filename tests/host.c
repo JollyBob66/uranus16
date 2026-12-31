@@ -13,8 +13,11 @@ int main(int argc, char **argv)
     if (argc < 2) return 1;
     hb_module.init(&HOST);
 #ifdef JP_SPLASH
-    splash_on = 0;                              /* the tests start at the pages */
+    #define NOSPLASH() (splash_on = 0)          /* the tests start at the pages */
+#else
+    #define NOSPLASH() (void)0
 #endif
+    NOSPLASH();
     c1_mode = 1;
     if (!strcmp(argv[1], "wav")) {
         for (int i = 0; i < (int)JP_FACTORY; i++) {
@@ -193,6 +196,262 @@ int main(int argc, char **argv)
         CHECK(saves == 0, "OCT+ then OCT-: as stored, no write (%d)", saves);
         printf("%s\n", fails ? "SAVE TESTS FAILED" : "all save tests ok");
         return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "store")) {     /* 1.1's storage: what is new beside the banks that every version since 1.0 reads */
+        int fails = 0;
+        static uint8_t snap[4][HB_BANK_MAX]; static int32_t snap_len[4];
+        static jp_patch_t was[JP_PATCHES], X, Z, W;
+        #define BOOT() do { fbank_cut = -1; hb_module.init(&HOST); NOSPLASH(); } while (0)
+        #define EMPTY() do { for (int b_ = 0; b_ < 4; b_++) { fbank_len[b_] = -1; fbank_writes[b_] = 0; } fbank_room = 9; BOOT(); } while (0)
+        #define KEEP() do { memcpy(snap, fbank, sizeof snap); memcpy(snap_len, fbank_len, sizeof snap_len); } while (0)
+        #define BACK() do { memcpy(fbank, snap, sizeof snap); memcpy(fbank_len, snap_len, sizeof snap_len); } while (0)
+        #define SAVE(slot) do { hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); save_to = (uint8_t)(slot); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); } while (0)
+        #define NEWV(slot, a, b) (slot_val(slot, P_PW2) == (a) && slot_val(slot, P_PWM2) == (b))
+        #define BANKP(b, i) ((jp_patch_t *)(void *)(fbank[b] + 4) + (i))
+        X = FACTORY[4]; X.p[P_CUTOFF] = 11; memcpy(X.name, "X SOUND\0\0\0\0", 12);
+        Z = FACTORY[9]; Z.p[P_CUTOFF] = 22; memcpy(Z.name, "Z SOUND\0\0\0\0", 12);
+        CHECK(sizeof libbank.n == 7940 && sizeof libbank.x == 7944 && sizeof libbank.x.s[0] == 31, "the banks' sizes");
+
+        /* there and back, in both halves; and the banks 1.0.3 reads are to the byte what it would write */
+        EMPTY(); memcpy(was, lib, sizeof was);
+        { static const uint8_t S[4] = {0, 127, 128, 255}; int ok = 1;
+          for (int i = 0; i < 4; i++) {
+              patch_load(4); jp_p[P_CUTOFF] = (uint8_t)(40 + i); jp_p[P_PW2] = (uint8_t)(90 + i); jp_p[P_PWM2] = (uint8_t)(i % 3 + 1); SAVE(S[i]);
+              was[S[i]] = FACTORY[4]; was[S[i]].p[P_CUTOFF] = (uint8_t)(40 + i);
+          }
+          for (int again = 0; again < 2; again++) {
+              for (int i = 0; i < 4; i++) if (!NEWV(S[i], 90 + i, i % 3 + 1) || lib[S[i]].p[P_CUTOFF] != 40 + i) ok = 0;
+              if (memcmp(lib, was, sizeof lib)) ok = 0;
+              BOOT();
+          }
+          CHECK(ok, "new values in slots 1, 128, 129 and 256: kept, and nothing else changed");
+          CHECK(*(uint32_t *)(void *)fbank[0] == 0x4A50424Fu && fbank_len[0] == 7940 && fbank_len[1] == 7940 && !memcmp(BANKP(0, 0), was, 7936) && !memcmp(BANKP(1, 0), &was[128], 7936),
+                "the banks 1 and 2 as 1.0.3 writes them");
+          CHECK(fbank_len[2] == 7944 && fbank_len[3] == 7944 && fbank_writes[2] == 2 && fbank_writes[3] == 2, "the store's two copies take turns (%d, %d)", fbank_writes[2], fbank_writes[3]);
+          patch_load(127); CHECK(jp_p[P_PW2] == 91 && jp_p[P_PWM2] == 2, "a chosen sound has them on the panel");
+          patch_load(5); CHECK(jp_p[P_PW2] == NEW0[0] && jp_p[P_PWM2] == 0, "and the next one does not");
+          jp_g[G_LOWER] = 128; hb_module.draw(0); CHECK(jp_p2[P_PW2] == 92 && jp_p2[P_PWM2] == 3, "LOWER has its own"); }
+
+        /* nothing new: nothing but the bank, as always */
+        EMPTY(); patch_load(4); jp_p[P_CUTOFF] = 3; SAVE(200);
+        CHECK(fbank_writes[1] == 1 && fbank_writes[0] + fbank_writes[2] + fbank_writes[3] == 0, "a sound without anything new: only its bank is written");
+
+        /* turned off again: off after a restart too, whichever copy is read */
+        EMPTY(); patch_load(4); jp_p[P_PW2] = 77; jp_p[P_PWM2] = 2; SAVE(100); BOOT(); patch_load(100); jp_p[P_PW2] = 0; jp_p[P_PWM2] = 0; SAVE(100);
+        CHECK(NEWV(100, 0, 0), "turned off"); BOOT(); CHECK(NEWV(100, 0, 0), "and off after a restart");
+        patch_load(4); jp_p[P_CUTOFF] = 9; SAVE(100); BOOT(); CHECK(NEWV(100, 0, 0) && lib[100].p[P_CUTOFF] == 9, "another sound there: off");
+        for (int c = 2; c < 4; c++) { KEEP(); fbank_len[c] = -1; BOOT(); CHECK(NEWV(100, 0, 0) && lib[100].p[P_CUTOFF] == 9, "with copy %d gone too", c); BACK(); }
+
+        /* 1.0.3 in between: it reads and writes the banks and knows nothing of the store */
+        EMPTY(); patch_load(4); jp_p[P_PW2] = 50; jp_p[P_PWM2] = 1; SAVE(10); jp_p[P_PW2] = 60; SAVE(11);
+        *BANKP(0, 10) = Z; BOOT();
+        CHECK(NEWV(10, 0, 0) && !memcmp(&lib[10], &Z, sizeof Z) && NEWV(11, 60, 1), "saved over by 1.0.3: that sound as 1.0.3 plays it, the one beside as it was");
+        patch_load(4); jp_p[P_PW2] = 70; jp_p[P_PWM2] = 3; SAVE(12); BOOT();
+        CHECK(NEWV(10, 0, 0) && !memcmp(&lib[10], &Z, sizeof Z) && NEWV(11, 60, 1) && NEWV(12, 70, 3), "and still, after the next SAVE");
+        EMPTY(); memcpy(&lib[10], &X, sizeof X); patch_load(10); jp_p[P_PW2] = 50; jp_p[P_PWM2] = 1; SAVE(10); *BANKP(0, 10) = Z; BOOT();
+        patch_load(10); for (int j = 0; j < NS; j++) jp_p[j] = X.p[j]; memcpy(ed_name, X.name, 12); ed_named = 1; SAVE(10); BOOT();
+        CHECK(!memcmp(&lib[10], &X, sizeof X) && NEWV(10, 0, 0), "X with, Z by 1.0.3, X without by 1.1: without");
+
+        /* the power goes: at each write, before it and in the middle. The slot is the old sound whole or the new one whole, and no other is touched */
+        EMPTY(); patch_load(4); jp_p[P_PW2] = 21; jp_p[P_PWM2] = 1; SAVE(30); jp_p[P_PW2] = 22; SAVE(31); jp_p[P_PW2] = 23; SAVE(200); KEEP();
+        { int ok = 1, kept = 0, old = 0;
+          for (int cut = 0; cut < 3; cut++) for (int mid = 0; mid < 2; mid++) for (int slot = 30; slot < 201; slot += 170) {
+              BACK(); BOOT(); memcpy(was, lib, sizeof was);
+              patch_load(4); jp_p[P_CUTOFF] = 99; jp_p[P_PW2] = 88; jp_p[P_PWM2] = 3; fbank_cut = cut + 1000 * mid; SAVE(slot);
+              if (mid && cut == 1) continue;                    /* in the middle of a bank's own write: that bank is lost, in every version */
+              BOOT();
+              int n = lib[slot].p[P_CUTOFF] == 99 && NEWV(slot, 88, 3), o = !memcmp(&lib[slot], &was[slot], sizeof X) && NEWV(slot, slot == 200 ? 23 : 21, 1);
+              if (slot == 200) o = o && lib[200].p[P_CUTOFF] != 99;
+              kept += n; old += o; if (n == o) { ok = 0; printf("  cut %d mid %d slot %d: neither\n", cut, mid, slot); }
+              if (!NEWV(31, 22, 1) || !NEWV(slot == 30 ? 200 : 30, slot == 30 ? 23 : 21, 1)) { ok = 0; printf("  cut %d mid %d slot %d: another sound changed\n", cut, mid, slot); }
+              /* and the next SAVE after such a start loses nothing either, with the power gone in the middle of its store */
+              patch_load(5); jp_p[P_PW2] = 44; jp_p[P_PWM2] = 2; fbank_cut = 1000; SAVE(60); BOOT();
+              if (!NEWV(31, 22, 1) || !(n ? NEWV(slot, 88, 3) : NEWV(slot, slot == 200 ? 23 : 21, 1))) { ok = 0; printf("  cut %d mid %d slot %d: lost at the next one\n", cut, mid, slot); }
+          }
+          CHECK(ok && kept == 4 && old == 6, "the power gone at a SAVE: the old sound or the new one, whole (%d new, %d old)", kept, old); }
+
+        /* a damaged copy: the other one; both: the defaults, and the sounds themselves are there */
+        BACK(); BOOT(); for (int c = 2; c < 4; c++) { fbank_len[c] = -1; BOOT(); CHECK(NEWV(30, 21, 1) && (NEWV(200, 23, 1) || c == 2), "copy %d damaged", c); BACK(); }
+        fbank_len[2] = fbank_len[3] = -1; BOOT(); CHECK(NEWV(30, 0, 0) && !memcmp(&lib[30], &was[31], sizeof X), "both: as 1.0.3 plays it");
+
+        /* no room: other synths have the places */
+        EMPTY(); patch_load(4); jp_p[P_CUTOFF] = 8; SAVE(50); fbank_room = 0; memcpy(was, lib, sizeof was); msg = 0;
+        patch_load(4); jp_p[P_PW2] = 5; jp_p[P_PWM2] = 1; fbank_writes[0] = 0; SAVE(51);
+        CHECK(!memcmp(was, lib, sizeof was) && NEWV(51, 0, 0) && msg && !strcmp(msg, "NOT SAVED: NO ROOM") && !fbank_writes[0], "no room: refused, nothing written, the slot as it was ('%s')", msg);
+        CHECK(jp_p[P_PW2] == 5 && jp_p[P_PWM2] == 1, "the sound is still on the panel");
+        patch_load(4); jp_p[P_CUTOFF] = 12; SAVE(52); BOOT();
+        CHECK(lib[52].p[P_CUTOFF] == 12 && !memcmp(&lib[51], &was[51], sizeof X), "a sound without anything new: saved, and the refused one did not come along");
+        fbank_room = 1; patch_load(4); jp_p[P_PW2] = 6; jp_p[P_PWM2] = 1; SAVE(53); jp_p[P_PW2] = 7; SAVE(54); BOOT();
+        CHECK(NEWV(53, 6, 1) && NEWV(54, 7, 1) && fbank_len[3] < 0 && fbank_room == 0, "room for one copy: it does");
+        fbank_room = 0; patch_load(4); jp_p[P_PW2] = 9; jp_p[P_PWM2] = 1; memcpy(was, lib, sizeof was); SAVE(210);
+        CHECK(!memcmp(was, lib, sizeof was) && NEWV(210, 0, 0), "bank 2 has no place: refused"); BOOT(); CHECK(NEWV(53, 6, 1) && NEWV(54, 7, 1) && NEWV(210, 0, 0), "and what was there is there");
+        EMPTY(); fbank_room = 1; patch_load(4); jp_p[P_PW2] = 9; jp_p[P_PWM2] = 1; SAVE(20); CHECK(fbank_room == 1 && NEWV(20, 0, 0), "one place, two needed: nothing is written");
+        EMPTY(); fbank_room = 2; patch_load(4); jp_p[P_PW2] = 9; jp_p[P_PWM2] = 1; SAVE(4); SAVE(199); fbank_room = 1; jp_p[P_PW2] = 11; SAVE(5); CHECK(NEWV(5, 11, 1), "a refused SAVE, a place set free, a SAVE"); BOOT();
+        CHECK(NEWV(4, 9, 1) && NEWV(5, 11, 1) && NEWV(199, 0, 0), "and it is there after a restart (%u)", slot_val(5, P_PW2));
+
+        /* sounds that look like an older version's factory sound: what the user saves is what comes back */
+        EMPTY(); { static const jp_patch_t HIT = {{1, 2, 0, 0, 1, 3, 69, 0, 0, 0, 1, 0, 85, 85, 26, 127, 62, 6, 0, 39, 0, 0, 80, 70, 22, 80, 33, 36, 36, 88, 37, 61, 19, 0, 0, 0, 0, 80, 64, 70, 60, 0, 0, 127, 0, 0, 2, 50, 0, 0}, "EYES HIT"};
+          jp_patch_t q = HIT; CHECK(old_rules(81, &q) && slot_free(81), "EYES HIT in slot 82 would be cleared away");
+          #define PANEL(q_) do { for (int j_ = 0; j_ < NP; j_++) jp_p[j_] = j_ < NS ? (q_).p[j_] : NEW0[j_ - NS]; memcpy(ed_name, (q_).name, 12); ed_named = 1; } while (0)
+          PANEL(HIT); SAVE(81); BOOT();
+          CHECK(!memcmp(&lib[81], &HIT, sizeof HIT), "saved there with 1.1: it stays");
+          user_patch(&q, 80); PANEL(q); SAVE(80); BOOT();
+          CHECK(!memcmp(&lib[80], &q, sizeof q), "slot 81 emptied by hand: it stays empty");
+          W = FACTORY[3]; W.p[P_LEVEL] = 80; q = W; CHECK(old_rules(3, &q), "1.0's SYNC SWEEP would be corrected");
+          PANEL(W); jp_p[P_PWM2] = 1; SAVE(3); BOOT();
+          CHECK(!memcmp(&lib[3], &W, sizeof W) && NEWV(3, 0, 1), "with a width of its own: as saved"); }
+
+        /* an older bank's first save writes both banks and the store */
+        EMPTY(); { static struct { uint32_t magic; uint8_t p[128][61]; } b;
+          for (int bk = 0; bk < 2; bk++) { b.magic = LIB_MAGIC_80; for (int i = 0; i < 128; i++) { jp_patch_t q = lib[bk * 128 + i]; if (i == 90) q.p[P_CUTOFF] = 9; memcpy(b.p[i], q.p, 49); memcpy(b.p[i] + 49, q.name, 12); }
+              memcpy(fbank[bk], &b, sizeof b); fbank_len[bk] = (int32_t)sizeof b; }
+          fbank_room = 7; BOOT(); patch_load(4); jp_p[P_PW2] = 13; jp_p[P_PWM2] = 1; SAVE(200); BOOT();
+          CHECK(!lib_old && NEWV(200, 13, 1) && lib[90].p[P_CUTOFF] == 9 && lib[218].p[P_CUTOFF] == 9 && fbank_writes[0] == 1 && fbank_writes[1] == 1, "an older version's banks: all of it kept"); }
+
+        for (int i = 0; i < 4; i++) fbank_len[i] = -1;
+        printf("%s\n", fails ? "STORE TESTS FAILED" : "all store tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "pw")) {        /* PULSE WIDTH: VCO-2's own */
+        int fails = 0;
+        #define TICK(n_, d_) hb_module.ui(HB_EV_ENC | (HB_ENC_KNOB1 + (n_)), d_)
+        /* how much of its time a pulse alone is high, by a slow note's wave: the voice itself, before the effects */
+        #define PULSE(vco) do { patch_load(4); for (int j_ = 0; j_ < NP; j_++) jp_p[j_] = j_ < NS ? INIT_PATCH.p[j_] : NEW0[j_ - NS]; \
+            jp_p[P_V1WAVE] = W1_PULSE; jp_p[P_V2WAVE] = W2_PULSE; jp_p[P_V1RANGE] = jp_p[P_V2RANGE] = 2; jp_p[P_V2FINE] = 64; jp_p[P_MIX1] = (vco) == 1 ? 127 : 0; jp_p[P_MIX2] = (vco) == 2 ? 127 : 0; \
+            jp_p[P_CUTOFF] = 127; jp_p[P_RES] = jp_p[P_ENVMOD] = jp_p[P_HPF] = jp_p[P_ANALOG] = jp_p[P_CHMODE] = jp_p[P_REVSEND] = jp_p[P_DLYSEND] = 0; jp_p[P_ASSIGN] = AS_SOLO; jp_p[P_VDEPTH] = 0; \
+            jp_p[P_LFODELAY] = jp_p[P_LFOVCO] = jp_p[P_ENVVCO] = jp_p[P_XMOD] = jp_p[P_SYNC] = 0; jp_p[P_S2] = 127; } while (0)
+        #define HIGH(var) do { float sum_ = 0, n_ = 0; on(48, 100); run_ms(400); wav_n = 0; run_ms(1000); for (size_t k_ = 0; k_ < wav_n; k_ += 2) { sum_ += wav[k_] > 0; n_++; } off(48); run_ms(600); (var) = sum_ / n_; } while (0)
+        float h, h1, h2;
+        PULSE(1); jp_p[P_PW] = 0; HIGH(h); PULSE(1); jp_p[P_PW] = 110; HIGH(h1);
+        CHECK(fabsf(h - 0.5f) < 0.03f && fabsf(h1 - 0.5f) > 0.25f, "VCO-1's width, as it was: %.2f, narrow %.2f", h, h1);
+        PULSE(2); jp_p[P_PW] = 110; HIGH(h2); CHECK(fabsf(h2 - h1) < 0.02f, "=VCO-1: VCO-2 follows (%.2f)", h2);
+        PULSE(2); jp_p[P_PW] = 110; jp_p[P_PWM2] = PW2_MAN; jp_p[P_PW2] = 0; HIGH(h); CHECK(fabsf(h - 0.5f) < 0.03f, "MAN at 0: a square, whatever VCO-1 has (%.2f)", h);
+        PULSE(1); jp_p[P_PW] = 0; jp_p[P_PWM2] = PW2_MAN; jp_p[P_PW2] = 110; HIGH(h); CHECK(fabsf(h - 0.5f) < 0.03f, "and VCO-1 is left alone (%.2f)", h);
+        PULSE(2); jp_p[P_PW] = 0; jp_p[P_PWM2] = PW2_MAN; jp_p[P_PW2] = 110; HIGH(h); CHECK(fabsf(h - h1) < 0.02f, "MAN at 110: as narrow as VCO-1's at 110 (%.2f)", h);
+        PULSE(2); jp_p[P_PW] = 0; jp_p[P_PWM2] = PW2_LFO; jp_p[P_PW2] = 110; jp_p[P_LFORATE] = 90; HIGH(h); CHECK(fabsf(h - 0.5f) > 0.1f && fabsf(h - 0.5f) < fabsf(h1 - 0.5f), "LFO moves it (%.2f on average)", h);
+        PULSE(2); jp_p[P_PW] = 0; jp_p[P_PWM2] = PW2_ENV; jp_p[P_PW2] = 110; jp_p[P_S1] = 127; HIGH(h); CHECK(fabsf(h - h1) < 0.05f, "the envelope too (%.2f)", h);
+        jp_p[P_S1] = 0; jp_p[P_D1] = 20; HIGH(h); CHECK(fabsf(h - 0.5f) < 0.03f, "and back (%.2f)", h);
+        /* the knobs */
+        page = PG_PW; PULSE(2); jp_p[P_PW] = 70; jp_p[P_PWMSRC] = PWM_LFO; run_ms(600);
+        CHECK(valget(&PAGES[PG_PW].k[2]) == 70, "while it follows, WIDTH 2 shows VCO-1's (%u)", valget(&PAGES[PG_PW].k[2]));
+        out_ln = 0; edited = 0; TICK(2, 1); CHECK(jp_p[P_PWM2] == PW2_LFO && jp_p[P_PW2] == 71 && jp_p[P_PW] == 70 && edited, "WIDTH 2 turned: from there, as VCO-1 is moved (%u, %u)", jp_p[P_PW2], jp_p[P_PWM2]);
+        CHECK(out_ln == 2 && out_log[0][0] == 9 && out_log[0][1] == 84 && out_log[1][0] == 3 && out_log[1][1] == 71, "both are sent (%u)", out_ln);
+        jp_p[P_PWM2] = 0; jp_p[P_PW2] = 0; run_ms(600); out_ln = 0; TICK(3, 1);
+        CHECK(jp_p[P_PWM2] == PW2_MAN && jp_p[P_PW2] == 70 && out_ln == 2, "PWM 2 turned: MAN, with VCO-1's width (%u, %u)", jp_p[P_PWM2], jp_p[P_PW2]);
+        TICK(3, -1); CHECK(jp_p[P_PWM2] == PW2_VCO1 && valget(&PAGES[PG_PW].k[2]) == 70, "and back to =VCO-1");
+        run_ms(600); TICK(2, -1); jp_p[P_PWM2] = 0; jp_p[P_PW2] = 0; hb_module.midi(0xB0, 3, 40); CHECK(jp_p[P_PW2] == 40 && jp_p[P_PWM2] == 0, "a CC sets only what it names");
+        jp_p[P_PW2] = 0; jp_p[P_PW] = 0; run_ms(600); TICK(2, -1); CHECK(jp_p[P_PWM2] == 0 && jp_p[P_PW2] == 0, "a turn that changes nothing changes nothing");
+        /* what follows is a change, also when it is the follower alone that changes */
+        jp_p[P_PWMSRC] = PWM_MAN; jp_p[P_PW] = 30; jp_p[P_PWM2] = jp_p[P_PW2] = 0; run_ms(600); edited = 0; TICK(3, 1); CHECK(jp_p[P_PWM2] == PW2_MAN && jp_p[P_PW2] == 30 && edited, "=VCO-1 to MAN: the edit dot (%u)", edited);
+        page = PG_ENV3; jp_p[P_A1] = 0; jp_p[P_A3] = 0; run_ms(600); edited = 0; TICK(0, 1); CHECK(jp_p[P_A3] == 1 && edited, "=ENV-1 to the shortest attack: the edit dot (%u)", edited); page = PG_PW; jp_p[P_A3] = 0;
+        /* no step in the width when it takes over: the glide starts where VCO-1 is */
+        PULSE(2); jp_p[P_PW] = 100; on(48, 100); run_ms(600); { float a = jcl[0].pw2_man; jp_p[P_PWM2] = PW2_MAN; jp_p[P_PW2] = 100; block(); CHECK(fabsf(jcl[0].pw2_man - a) < 0.001f, "taking over is not heard (%.3f, %.3f)", a, jcl[0].pw2_man); } off(48); run_ms(600);
+        /* the page and the way to it */
+        jp_p[P_PWM2] = 0; bad_text = 0; page = PG_PW; hb_module.draw(1); CHECK(!bad_text, "the page draws within the font");
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { char b[24]; val_text(&PAGES[PG_PW].k[i], (uint8_t)j, b); if (f_text_w(0, b) > 58 || f_text_w(0, PAGES[PG_PW].k[i].label) > 58) CHECK(0, "'%s' is wider than its place", b); }
+        page = PG_VCO1; { static const uint8_t WAY[6] = {PG_VCO2, PG_PW, PG_VCOMOD, PG_MIX, PG_VCO1, PG_VCO2}; int ok = 1; for (int i = 0; i < 6; i++) { hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_EDIT, 0); if (page != WAY[i]) ok = 0; } CHECK(ok, "EDIT: VCO-1, VCO-2, PULSE WIDTH, VCO MODULATOR, SOURCE MIX"); }
+        page = PG_PW; hb_module.draw(1); CHECK(ledstate[HB_BTN_EDIT] == 1, "EDIT is lit on it");
+        printf("%s\n", fails ? "PULSE WIDTH TESTS FAILED" : "all pulse width tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "env3")) {      /* ENV-3: pitch and pulse width have an envelope of their own */
+        int fails = 0, same = 1, i;
+        enum { NV_ = JP_NV };
+        #define SINE3() do { PULSE(2); jp_p[P_V2WAVE] = W2_SIN; jp_p[P_ENVVCO] = 80; } while (0)
+        #define FREQ(var) do { int up_ = 0; wav_n = 0; run_ms(500); for (size_t k_ = 2; k_ < wav_n; k_ += 2) up_ += wav[k_ - 2] <= 0 && wav[k_] > 0; (var) = 2.0f * (float)up_; } while (0)
+        #define E(k_) valget(&PAGES[PG_ENV3].k[k_])
+        float f0, f1, f;
+        /* it follows: ENV-1's at every step, through a whole note, whatever its other three have */
+        SINE3(); jp_p[P_A1] = 60; jp_p[P_D1] = 70; jp_p[P_S1] = 60; jp_p[P_R1] = 75; jp_p[P_D3] = 1; jp_p[P_S3] = 127; jp_p[P_R3] = 1;
+        on(48, 100); for (i = 0; i < 600; i++) { if (i == 400) off(48); block(); for (int v = 0; v < NV_; v++) if (jv[v].e3 != jv[v].e1 || jv[v].st3 != jv[v].st1) same = 0; }
+        CHECK(same, "=ENV-1: the same envelope, step by step"); run_ms(1500);
+        /* its own: the pitch falls back while ENV-1 stays up */
+        SINE3(); jp_p[P_A1] = 0; jp_p[P_S1] = 127; jp_p[P_ENVVCO] = 0; on(48, 100); run_ms(500); FREQ(f0); off(48); run_ms(600);
+        jp_p[P_ENVVCO] = 80; on(48, 100); run_ms(500); FREQ(f1); off(48); run_ms(600); CHECK(f1 > 1.5f * f0, "(ENV-1 held up: %.0f Hz, without %.0f)", f1, f0);
+        jp_p[P_A3] = 1; jp_p[P_D3] = 30; jp_p[P_S3] = 0; jp_p[P_R3] = 100; on(48, 100); run_ms(500); FREQ(f);
+        { jp_voice_t *v = 0; for (i = 0; i < NV_; i++) if (jv[i].gate) v = &jv[i]; CHECK(fabsf(f - f0) < 3.0f && v && v->e1 > 0.99f && v->e3 < 0.01f, "ENV-3's own decay: %.0f Hz, while ENV-1 is up", f); }
+        off(48); run_ms(600);
+        jp_p[P_S3] = 127; on(48, 100); run_ms(500); FREQ(f); CHECK(fabsf(f - f1) < 3.0f, "its sustain (%.0f)", f);
+        jp_p[P_R1] = 0; jp_p[P_R2] = 90; off(48); run_ms(200); { float e1 = 1, e3 = 0; for (i = 0; i < NV_; i++) if (jv[i].st2) { e1 = jv[i].e1; e3 = jv[i].e3; } CHECK(e1 == 0.0f && e3 > 0.3f, "its release (%.2f, ENV-1 %.2f)", e3, e1); } run_ms(3000);
+        SINE3(); jp_p[P_S1] = 127; jp_p[P_A1] = 0; jp_p[P_A3] = 95; jp_p[P_S3] = 127; on(48, 100); run_ms(100); { float e = 1; for (i = 0; i < NV_; i++) if (jv[i].gate) e = jv[i].e3; CHECK(e < 0.5f, "its attack (%.2f after 0.1 s)", e); } off(48); run_ms(600);
+        CHECK(par_time(1) < 0.0012f && jcl[0].a3t > 0, "1 is as good as at once");
+        /* the pulse widths */
+        { float h, h1; PULSE(1); jp_p[P_PWMSRC] = PWM_ENV3; jp_p[P_PW] = 110; jp_p[P_S1] = 127; HIGH(h1); jp_p[P_A3] = 1; jp_p[P_D3] = 20; jp_p[P_S3] = 0; HIGH(h);
+          CHECK(fabsf(h1 - 0.5f) > 0.25f && fabsf(h - 0.5f) < 0.03f, "it moves VCO-1's width (%.2f, following %.2f)", h, h1);
+          PULSE(2); jp_p[P_PWM2] = PW2_ENV; jp_p[P_PW2] = 110; jp_p[P_S1] = 0; jp_p[P_D1] = 10; jp_p[P_A3] = 1; jp_p[P_S3] = 127; HIGH(h); CHECK(fabsf(h - h1) < 0.05f, "and VCO-2's (%.2f)", h); }
+        /* the filter stays ENV-1's: with nothing for ENV-3 to move, its settings are not heard */
+        { double r[2]; for (i = 0; i < 2; i++) { PULSE(1); jp_p[P_CUTOFF] = 40; jp_p[P_ENVMOD] = 100; jp_p[P_D1] = 60; jp_p[P_S1] = 20; if (i) { jp_p[P_A3] = 90; jp_p[P_S3] = 127; } on(48, 100); wav_n = 0; run_ms(400); r[i] = 0; for (size_t k = 0; k < wav_n; k += 2) r[i] += (double)wav[k] * wav[k]; off(48); run_ms(800); }
+          CHECK(r[0] > 0 && fabs(r[0] / r[1] - 1) < 0.08, "the filter has ENV-1 to itself (%.4f)", r[0] / r[1]); }
+        /* ENV KEY and a new attack in SOLO TR, as ENV-1 */
+        { float e[2]; for (i = 0; i < 2; i++) { SINE3(); jp_p[P_ENVKF] = 127; jp_p[P_A3] = 1; jp_p[P_D3] = 80; jp_p[P_S3] = 0; on(i ? 84 : 36, 100); run_ms(150); for (int v = 0; v < NV_; v++) if (jv[v].gate) e[i] = jv[v].e3; off(i ? 84 : 36); run_ms(1500); } CHECK(e[1] < 0.7f * e[0], "ENV KEY shortens it up the keys (%.2f, %.2f)", e[0], e[1]); }
+        for (i = 0; i < 2; i++) { float a = 0, b = 0; SINE3(); jp_p[P_ASSIGN] = i ? AS_SOLO_TR : AS_SOLO; jp_p[P_A3] = 1; jp_p[P_D3] = 70; jp_p[P_S3] = 0; on(48, 100); run_ms(400); for (int v = 0; v < NV_; v++) if (jv[v].gate) a = jv[v].e3; on(50, 100); run_ms(8); for (int v = 0; v < NV_; v++) if (jv[v].gate) b = jv[v].e3; off(50); off(48); run_ms(800);
+          CHECK(a < 0.05f && (i ? b > 0.5f : b < 0.05f), i ? "SOLO TR: a new attack" : "SOLO: it goes on"); }
+        /* the knobs */
+        SINE3(); page = PG_ENV3; jp_p[P_A1] = 30; jp_p[P_D1] = 40; jp_p[P_S1] = 50; jp_p[P_R1] = 60; run_ms(600);
+        { char b[24]; val_text(&PAGES[PG_ENV3].k[0], E(0), b); CHECK(!strcmp(b, "=ENV-1") && E(1) == 40 && E(2) == 50 && E(3) == 60, "while it follows: '%s' and ENV-1's values", b); val_text(&PAGES[PG_ENV1].k[0], 30, b); CHECK(b[0] != '=', "(ENV-1's own page: '%s')", b); }
+        out_ln = 0; edited = 0; TICK(1, 1); CHECK(jp_p[P_A3] == 30 && jp_p[P_D3] == 41 && jp_p[P_S3] == 50 && jp_p[P_R3] == 60 && edited, "DECAY turned: all four from where ENV-1 is (%u %u %u %u)", jp_p[P_A3], jp_p[P_D3], jp_p[P_S3], jp_p[P_R3]);
+        { int sent = 0; for (i = 0; i < (int)out_ln; i++) sent |= (out_log[i][0] == 80 && out_log[i][1] == 30) | (out_log[i][0] == 82 && out_log[i][1] == 50) << 1 | (out_log[i][0] == 83 && out_log[i][1] == 60) << 2 | (i == 3 && out_log[i][0] == 81 && out_log[i][1] == 41) << 3; CHECK(out_ln == 4 && sent == 15, "all four are sent (%u)", out_ln); }
+        CHECK(jp_p[P_A1] == 30 && jp_p[P_D1] == 40, "ENV-1 is left alone");
+        for (i = 0; i < 40; i++) { TICK(0, -1); run_ms(400); } { char b[24]; val_text(&PAGES[PG_ENV3].k[0], E(0), b); CHECK(jp_p[P_A3] == 0 && !strcmp(b, "=ENV-1") && E(1) == 40, "ATTACK all the way down: it follows again"); }
+        SINE3(); jp_p[P_A1] = 30; run_ms(600); TICK(0, 1); CHECK(jp_p[P_A3] == 31 && jp_p[P_D3] == jp_p[P_D1], "ATTACK turned: from ENV-1's (%u)", jp_p[P_A3]);
+        SINE3(); jp_p[P_A1] = 0; run_ms(600); TICK(2, 1); CHECK(jp_p[P_A3] == 1 && jp_p[P_S3] == jp_p[P_S1] + 1, "ENV-1 at once: 1 is the shortest of its own (%u)", jp_p[P_A3]);
+        SINE3(); jp_p[P_A1] = 30; jp_p[P_D1] = 9; run_ms(600); out_ln = 0; TICK(0, -1); CHECK(!jp_p[P_A3] && jp_p[P_D3] == 64 && !out_ln, "ATTACK further down than =ENV-1: nothing");
+        hb_module.midi(0xB0, 81, 99); CHECK(jp_p[P_D3] == 99 && !jp_p[P_A3], "a CC sets only what it names");
+        /* taking over in the middle of a note */
+        SINE3(); jp_p[P_S1] = 80; page = PG_ENV3; on(48, 100); run_ms(900); { float a = 0, b = 0; for (i = 0; i < NV_; i++) if (jv[i].gate) a = jv[i].e3; TICK(3, 1); block(); for (i = 0; i < NV_; i++) if (jv[i].gate) b = jv[i].e3; CHECK(a > 0.5f && fabsf(a - b) < 0.002f, "taking over is not heard (%.4f, %.4f)", a, b); } off(48); run_ms(600);
+        /* the page */
+        bad_text = 0; hb_module.draw(1); CHECK(!bad_text, "the page draws within the font");
+        page = PG_LFO; { static const uint8_t WAY[4] = {PG_ENV1, PG_ENV2, PG_ENV3, PG_ENV1}; int ok = 1; for (i = 0; i < 4; i++) { hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_ENV, 0); if (page != WAY[i]) ok = 0; } CHECK(ok, "ENV: ENV-1, ENV-2, ENV-3"); }
+        page = PG_ENV3; hb_module.draw(1); CHECK(ledstate[HB_BTN_ENV] == 1, "ENV is lit on it");
+        printf("%s\n", fails ? "ENV-3 TESTS FAILED" : "all ENV-3 tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "flanger")) {   /* FLANGER and PHASER: first by themselves, fed with known signals, then in the synth */
+        int fails = 0, i, m;
+        enum { BN = 256 };
+        static float a[2][BN], in[BN]; uint32_t rs = 1; float ph = 0;
+        #define FLSET(m_, r_, d_, f_) do { jp_p[P_FLMODE] = (m_); jp_p[P_FLRATE] = (r_); jp_p[P_FLDEPTH] = (d_); jp_p[P_FLFB] = (f_); } while (0)
+        #define FLOFF() do { FLSET(0, 44, 90, 96); for (int b_ = 0; b_ < 20; b_++) { memset(a, 0, sizeof a); flanger(a[0], a[1], BN); } } while (0)
+        #define NOISE() do { for (int k_ = 0; k_ < BN; k_++) { rs = rs * 1664525u + 1013904223u; in[k_] = (float)(int32_t)rs / 2147483648.0f * 0.5f; } } while (0)
+        #define SINE(f_) do { for (int k_ = 0; k_ < BN; k_++) { in[k_] = 0.5f * sinf(6.2831853f * ph); ph += (float)(f_) / 44100.0f; if (ph >= 1) ph -= 1; } } while (0)
+        #define RUN() do { memcpy(a[0], in, sizeof in); memcpy(a[1], in, sizeof in); flanger(a[0], a[1], BN); } while (0)
+        /* OFF, before and after: what goes in comes out */
+        NOISE(); RUN(); CHECK(!memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "OFF: bit for bit");
+        for (m = 1; m < 3; m++) {
+            const char *N = N_FL[m]; float g[2];
+            FLSET(m, 60, 100, 110); for (i = 0; i < 100; i++) { NOISE(); RUN(); } CHECK(memcmp(a[0], in, sizeof in) && memcmp(a[0], a[1], sizeof in), "%s: heard, and in stereo from one side's sound", N);
+            FLSET(0, 60, 100, 110); for (i = 0; i < 6; i++) { NOISE(); RUN(); } CHECK(!fl_on && !memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "%s: turned off, bit for bit again", N);
+            /* standing still, without feedback: a notch where it should be, and none beside it */
+            for (i = 0; i < 2; i++) { double e = 0, e0 = 0; float f = m == 1 ? 0.5f * 44100.0f / (0.00035f * 44100.0f * powf(2, 2.16f)) : 700.0f; FLOFF(); FLSET(m, 0, 0, 64); f *= i ? 2.0f : 1.0f; if (m == 2 && i) f = 700.0f * 1.73f;
+                for (int b = 0; b < 200; b++) { SINE(f); RUN(); if (b > 60) for (int k = 0; k < BN; k++) { e += a[0][k] * a[0][k]; e0 += in[k] * in[k]; } } g[i] = (float)(10 * log10(e / e0)); }
+            CHECK(g[0] < -25.0f && g[1] > 1.0f && g[1] < 3.5f, "%s: %.0f dB in the notch, %+.1f dB beside it", N, g[0], g[1]);
+            /* the sweep keeps the time RATE says */
+            for (i = 0; i < 2; i++) { float lo = 1e9f, hi = -1e9f, was = 0; int up = 0, n = 0; FLOFF(); FLSET(m, i ? 127 : 64, 127, 64); for (int b = 0; b < 172 * 12; b++) { NOISE(); RUN(); if (fl_c[0] < lo) lo = fl_c[0]; if (fl_c[0] > hi) hi = fl_c[0]; if (b && (fl_c[0] > was) != up) { up = !up; n++; } was = fl_c[0]; }
+                float hz = (float)n / 2 / 12, want = 0.03f * powf(2, (i ? 127 : 64) * 8.06f / 127); CHECK(fabsf(hz - want) < 0.13f + want * 0.03f && (m == 1 ? lo > 14 && lo < 18 && hi > 270 && hi < 312 : lo > -0.98f && lo < -0.95f && hi > -0.70f && hi < -0.60f), "%s: RATE %d is %.2f Hz (%.2f), from %.2f to %.2f", N, i ? 127 : 64, hz, want, lo, hi); }
+            /* every corner: no howl, no DC, about as loud as without, and quiet soon after */
+            { float worst = 0, dc = 0, lo = 9, hi = 0, tail = 0; int tiny = 0;
+              for (int c = 0; c < 12; c++) { double e = 0, e0 = 0, s = 0; int n = 0; FLOFF(); FLSET(m, c & 1 ? 127 : 0, c & 2 ? 127 : 0, c / 4 == 0 ? 0 : c / 4 == 1 ? 64 : 127);
+                  for (int b = 0; b < 350; b++) { NOISE(); RUN(); for (int k = 0; k < BN; k++) for (int q = 0; q < 2; q++) { float v = a[q][k]; if (fabsf(v) > worst) worst = fabsf(v); e += v * v; e0 += in[k] * in[k]; s += v; n++; } }
+                  dc = fmaxf(dc, (float)fabs(s / n)); lo = fminf(lo, (float)sqrt(e / e0)); hi = fmaxf(hi, (float)sqrt(e / e0));
+                  memset(in, 0, sizeof in); for (int b = 0; b < 1000; b++) { RUN(); if (b == 170) for (int k = 0; k < BN; k++) if (fabsf(a[0][k]) > tail) tail = fabsf(a[0][k]); }
+                  for (int q = 0; q < 2; q++) { for (int k = 0; k < (int)FL_N; k++) if (m == 1 && fpclassify(fl_line[q][k]) == FP_SUBNORMAL) tiny++; for (int k = 0; k < 6; k++) if (fpclassify(fl_ap[q][k]) == FP_SUBNORMAL) tiny++; } }
+              CHECK(worst < 3.0f && dc < 0.01f, "%s, every corner: no howl (at most %.2f for 0.50 in), no DC (%.4f)", N, worst, dc); CHECK(lo > 0.75f && hi < 1.35f, "%s: %.2f to %.2f times as loud as without", N, lo, hi);
+              CHECK(tail < 1e-5f && !tiny, "%s: quiet a second after (%.1e), no numbers too small to be numbers", N, tail); }
+        }
+        /* a knob turned to its middle or its end gets there: not nearer and nearer for ever, in numbers too small to be numbers */
+        for (m = 1; m < 3; m++) { FLOFF(); FLSET(m, 44, 90, 127); for (i = 0; i < 20; i++) { NOISE(); RUN(); } FLSET(m, 44, 0, 64); for (i = 0; i < 1500; i++) { NOISE(); RUN(); } CHECK(fl_fb == 0.0f && fl_dep == 0.0f, "%s: F.BACK 0 and DEPTH 0 are 0 (%g, %g)", N_FL[m], fl_fb, fl_dep); }
+        /* turned on, changed and turned off in the middle of a note: no step in the wave larger than it has by itself */
+        { static const uint8_t SEQ_[6] = {1, 0, 2, 1, 2, 0}; float steady = 0, change = 0, was = 0; int b = 0; FLOFF(); jp_p[P_FLRATE] = 30; jp_p[P_FLFB] = 120;
+          for (i = 0; i < 6; i++) { jp_p[P_FLMODE] = SEQ_[i]; for (int q = 0; q < 170; q++, b++) { SINE(200); RUN(); for (int k = 0; k < BN; k++) { float d = fabsf(a[0][k] - was); was = a[0][k]; if (b < 2) continue; if (q < 12) { if (d > change) change = d; } else if (d > steady) steady = d; } } }
+          CHECK(change < 1.3f * steady, "a change of MODE does not click (steps of %.3f, by itself %.3f)", change, steady); }
+        /* in the synth */
+        FLOFF(); patch_load(4); jp_p[P_REVSEND] = jp_p[P_DLYSEND] = 0; jp_p[P_CHMODE] = 0; on(48, 100); on(55, 100); run_ms(600);
+        for (m = 0; m < 3; m++) { double e = 0; jp_p[P_FLMODE] = (uint8_t)m; run_ms(300); wav_n = 0; run_ms(2000); for (size_t k = 0; k < wav_n; k++) e += (double)wav[k] * wav[k]; ph = m ? ph : (float)sqrt(e); CHECK(!m || (sqrt(e) > 0.6 * ph && sqrt(e) < 1.6 * ph), "%s in a sound: %.2f times as loud", N_FL[m], sqrt(e) / ph); }
+        off(48); off(55); jp_p[P_FLMODE] = 0; run_ms(1500);
+        { static const uint8_t V[4] = {0, 44, 90, 96}; int ok = 1; patch_load(4); for (i = 0; i < 4; i++) if (jp_p[P_FLMODE + i] != V[i]) ok = 0; CHECK(ok, "a sound from before 1.1: OFF, and something to hear once it is on"); }
+        page = PG_FLANGER; { char b[24]; val_text(&PAGES[page].k[3], 64, b); CHECK(!strcmp(b, "0"), "FEEDBACK is 0 in its middle ('%s')", b); }
+        bad_text = 0; for (m = 0; m < 3; m++) { jp_p[P_FLMODE] = (uint8_t)m; hb_module.draw(1); } CHECK(!bad_text, "the page draws within the font");
+        for (i = 0; i < 4; i++) for (int j = 0; j < 3; j++) { char b[24]; val_text(&PAGES[PG_FLANGER].k[i], (uint8_t)j, b); if (f_text_w(0, b) > 58 || f_text_w(0, PAGES[PG_FLANGER].k[i].label) > 58) CHECK(0, "'%s' or '%s' is wider than its place", b, PAGES[PG_FLANGER].k[i].label); }
+        page = PG_VCO1; { static const uint8_t WAY[6] = {PG_CHORUS, PG_FLANGER, PG_DELAY, PG_REVERB, PG_LOWCOMP, PG_CHORUS}; int ok = 1; for (i = 0; i < 6; i++) { hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); if (page != WAY[i]) ok = 0; } CHECK(ok, "FX: CHORUS, FLANGER, DELAY, REVERB, LOW COMP"); }
+        page = PG_FLANGER; hb_module.draw(1); CHECK(ledstate[HB_BTN_FX] == 1, "FX is lit on it");
+        printf("%s\n", fails ? "FLANGER TESTS FAILED" : "all flanger tests ok");
+        return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "revdemo")) {   /* revdemo OUT: a phrase and a chord dry, then ROOM, HALL, PLATE */
         static const uint8_t T[4] = {RV_OFF, RV_ROOM, RV_HALL, RV_PLATE};
         static const int PH[8] = {60, 63, 67, 70, 72, 70, 67, 63};
@@ -238,6 +497,7 @@ int main(int argc, char **argv)
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
         CHECK(page == PG_CHORUS, "FX: CHORUS");
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
+        CHECK(page == PG_FLANGER, "FX again: FLANGER"); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
         CHECK(page == PG_DELAY, "FX again: DELAY");
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0);
         CHECK(page == PG_REVERB, "FX again: REVERB");
@@ -514,7 +774,7 @@ int main(int argc, char **argv)
             jp_g[G_DLYFB] = 60; run_ms(3000);
         }
         hb_module.midi(0xB0, 94, 127); CHECK(jp_p[P_DLYSEND] == 127, "CC 94: the amount");
-        page = PG_CHORUS; hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); CHECK(page == PG_DELAY, "FX after CHORUS: DELAY");
+        page = PG_CHORUS; hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); CHECK(page == PG_DELAY, "FX after CHORUS and FLANGER: DELAY");
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_FX, 0); CHECK(page == PG_REVERB, "then REVERB");
         jp_ext = 1; dl_bpm = 0.0f; jp_ext_bpm = 100.0f; jp_g[G_DLYTIME] = 7; CHECK(dl_time() == 13230, "a MIDI clock's tempo"); jp_ext = 0;
         {   /* a clock as it comes from a synth, a tick late by up to 1, 3 and 5 blocks (6, 17, 29 ms: a cable, USB, Bluetooth): the echoes keep their time; then another tempo */
@@ -560,16 +820,16 @@ int main(int argc, char **argv)
             fbank_len[0] = fbank_len[1] = -1;
         }
         {   /* a bank of this version saved before ITALO BASS was corrected: the corrected one; an edited one stays */
-            static struct { uint32_t magic; jp_patch_t p[128]; } b; static const uint8_t IT[NP] = {1,2,0,0,1,1,65,0,0,0,1,0,110,110,0,127,58,50,0,70,0,0,80,50,0,50,0,36,0,60,70,30,64,0,0,0,0,80,64,70,40,0,0,50,1,0,2,50,0,0};
+            static struct { uint32_t magic; jp_patch_t p[128]; } b; static const uint8_t IT[NS] = {1,2,0,0,1,1,65,0,0,0,1,0,110,110,0,127,58,50,0,70,0,0,80,50,0,50,0,36,0,60,70,30,64,0,0,0,0,80,64,70,40,0,0,50,1,0,2,50,0,0};
             hb_module.init(&HOST); b.magic = LIB_MAGIC; for (int i = 0; i < 128; i++) b.p[i] = lib[i];
-            memcpy(b.p[77].p, IT, NP); memcpy(b.p[57].p, FACTORY[57].p, NP); b.p[57].p[P_CUTOFF] = 9;
+            memcpy(b.p[77].p, IT, NS); memcpy(b.p[57].p, FACTORY[57].p, NS); b.p[57].p[P_CUTOFF] = 9;
             memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
             CHECK(!memcmp(&lib[77], &FACTORY[77], sizeof(jp_patch_t)) && lib[77].p[P_D1] != IT[P_D1] && lib[57].p[P_CUTOFF] == 9, "a saved ITALO BASS: corrected; an edited lead: kept");
             {   /* one saved before the VELOCITY was raised follows, with its own reverb; an edited one stays */
-                static const uint8_t ES[NP] = {1, 3, 0, 0, 1, 7, 64, 1, 0, 0, 1, 0, 59, 102, 13, 113, 103, 84, 0, 24, 2, 0, 64, 0, 0, 107, 0, 90, 13, 90, 112, 84, 64, 0, 0, 0, 0, 80, 64, 70, 30, 0, 0, 50, 0, 0, 2, 50, 77, 5};
+                static const uint8_t ES[NS] = {1, 3, 0, 0, 1, 7, 64, 1, 0, 0, 1, 0, 59, 102, 13, 113, 103, 84, 0, 24, 2, 0, 64, 0, 0, 107, 0, 90, 13, 90, 112, 84, 64, 0, 0, 0, 0, 80, 64, 70, 30, 0, 0, 50, 0, 0, 2, 50, 77, 5};
                 hb_module.init(&HOST); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
-                memcpy(b.p[0].p, ES, NP); memcpy(b.p[1].p, ES, NP); memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
-                CHECK(lib[0].p[P_VCAVEL] == FACTORY[0].p[P_VCAVEL] && lib[0].p[P_VCAVEL] != 30 && lib[0].p[P_REVSEND] == 77 && lib[0].p[P_DLYSEND] == 5 && !memcmp(lib[1].p, ES, NP), "a saved NEG SYNC gets the new velocity and keeps its reverb; an edited sound: kept");
+                memcpy(b.p[0].p, ES, NS); memcpy(b.p[1].p, ES, NS); memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
+                CHECK(lib[0].p[P_VCAVEL] == FACTORY[0].p[P_VCAVEL] && lib[0].p[P_VCAVEL] != 30 && lib[0].p[P_REVSEND] == 77 && lib[0].p[P_DLYSEND] == 5 && !memcmp(lib[1].p, ES, NS), "a saved NEG SYNC gets the new velocity and keeps its reverb; an edited sound: kept");
             }
             {   /* 1.0's UNISON sounds, saved untouched: the new level, their own delay; an edited one stays */
                 hb_module.init(&HOST); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
@@ -692,23 +952,31 @@ int main(int argc, char **argv)
         int fails = 0;
         #define EDCC(v) hb_module.midi(0xB0, 119, (uint32_t)(v))
         #define EDNAME(s, end) do { EDCC(0); for (const char *c_ = (s); *c_; c_++) EDCC(*c_); EDCC(end); } while (0)
-        #define EDVALS(P) do { for (uint32_t i_ = 0; i_ < NP; i_++) hb_module.midi(0xB0, P_CC[i_], (uint32_t)(P)[i_] * 127u / knob_of(i_)->max); } while (0)
+        #define EDVALS(P) do { for (uint32_t i_ = 0; i_ < NS; i_++)   /* (as an editor page from before 1.1: 50 values) */ \
+            hb_module.midi(0xB0, P_CC[i_], (uint32_t)(P)[i_] * 127u / knob_of(i_)->max); } while (0)
         uint8_t v[NP];
         run_ms(100); patch_load(48); out_ln = 0;
         for (int i = 0; i < 100; i++) { run_ms(18); hb_module.draw(0); }
         CHECK(out_ln == 0, "no editor there: nothing is sent (%u)", out_ln);
         for (uint32_t i = 0; i < JP_FACTORY; i += 7) {
             patch_load(2); EDVALS(FACTORY[i].p); EDNAME(FACTORY[i].name, 1);
-            if (cur != i || edited || ed_named || memcmp((const void *)jp_p, FACTORY[i].p, NP)) CHECK(0, "factory %u from the editor -> slot %u", i, cur);
+            if (cur != i || edited || ed_named || memcmp((const void *)jp_p, FACTORY[i].p, NS) || memcmp((const void *)&jp_p[NS], NEW0, NX)) CHECK(0, "factory %u from the editor -> slot %u", i, cur);
         }
         CHECK(1, "a factory sound from the editor: its own slot is chosen");
         patch_load(48); memcpy(v, (const void *)jp_p, NP); v[P_CUTOFF] ^= 5; EDVALS(v); EDNAME("My Own 1", 1);
         CHECK(!strcmp(name_now(), "MY OWN 1") && ed_new && edited && cur == 48, "a sound of its own: '%s'", name_now());
+        jp_p[P_PWM2] = 2; jp_p[P_PW2] = 99; EDVALS(v); EDNAME("My Own 1", 1);
+        CHECK(!memcmp((const void *)&jp_p[NS], NEW0, NX), "an editor page from before 1.1 sends 50 values: the rest is not the last sound's");
+        EDVALS(v); hb_module.midi(0xB0, 3, 55); hb_module.midi(0xB0, 9, 127); EDNAME("My Own 1", 1);
+        CHECK(jp_p[P_PW2] == 55 && jp_p[P_PWM2] == 3, "one that sends them: they stay");
+        out_ln = 0; EDCC(4); hb_module.draw(0); hb_module.draw(0); CHECK(out_ln == 1 && out_log[0][0] == 119 && out_log[0][1] == 6, "asked if it is 1.1: one yes");
+        EDNAME("My Own 1", 5); CHECK(jp_p[P_PW2] == 55, "and a new name takes nothing away");
+        EDVALS(v); EDNAME("My Own 1", 1);
         bad_text = 0; hb_module.draw(1); CHECK(!bad_text, "and it draws");
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
         CHECK(save_to == JP_FACTORY, "SAVE starts at the first free slot (%u)", save_to + 1u);
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
-        CHECK(cur == JP_FACTORY && !strcmp(lib[cur].name, "MY OWN 1") && !memcmp(lib[cur].p, v, NP) && !ed_named && !edited, "saved there with its name");
+        CHECK(cur == JP_FACTORY && !strcmp(lib[cur].name, "MY OWN 1") && !memcmp(lib[cur].p, v, NS) && !ed_named && !edited, "saved there with its name");
         CHECK(!memcmp(&lib[48], &FACTORY[48], sizeof lib[48]), "slot 49 is as it was");
         patch_load(3); v[P_RES] ^= 3; EDVALS(v); EDNAME("MY OWN 1", 1); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
         CHECK(save_to == JP_FACTORY, "changed and sent again: back to its slot (%u)", save_to + 1u);
@@ -726,7 +994,7 @@ int main(int argc, char **argv)
             EDCC(3); out_ln = 0; hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); run_ms(400);
             for (int i = 0; i < 10; i++) { uint32_t b = out_ln; run_ms(18); hb_module.draw(0); if (out_ln - b > 9u) ok = 0; }
             if (out_log[0][0] != 119 || out_log[0][1] != 2 || out_log[out_ln - 1][1] != 1) ok = 0;
-            for (uint32_t i = 1; i <= NP; i++) if (out_log[i][0] != P_CC[i - 1] || (out_log[i][1] * knob_of(i - 1)->max * 2u + 127u) / 254u != lib[cur].p[i - 1]) ok = 0;
+            for (uint32_t i = 1; i <= NP; i++) if (out_log[i][0] != P_CC[i - 1] || (out_log[i][1] * knob_of(i - 1)->max * 2u + 127u) / 254u != slot_val(cur, i - 1)) ok = 0;
             for (uint32_t i = NP + 2; i < out_ln - 1 && n < 12; i++) nm[n++] = (char)out_log[i][1];
             if (!ok || strncmp(nm, lib[cur].name, 12)) CHECK(0, "slot %u to the editor: '%s'", cur + 1u, nm);
         }
@@ -829,6 +1097,7 @@ int main(int argc, char **argv)
         jp_g[G_VOICES] = nv > 12 ? VO_16 : nv > 8 ? VO_12 : VO_8;
         if (argc > 4) jp_g[G_REVTYPE] = (uint8_t)atoi(argv[4]);   /* bench [voices] [reverb type] */
         jp_p[P_DLYSEND] = argc > 5 ? (uint8_t)atoi(argv[5]) : 0;    /* [delay amount] */
+        if (argc > 6) jp_p[P_FLMODE] = (uint8_t)atoi(argv[6]);      /* [1 flanger, 2 phaser] */
         for (int i = 0; i < nv; i++) on(40 + i * 3, 100);
         run_ms(200);
         clock_t t = clock();

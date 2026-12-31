@@ -171,7 +171,7 @@ class Uranus extends AudioWorkletProcessor {
       let send = false, tr = [];
       if (s !== this.leds) { this.leds = s; m.leds = l.slice(); send = true; }
       if (x.jp_dirty()) { const b = this.spare.pop() || new ArrayBuffer(115200); new Uint8Array(b).set(new Uint8Array(x.memory.buffer, x.jp_fb(), 115200)); m.fb = b; tr = [b]; send = true; }
-      if (this.saves !== x.jp_saves()) { this.saves = x.jp_saves(); m.store = [0, 1, 2].map(w => new Uint8Array(x.memory.buffer, x.jp_store(w), x.jp_store_n(w)).slice()); m.names = names(x); send = true; }
+      if (this.saves !== x.jp_saves()) { this.saves = x.jp_saves(); m.store = [0, 1, 2, 3, 4].map(w => new Uint8Array(x.memory.buffer, x.jp_store(w), x.jp_store_n(w)).slice()); m.names = names(x); send = true; }
       if (send) this.port.postMessage(m, tr);
     }
     return true;
@@ -202,7 +202,7 @@ registerProcessor("uranus", Uranus);
   /* what the FM-1 keeps in flash, kept in this browser */
   const KEY = w => "uranus16." + w;
   const enc = u => { let s = ""; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
-  const kept = () => [0, 1, 2].map(w => { try { const v = localStorage.getItem(KEY(w)); return v ? Uint8Array.from(atob(v), c => c.charCodeAt(0)) : null; } catch (e) { return null; } });
+  const kept = () => [0, 1, 2, 3, 4].map(w => { try { const v = localStorage.getItem(KEY(w)); return v ? Uint8Array.from(atob(v), c => c.charCodeAt(0)) : null; } catch (e) { return null; } });
   const keep = st => st.forEach((u, w) => { if (u.length) try { localStorage.setItem(KEY(w), enc(u)); } catch (e) { /* private window: not kept */ } });
 
   /* screen and lights */
@@ -247,7 +247,7 @@ registerProcessor("uranus", Uranus);
     x.jp_draw(0);
     if (x.jp_dirty()) paint(x.memory.buffer, x.jp_fb());
     lights(new Uint8Array(x.memory.buffer, x.jp_leds(), 64)); show(x.jp_cur()); demoShown(x.jp_demo_on());
-    if (saves !== x.jp_saves()) { saves = x.jp_saves(); keep([0, 1, 2].map(w => new Uint8Array(x.memory.buffer, x.jp_store(w), x.jp_store_n(w)))); names = namesOf(x); list(); }
+    if (saves !== x.jp_saves()) { saves = x.jp_saves(); keep([0, 1, 2, 3, 4].map(w => new Uint8Array(x.memory.buffer, x.jp_store(w), x.jp_store_n(w)))); names = namesOf(x); list(); }
     requestAnimationFrame(frame);
   }
 
@@ -342,7 +342,7 @@ registerProcessor("uranus", Uranus);
       a.onstatechange = hook; hook();
     } catch (e) { say("This browser doesn't allow MIDI here. The keys and the computer keyboard still work."); }
   });
-  $("reset").addEventListener("click", () => { [0, 1, 2].forEach(w => { try { localStorage.removeItem(KEY(w)); } catch (e) { /* nothing kept */ } }); say("Cleared. Reload the page for the factory sounds."); });
+  $("reset").addEventListener("click", () => { [0, 1, 2, 3, 4].forEach(w => { try { localStorage.removeItem(KEY(w)); } catch (e) { /* nothing kept */ } }); say("Cleared. Reload the page for the factory sounds."); });
 
   WebAssembly.instantiate(bytes, {}).then(r => {
     x = r.instance.exports;

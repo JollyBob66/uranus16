@@ -6,7 +6,10 @@
 #include <math.h>
 #include <time.h>
 #define JP_BATT_FAKE
-#include "../modules/uranus88/uranus88.c"
+#ifndef JP_MODULE                               /* tests/same.c is built with 1.0.3's as well */
+#define JP_MODULE "../modules/uranus88/uranus88.c"
+#endif
+#include JP_MODULE
 #include "old80.h"
 
 typedef struct { uint8_t h, pad, first, last; const uint8_t *adv, *bw; const uint16_t *off; const uint8_t *data; } felucca_font_t;
@@ -95,8 +98,20 @@ static uint8_t fbank[4][HB_BANK_MAX];
 static int32_t fbank_len[4] = {-1, -1, -1, -1}, fbank_writes[4];
 static int f_bank_load(void *p, uint32_t n)
 { if (fbank_len[0] != (int32_t)n) return -1; memcpy(p, fbank[0], n); return 0; }
-static int f_bank_save(const void *p, uint32_t n)
-{ if (n > HB_BANK_MAX) return -1; memcpy(fbank[0], p, n); fbank_len[0] = (int32_t)n; fbank_writes[0]++; return 0; }
+static int32_t fbank_room = 99, fbank_cut = -1; /* places left for new banks; the power goes at this write (counted down), in its middle: +1000 */
+static int bank_in(uint32_t i, const void *p, uint32_t n)
+{
+    if (i > 3 || n > HB_BANK_MAX) return -1;
+    if (fbank_len[i] == (int32_t)n && !memcmp(fbank[i], p, n)) return 0;    /* as fm1-dock: the same bytes are not written */
+    if (fbank_cut == 0 || fbank_cut == 1000) { if (fbank_cut) fbank_len[i] = -1; fbank_cut = -2; }   /* (its middle: the bank is erased and has no header yet) */
+    if (fbank_cut == -2) return -1;             /* off: nothing more is written */
+    if (fbank_cut > 0) fbank_cut--;
+    if (fbank_len[i] < 0) { if (fbank_room <= 0) return -1; fbank_room--; }
+    memcpy(fbank[i], p, n); fbank_len[i] = (int32_t)n; fbank_writes[i]++;
+    return 0;
+}
+static uint32_t f_bank_free(void) { return (uint32_t)fbank_room; }
+static int f_bank_save(const void *p, uint32_t n) { return bank_in(0, p, n); }
 static int f_bank_load_n(uint32_t i, void *p, uint32_t n)
 {
     if (i < 1 || i > 3 || fbank_len[i] < 0) return -1;
@@ -105,8 +120,7 @@ static int f_bank_load_n(uint32_t i, void *p, uint32_t n)
     memcpy(p, fbank[i], n);
     return (int)n;
 }
-static int f_bank_save_n(uint32_t i, const void *p, uint32_t n)
-{ if (i < 1 || i > 3 || n > HB_BANK_MAX) return -1; memcpy(fbank[i], p, n); fbank_len[i] = (int32_t)n; fbank_writes[i]++; return 0; }
+static int f_bank_save_n(uint32_t i, const void *p, uint32_t n) { return i ? bank_in(i, p, n) : -1; }
 static int f_c1_run(void (*fn)(uint32_t), uint32_t arg) { if (!c1_mode) return 0; fn(arg); return 1; }
 static int f_c1_wait(void) { return 0; }
 
@@ -116,7 +130,7 @@ static hb_host_t HOST = {
     .cv_pixel = cv_pset, .cv_text = f_cv_text, .cv_blit = f_cv_blit, .led = f_led, .rand = f_rand, .load = f_load,
     .save = f_save, .midi_send = f_midi_send, .master = f_master, .text_w = f_text_w, .bank_load = f_bank_load,
     .bank_save = f_bank_save, .c1_run = f_c1_run, .c1_wait = f_c1_wait,
-    .bank_load_n = f_bank_load_n, .bank_save_n = f_bank_save_n,
+    .bank_load_n = f_bank_load_n, .bank_save_n = f_bank_save_n, .bank_free = f_bank_free,
 };
 
 /* ---- audio out */

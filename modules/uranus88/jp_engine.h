@@ -40,6 +40,12 @@ static inline float jp_exp2(float x)            /* 2^x, ~1e-5 relative, x in -60
     return r.f;
 }
 
+static inline float jp_sqrt1(float a)          /* sqrt(a) for 0.1..1 (Newton) */
+{
+    float s = 0.5f + 0.5f * a;
+    s = 0.5f * (s + a / s); s = 0.5f * (s + a / s);
+    return 0.5f * (s + a / s);
+}
 static inline float jp_tan(float x)             /* tan(x) for 0..1.35 (Pade [3/2]) */
 {
     float x2 = x * x;
@@ -92,7 +98,7 @@ typedef struct {
     uint8_t nev;
     jp_vev_t ev[6];
     /* the voice */
-    uint8_t note, gate, st1, st2, layer, llayer;   /* its layer, as playing and as assigned */
+    uint8_t note, gate, st1, st2, st3, layer, llayer;   /* its layer, as playing and as assigned */
     float krnd;                                 /* LFO KEY: this note's random value */
     uint8_t clean;                              /* its phases and filter were set for a clean start: take them up */
     uint8_t lkey;                               /* the key that started it (DUO, CHORD, the subs: not its note) */
@@ -101,20 +107,20 @@ typedef struct {
     float p1, p2, o2;
     uint32_t nz;
     float s1, s2, s3, s4, hpz;
-    float e1, e2, amp, fade;
+    float e1, e2, e3, amp, fade;
     float drift, dvel, cutoff_off, det_off, pan_l, pan_r;
 } jp_voice_t;
 
 /* what the render derives from the patch once per block (shared by both cores, read only while they run) */
 typedef struct {
     float tune, bend, wheel;
-    float lfo_vco, env_vco, xmod, pw, pwm_lfo, pwm_env, pwm_man;
-    uint8_t w1, w2, dest, sync, slope, vcfenv, nv, uni, keyr;   /* uni: UNISON; keyr: the LFO is KEY */
+    float lfo_vco, env_vco, xmod, pwm_lfo, pwm_env, pwm_man, pw2_lfo, pw2_env, pw2_man;
+    uint8_t w1, w2, dest, sync, slope, vcfenv, nv, uni, keyr, env3;   /* uni: UNISON; keyr: the LFO is KEY; env3: ENV-3 has its own values */
     float r1, r2, fine;
     float m1, m2, hp_k, level;
     float cut, res_k, comp, envmod, vcflfo, keyflw, vcfvel;
-    float a1t, d1t, s1, r1t, a2t, d2t, s2, r2t, envkf;
-    float ka1, kd1, kr1, ka2, kd2, kr2;         /* the envelopes' coefficients (no key follow), once per block */
+    float a1t, d1t, s1, r1t, a2t, d2t, s2, r2t, a3t, d3t, s3, r3t, envkf;
+    float ka1, kd1, kr1, ka2, kd2, kr2, ka3, kd3, kr3;         /* the envelopes' coefficients (no key follow), once per block */
     float trem, vcavel, glide_k, analog, delay_k, spread;
     float lfo[JP_MAXSB + 1];                    /* the LFO at each control step */
     float vib[JP_MAXSB + 1];                    /* aftertouch's vibrato (semitones) at each control step */
@@ -150,6 +156,7 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
             v->gate = 0;
             if (v->st1) v->st1 = 4;
             if (v->st2) v->st2 = 4;
+            if (v->st3) v->st3 = 4;
         }
         return;
     }
@@ -164,7 +171,7 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
         v->note = e->note;
         if (e->type == EV_TRIG) {               /* (UNI TR, SOLO TR: with an attack of its own) */
             v->vel = (float)e->vel * (1.0f / 127.0f);
-            v->st1 = v->st2 = 1;
+            v->st1 = v->st2 = v->st3 = 1;
             v->fade = c->delay_k < 1.0f ? 0.0f : 1.0f;
         }
         return;
@@ -173,7 +180,7 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
     v->note = e->note;
     v->gate = 1;
     v->vel = (float)e->vel * (1.0f / 127.0f);
-    v->st1 = v->st2 = 1;                        /* from the level they are at, as an analog envelope */
+    v->st1 = v->st2 = v->st3 = 1;               /* from the level they are at, as an analog envelope */
     if (c->delay_k < 1.0f) v->fade = 0.0f; else v->fade = 1.0f;
     if (v->e2 < 0.001f) {                       /* a fresh start: the oscillators where an analog voice might be */
         v->p1 = (float)(jp_rand() >> 9) * (1.0f / 8388608.0f);
@@ -206,7 +213,7 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
     const jp_ctl_t *c = &jcl[v->layer];
 
     for (sb = 0; sb < nsb; sb++) {
-        float lfo, kf, a1, d1, r1, a2, d2, r2, semi, n1, n2, inc1, inc2, pw, oct, fc, g, G, b, G2, G3, G4;
+        float lfo, kf, a1, d1, r1, a2, d2, r2, a3, d3, r3, semi, n1, n2, inc1, inc2, pw, pw2, oct, fc, g, G, b, G2, G3, G4;
         float k, inv, amp_to, damp, comp, tmp;
         uint32_t i;
         while (ei < v->nev && v->ev[ei].sb <= sb)
@@ -224,8 +231,11 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
             kf = jp_exp2(-c->envkf * ((float)v->note - 60.0f) * (1.0f / 24.0f));
             a1 = env_k(c->a1t * kf, 1.466f); d1 = env_k(c->d1t * kf, 4.6f); r1 = env_k(c->r1t * kf, 4.6f);
             a2 = env_k(c->a2t * kf, 1.466f); d2 = env_k(c->d2t * kf, 4.6f); r2 = env_k(c->r2t * kf, 4.6f);
+            if (c->env3) { a3 = env_k(c->a3t * kf, 1.466f); d3 = env_k(c->d3t * kf, 4.6f); r3 = env_k(c->r3t * kf, 4.6f); }
+            else a3 = d3 = r3 = 0.0f;
         } else {
             a1 = c->ka1; d1 = c->kd1; r1 = c->kr1; a2 = c->ka2; d2 = c->kd2; r2 = c->kr2;
+            a3 = c->ka3; d3 = c->kd3; r3 = c->kr3;
         }
         if (v->st1 == 1) { v->e1 += (1.3f - v->e1) * a1; if (v->e1 >= 1.0f) { v->e1 = 1.0f; v->st1 = 2; } }
         else if (v->st1 == 2) { v->e1 += (c->s1 - v->e1) * d1; }
@@ -233,6 +243,10 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
         if (v->st2 == 1) { v->e2 += (1.3f - v->e2) * a2; if (v->e2 >= 1.0f) { v->e2 = 1.0f; v->st2 = 2; } }
         else if (v->st2 == 2) { v->e2 += (c->s2 - v->e2) * d2; }
         else if (v->st2 == 4) { v->e2 -= v->e2 * r2; if (v->e2 < 0.0003f) { v->e2 = 0.0f; v->st2 = 0; } }
+        if (!c->env3) { v->e3 = v->e1; v->st3 = v->st1; }       /* =ENV-1 */
+        else if (v->st3 == 1) { v->e3 += (1.3f - v->e3) * a3; if (v->e3 >= 1.0f) { v->e3 = 1.0f; v->st3 = 2; } }
+        else if (v->st3 == 2) { v->e3 += (c->s3 - v->e3) * d3; }
+        else if (v->st3 == 4) { v->e3 -= v->e3 * r3; if (v->e3 < 0.0003f) { v->e3 = 0.0f; v->st3 = 0; } }
 
         /* LFO delay, glide, drift */
         if (v->fade < 1.0f) { v->fade += c->delay_k; if (v->fade > 1.0f) v->fade = 1.0f; }
@@ -243,16 +257,19 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
 
         /* pitch */
         semi = v->pitch + c->tune + c->bend + v->uni + v->drift * c->analog * 0.03f + c->vib[sb];
-        tmp = lfo * v->fade * c->lfo_vco + c->lfo[sb] * c->wheel + v->e1 * c->env_vco;
+        tmp = lfo * v->fade * c->lfo_vco + c->lfo[sb] * c->wheel + v->e3 * c->env_vco;
         n1 = semi + c->r1 + (c->dest != MD_VCO2 ? tmp : 0.0f);
         n2 = semi + c->r2 + c->fine + v->det_off * c->analog + (c->dest != MD_VCO1 ? tmp : 0.0f);
         inc1 = inc0 * jp_exp2((n1 - 69.0f) * (1.0f / 12.0f));
         inc2 = inc0 * jp_exp2((n2 - 69.0f) * (1.0f / 12.0f));
         if (inc1 > 0.45f) inc1 = 0.45f;
         if (inc2 > 0.45f) inc2 = 0.45f;
-        pw = c->pwm_man + c->pwm_lfo * (0.5f + 0.5f * lfo) * v->fade + c->pwm_env * v->e1;
+        pw = c->pwm_man + c->pwm_lfo * (0.5f + 0.5f * lfo) * v->fade + c->pwm_env * v->e3;
         if (pw > 0.48f) pw = 0.48f;
         pw = 0.5f - pw;                         /* 0.5 (square) .. 0.02 */
+        pw2 = c->pw2_man + c->pw2_lfo * (0.5f + 0.5f * lfo) * v->fade + c->pw2_env * v->e3;     /* VCO-2's */
+        if (pw2 > 0.48f) pw2 = 0.48f;
+        pw2 = 0.5f - pw2;
 
         /* VCF */
         oct = c->cut + c->envmod * (c->vcfenv ? v->e2 : v->e1) + c->vcflfo * lfo * v->fade
@@ -302,9 +319,9 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
             switch (c->w2) {
             case W2_SAW: o2 = 2.0f * p2 - 1.0f - jp_blep(p2, inc2); break;
             case W2_PULSE: {
-                float t2 = p2 - pw;
+                float t2 = p2 - pw2;
                 if (t2 < 0.0f) t2 += 1.0f;
-                o2 = (p2 < pw ? 1.0f : -1.0f) + jp_blep(p2, inc2) - jp_blep(t2, inc2);
+                o2 = (p2 < pw2 ? 1.0f : -1.0f) + jp_blep(p2, inc2) - jp_blep(t2, inc2);
                 break;
             }
             case W2_NOISE:
@@ -740,6 +757,88 @@ static void clock_gate_off(uint8_t sb)
     } else if (ar_note != 255u) { as_off(ar_note, sb); ar_note = 255; }
 }
 
+/* ----------------------------------------------------------------------------------------------- flanger */
+/* Not on the original: a FLANGER or a PHASER, for each side by itself, between the voices and the chorus; the drums are beside it. Both add the
+ * sound to itself with its phase turned: the flanger by a delay of 0.35 to 7 ms, the phaser by six all-pass filters, which makes three
+ * notches that wander. FEEDBACK is what has been through once more, either way up; the louder it rings, the less goes in. A change of MODE
+ * fades out what is there and then fades the next in, what goes into it too (its delay would else begin with a step). OFF does nothing at all. */
+#define FL_N 512u
+static float fl_line[2][FL_N], fl_ap[2][6], fl_y[2];    /* per side: the delay, the all-passes, what comes back */
+static float fl_c[2];                           /* the delay in samples, or the all-passes' coefficient */
+static float fl_ph, fl_m, fl_dep, fl_fb;        /* the sweep; how much of it is heard (the fades); DEPTH, FEEDBACK, gliding */
+static uint32_t fl_w;
+static uint8_t fl_on;                           /* what is sounding: FL_ */
+
+static float fl_to(uint32_t s)                  /* where side s's sweep is now: a rounded triangle, the right a quarter after the left */
+{
+    float p = fl_ph + 0.25f * (float)s, t, x;
+    if (p >= 1.0f) p -= 1.0f;
+    t = 4.0f * jp_absf(p - 0.5f) - 1.0f;
+    x = t * (1.5f - 0.5f * t * t) * fl_dep;
+    if (fl_on == FL_FLANGER) return 0.00035f * JP_SR * jp_exp2(2.16f + 2.16f * x);
+    t = jp_tan(3.14159265f * 700.0f * jp_exp2(2.0f * x) / JP_SR);
+    return (t - 1.0f) / (t + 1.0f);
+}
+
+static void flanger(float *L, float *R, uint32_t n)
+{
+    uint32_t want = jp_p[P_FLMODE] > FL_PHASER ? FL_OFF : jp_p[P_FLMODE], i, j, s, k;
+    float inc = 0.03f * (float)JP_SUB / JP_SR * jp_exp2((float)jp_p[P_FLRATE] * (8.06f / 127.0f));      /* 0.03 .. 8 Hz */
+    float dep = (float)jp_p[P_FLDEPTH] * (1.0f / 127.0f), fb = ((float)jp_p[P_FLFB] - 64.0f) * (0.9f / 63.0f);
+    if (fb < -0.9f) fb = -0.9f;
+    if (!fl_on) {
+        if (want == FL_OFF) return;
+        fl_on = (uint8_t)want; fl_m = fl_ph = 0.0f; fl_dep = dep; fl_fb = fb;
+        for (s = 0; s < 2u; s++) {
+            for (i = 0; i < FL_N; i++) fl_line[s][i] = 0.0f;
+            for (i = 0; i < 6u; i++) fl_ap[s][i] = 0.0f;
+            fl_y[s] = 0.0f; fl_c[s] = fl_to(s);
+        }
+    }
+    for (i = 0; i < n; i += JP_SUB) {
+        float dm = want == fl_on ? 1.0f / (0.015f * JP_SR) : -1.0f / (0.015f * JP_SR), m = fl_m, wet;
+        fl_ph += inc; if (fl_ph >= 1.0f) fl_ph -= 1.0f;
+        if (jp_absf(dep - fl_dep) > 1e-4f) fl_dep += (dep - fl_dep) * 0.03f; else fl_dep = dep;      /* (there, and not nearer and nearer: towards 0 */
+        if (jp_absf(fb - fl_fb) > 1e-4f) fl_fb += (fb - fl_fb) * 0.03f; else fl_fb = fb;             /* that ends in numbers too small to be numbers) */
+        wet = jp_sqrt1(1.0f - fl_fb * fl_fb);    /* what rings is as strong as what goes in, whatever FEEDBACK is */
+        if (fl_on == FL_FLANGER)
+            for (s = 0; s < 2u; s++) {
+                float *b = s ? R : L, *l = fl_line[s], c = fl_c[s], dc = (fl_to(s) - c) * (1.0f / (float)JP_SUB), y = fl_y[s];
+                m = fl_m;
+                for (j = 0; j < JP_SUB; j++) {
+                    float x = b[i + j], f;
+                    uint32_t w = (fl_w + j) & (FL_N - 1u), d;
+                    m += dm; if (m > 1.0f) m = 1.0f; else if (m < 0.0f) m = 0.0f;
+                    c += dc; d = (uint32_t)c; f = c - (float)d;
+                    l[w] = m * x + fl_fb * y + 1e-15f;      /* (never quite 0: numbers too small to be numbers are slow) */
+                    y = l[(w - d) & (FL_N - 1u)] * (1.0f - f) + l[(w - d - 1u) & (FL_N - 1u)] * f;
+                    b[i + j] = x + m * (0.7071f * (x + wet * y) - x);
+                }
+                fl_c[s] = c; fl_y[s] = y;
+            }
+        else {                                  /* both sides at once: each filter has to wait for the one before it */
+            float *z = fl_ap[0], *q = fl_ap[1], c = fl_c[0], e = fl_c[1], dc = (fl_to(0) - c) * (1.0f / (float)JP_SUB), de = (fl_to(1) - e) * (1.0f / (float)JP_SUB);
+            float y = fl_y[0], v = fl_y[1];
+            for (j = 0; j < JP_SUB; j++) {
+                float x = L[i + j], u = R[i + j];
+                m += dm; if (m > 1.0f) m = 1.0f; else if (m < 0.0f) m = 0.0f;
+                c += dc; e += de;
+                y = m * x + fl_fb * y + 1e-15f; v = m * u + fl_fb * v + 1e-15f;
+                for (k = 0; k < 6u; k++) {
+                    float a = c * y + z[k], b = e * v + q[k];
+                    z[k] = y - c * a; q[k] = v - e * b;
+                    y = a; v = b;
+                }
+                L[i + j] = x + m * (0.7071f * (x + wet * y) - x);
+                R[i + j] = u + m * (0.7071f * (u + wet * v) - u);
+            }
+            fl_c[0] = c; fl_c[1] = e; fl_y[0] = y; fl_y[1] = v;
+        }
+        fl_m = m; fl_w += JP_SUB;
+        if (m <= 0.0f && want != fl_on) { fl_on = FL_OFF; return; }     /* (the rest of the block as it is) */
+    }
+}
+
 /* ------------------------------------------------------------------------------------------------ chorus */
 #define CH_N 1024u
 static float ch_buf[CH_N];
@@ -975,7 +1074,7 @@ static uint32_t eng_under;
 static float sm[2][NP];
 static uint8_t sm_ok[2];
 static const uint8_t SMOOTH[] = {P_XMOD, P_PW, P_V2FINE, P_MIX1, P_MIX2, P_HPF, P_LEVEL, P_CUTOFF, P_RES, P_ENVMOD,
-                                 P_VCFLFO, P_KEYFLW, P_VCFVEL, P_LFOVCO, P_ENVVCO, P_TREM, P_S1, P_S2};
+                                 P_VCFLFO, P_KEYFLW, P_VCFVEL, P_LFOVCO, P_ENVVCO, P_TREM, P_S1, P_S2, P_PW2, P_S3};
 
 static void derive(uint32_t L, uint32_t nsb)
 {
@@ -992,6 +1091,8 @@ static void derive(uint32_t L, uint32_t nsb)
             q[SMOOTH[i]] = sm_ok[L] ? q[SMOOTH[i]] + (t - q[SMOOTH[i]]) * k : t;
         }
         sm_ok[L] = 1;
+        if (p[P_PWM2] == PW2_VCO1) q[P_PW2] = q[P_PW];      /* it follows, and takes over from there */
+        if (!p[P_A3]) q[P_S3] = q[P_S1];
     }
     c->tune = ((float)jp_g[G_TUNE] - 64.0f) * (1.0f / 64.0f) * 0.5f;
     c->bend = bend_v * (float)p[P_BEND];
@@ -1007,7 +1108,12 @@ static void derive(uint32_t L, uint32_t nsb)
     x = q[P_PW] * (0.46f / 127.0f);
     c->pwm_man = p[P_PWMSRC] == PWM_MAN ? x : 0.0f;
     c->pwm_lfo = p[P_PWMSRC] == PWM_LFO ? x : 0.0f;
-    c->pwm_env = p[P_PWMSRC] == PWM_ENV1 ? x : 0.0f;
+    c->pwm_env = p[P_PWMSRC] == PWM_ENV3 ? x : 0.0f;
+    x = q[P_PW2] * (0.46f / 127.0f);
+    i = p[P_PWM2] == PW2_VCO1 ? p[P_PWMSRC] : p[P_PWM2] - 1u;       /* as PWM_ */
+    c->pw2_man = i == PWM_MAN ? x : 0.0f;
+    c->pw2_lfo = i == PWM_LFO ? x : 0.0f;
+    c->pw2_env = i == PWM_ENV3 ? x : 0.0f;
     c->r1 = RANGE[p[P_V1RANGE] > 5u ? 5u : p[P_V1RANGE]];
     c->r2 = RANGE2[p[P_V2RANGE] > 8u ? 8u : p[P_V2RANGE]];
     c->fine = (q[P_V2FINE] - 64.0f) * (1.0f / 64.0f);
@@ -1027,11 +1133,15 @@ static void derive(uint32_t L, uint32_t nsb)
     c->vcfvel = q[P_VCFVEL] * (3.0f / 127.0f);
     c->a1t = par_time(p[P_A1]); c->d1t = par_time(p[P_D1]); c->r1t = par_time(p[P_R1]);
     c->a2t = par_time(p[P_A2]); c->d2t = par_time(p[P_D2]); c->r2t = par_time(p[P_R2]);
+    c->env3 = p[P_A3] ? 1u : 0u;                /* 1 is its shortest attack: as ENV-1's 0 */
+    c->a3t = par_time(p[P_A3] > 1u ? p[P_A3] : 0u); c->d3t = par_time(p[P_D3]); c->r3t = par_time(p[P_R3]);
     c->s1 = q[P_S1] * (1.0f / 127.0f);
+    c->s3 = q[P_S3] * (1.0f / 127.0f);
     c->s2 = q[P_S2] * (1.0f / 127.0f);
     c->envkf = (float)p[P_ENVKF] * (1.0f / 127.0f);
     c->ka1 = env_k(c->a1t, 1.466f); c->kd1 = env_k(c->d1t, 4.6f); c->kr1 = env_k(c->r1t, 4.6f);
     c->ka2 = env_k(c->a2t, 1.466f); c->kd2 = env_k(c->d2t, 4.6f); c->kr2 = env_k(c->r2t, 4.6f);
+    c->ka3 = env_k(c->a3t, 1.466f); c->kd3 = env_k(c->d3t, 4.6f); c->kr3 = env_k(c->r3t, 4.6f);
     c->trem = q[P_TREM] * (0.9f / 127.0f);
     c->vcavel = (float)p[P_VCAVEL] * (1.0f / 127.0f);
     c->glide_k = p[P_PORTA] ? env_k(0.004f * jp_exp2((float)p[P_PORTA] * (9.5f / 127.0f)), 2.3f) : 1.0f;
@@ -1278,6 +1388,7 @@ static void eng_out(int32_t *out, uint32_t n, uint32_t both)
     float dg = (float)jp_g[G_DRLEVEL] * (1.0f / 127.0f);
     if (both)
         for (i = 0; i < n; i++) { L[i] += bufL[1][i]; R[i] += bufR[1][i]; }
+    flanger(L, R, n);
     chorus(L, R, n);
     delay(L, R, n);
     reverb(L, R, n);

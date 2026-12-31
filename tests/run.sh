@@ -1,20 +1,21 @@
 #!/bin/sh
-# the native regression: every mode under ASan/UBSan
+# the native regression: every mode under ASan/UBSan; what a mode said is in build/log/
 set -e
 cd "$(dirname "$0")/.."
-mkdir -p build/rt/wav out/screens out/m
+mkdir -p build/rt/wav out/screens out/m build/v103
+python3 tools/patterns.py --check                   # the manuals' picture of the drum patterns
+# every sound as in 1.0.3, to the sample: that version's module from its tag, and this one
+for f in $(git ls-tree --name-only v1.0.3 modules/uranus88/); do git show "v1.0.3:$f" > "build/v103/$(basename "$f")"; done
+cc -O2 -w -DJP_NO_SPLASH -Itests -Ibuild/v103 '-DJP_MODULE="../build/v103/uranus88.c"' tests/same.c -o build/same103 -lm
+cc -O2 -w -DJP_NO_SPLASH -Itests -Imodules/uranus88 tests/same.c -o build/same -lm
+./build/same103 build/same103.txt 2>/dev/null; ./build/same build/same.txt 2>/dev/null; cmp build/same103.txt build/same.txt; echo "same ok"
 cc -O1 -g -Wall -Wextra -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -Itests -Imodules/uranus88 tests/host.c -o build/host_asan -lm
-for m in demo drums split chords vdepth; do ./build/host_asan $m build/rt/$m.wav >/dev/null; echo "$m ok"; done
-./build/host_asan wav build/rt/wav >/dev/null; echo "wav ok"
-./build/host_asan screens out/screens >/dev/null; echo "screens ok"
-./build/host_asan midi x >/dev/null; echo "midi ok"
-./build/host_asan voices x >/dev/null; echo "voices ok"
-./build/host_asan saves x >/dev/null 2>&1; echo "saves ok"
-./build/host_asan reverb x >/dev/null 2>&1; echo "reverb ok"
-./build/host_asan delay x >/dev/null 2>&1; echo "delay ok"
-./build/host_asan cutoff out/m >/dev/null 2>&1; echo "cutoff ok"
-./build/host_asan splash out/m >/dev/null 2>&1; echo "splash ok"
-./build/host_asan battery out/m; echo "battery ok"
-./build/host_asan touch >/dev/null; echo "touch ok"
-./build/host_asan keylights >/dev/null; echo "keylights ok"
-./build/host_asan editor >/dev/null; echo "editor ok"
+mkdir -p build/log
+run() { l=$1; shift; { ./build/host_asan "$@" >"build/log/$l" 2>&1 || { echo "$l FAILED"; grep -E "^FAIL|ERROR|runtime error" "build/log/$l" | head -5; exit 1; }; echo "$l ok"; } & p="$p $!"; }
+p=
+for m in demo drums split chords vdepth; do run $m $m build/rt/$m.wav; done
+run wav wav build/rt/wav; run screens screens out/screens; run cutoff cutoff out/m; run splash splash out/m; run battery battery out/m
+for m in midi voices saves store pw env3 flanger reverb delay touch keylights; do run $m $m x; done
+bad=0; for q in $p; do wait "$q" || bad=1; done      # (all at once: a quarter of the time)
+[ $bad = 0 ]
+p=; run editor editor; wait $p                       # the last line: "editor ok"

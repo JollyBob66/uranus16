@@ -1,4 +1,4 @@
-import json,http.server,threading,functools,sys
+import json,re,http.server,threading,functools,sys
 from playwright.sync_api import sync_playwright
 H=functools.partial(http.server.SimpleHTTPRequestHandler,directory='site'); H.log_message=lambda *a:None
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',8123),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
@@ -13,9 +13,9 @@ with sync_playwright() as p:
     U='http://127.0.0.1:8123/editor.html'; g.goto(U); g.wait_for_function('window.uranusEd'); g.screenshot(path='build/editor/a.png')
     V=lambda i:g.evaluate('i=>{const E=uranusEd;return E.S.v[E.PAR.findIndex(p=>p.id===i)]}',i)
     W=lambda i:g.evaluate('i=>{const E=uranusEd;const k=E.PAR.findIndex(p=>p.id===i);return new Uint8Array(E.x.memory.buffer,E.x.jp_slot(0),1).length&&k}',i)
-    ck(g.locator('.ctl').count()==50,'50 reglage'); ck(g.evaluate('document.documentElement.scrollWidth<=innerWidth'),'ingen sidledsrullning')
+    NC=g.evaluate('uranusEd.PAR.length'); ck(g.locator('.ctl').count()==NC,'%d reglage, vart och ett en gång'%NC); ck(g.evaluate('document.documentElement.scrollWidth<=innerWidth'),'ingen sidledsrullning')
     # every sound of the list loads and shows as in the synth
-    ck(g.evaluate('''()=>{const E=uranusEd,s=document.getElementById("sound");for(const o of s.options){s.value=o.value;s.dispatchEvent(new Event("change"));const u=[...new Uint8Array(E.x.memory.buffer,E.x.jp_slot(+o.value),50)];if(u.join()!==E.S.v.join())return false}return s.options.length}''')==81,'alla 81 ljud laddas rätt')
+    ck(g.evaluate('''()=>{const E=uranusEd,s=document.getElementById("sound");for(const o of s.options){s.value=o.value;s.dispatchEvent(new Event("change"));const u=[...new Uint8Array(E.x.memory.buffer,E.x.jp_slot(+o.value),E.PAR.length)];if(u.join()!==E.S.v.join())return false}return s.options.length}''')==81,'alla 81 ljud laddas rätt')
     g.select_option('#sound','60'); a=V('CUTOFF'); f=g.locator('[aria-label="VCF CUTOFF"]'); box=f.locator('.cap').bounding_box()
     g.mouse.move(box['x']+16,box['y']+8); g.mouse.down(); g.mouse.move(box['x']+16,box['y']-22,steps=5); g.mouse.up(); n=V('CUTOFF'); ck(n>a+20,'dra: %d -> %d'%(a,n))
     g.click('#undo'); ck(V('CUTOFF')==a,'ångra tar hela draget'); g.click('#redo'); ck(V('CUTOFF')==n,'gör om')
@@ -30,18 +30,50 @@ with sync_playwright() as p:
     # file and link
     g.select_option('#sound','80'); g.fill('#name','testljud å'); g.locator('#name').blur(); g.click('[aria-label="LFO WAVE"] button:has-text("SQR")'); v0=g.evaluate('uranusEd.S.v.join()')
     with g.expect_download() as d: g.click('#save')
-    d.value.save_as('build/editor/x.uranus16'); j=json.load(open('build/editor/x.uranus16')); ck(j['name']=='TESTLJUD' and len(j['values'])==50,'filen: %s, %s'%(d.value.suggested_filename,j['name']))
+    d.value.save_as('build/editor/x.uranus16'); j=json.load(open('build/editor/x.uranus16')); ck(j['name']=='TESTLJUD' and len(j['values'])==NC,'filen: %s, %s'%(d.value.suggested_filename,j['name']))
     L=g.evaluate('uranusEd.toLink()'); print('länk',len(L),'tecken')
     g.select_option('#sound','3'); g.set_input_files('#file','build/editor/x.uranus16'); g.wait_for_timeout(200); ck(g.evaluate('uranusEd.S.v.join()')==v0,'filen öppnas lika'); j['values'].pop('DLYSEND'); j['values']['ENV3A']=50; json.dump(j,open('build/editor/y.uranus16','w')); g.set_input_files('#file','build/editor/y.uranus16'); g.wait_for_timeout(200); ck(V('DLYSEND')==0,'fil från annan version går också'); open('build/editor/z.json','w').write('{}'); g.set_input_files('#file','build/editor/z.json'); g.wait_for_timeout(200); ck('not a URANUS' in g.inner_text('#st'),'fel fil avvisas')
     h=c.new_page(); h.goto(L); h.wait_for_function('window.uranusEd'); ck(h.evaluate('uranusEd.S.v.join()')==v0 and h.input_value('#name')=='TESTLJUD','länken öppnar samma ljud'); h.close()
     g.reload(); g.wait_for_function('window.uranusEd'); ck('back' in g.inner_text('#st'),'senaste ljudet finns kvar')
+    # what came with 1.1: a sound from before it plays as it did, wherever it comes from
+    NEU=lambda q=g:q.evaluate('uranusEd.PAR.map((p,i)=>p.neu?uranusEd.S.v[i]:null).filter(v=>v!==null).join()'); OFF=g.evaluate('(()=>{const x=uranusEd.x;return uranusEd.PAR.map((p,i)=>p.neu?new Uint8Array(x.memory.buffer,x.jp_blank(),99)[i]:null).filter(v=>v!==null).join()})()')
+    own=lambda:(g.evaluate('uranusEd.turn(uranusEd.PAR.findIndex(p=>p.id==="PWM2"),2)'),g.evaluate('uranusEd.turn(uranusEd.PAR.findIndex(p=>p.id==="PW2"),88)'))
+    own(); ck(NEU()!=OFF,'(nya värden: %s)'%NEU()); j=json.load(open('build/editor/x.uranus16')); [j['values'].pop(k,None) for k in g.evaluate('uranusEd.PAR.filter(p=>p.neu).map(p=>p.id)')]; ck(len(j['values'])==50,'en fil från 1.0.3'); json.dump(j,open('build/editor/o.uranus16','w')); g.set_input_files('#file','build/editor/o.uranus16'); g.wait_for_timeout(200); ck(NEU()==OFF,'öppnas utan nya värden')
+    own(); g.evaluate('''()=>{const k=JSON.parse(localStorage["uranus16.edit"]||"null")||{name:"X",slot:-1,lib:null};window.dispatchEvent(new Event("pagehide"));const e=uranusEd.S;addEventListener("pagehide",()=>localStorage.setItem("uranus16.edit",JSON.stringify({v:e.v.slice(0,50),o:e.v.slice(0,50),name:"GAMMAL",slot:-1,lib:null})))}'''); v50=g.evaluate('uranusEd.S.v.slice(0,50).join()'); g.reload(); g.wait_for_function('window.uranusEd'); ck(g.input_value('#name')=='GAMMAL' and g.evaluate('uranusEd.S.v.slice(0,50).join()')==v50 and NEU()==OFF,'det senaste ljudet från den gamla sidan (50 värden) kastas inte')
+    # PULSE WIDTH: WIDTH 2 follows until it is turned
+    I=lambda i:g.evaluate('i=>uranusEd.PAR.findIndex(p=>p.id===i)',i); T=lambda i,v:g.evaluate('([i,v])=>uranusEd.turn(i,v)',[I(i),v]); out=lambda:g.locator('[aria-label="PULSE WIDTH WIDTH 2"]'); g.select_option('#sound','0'); T('PW',70); T('PWMSRC',1)
+    ck(out().get_attribute('aria-valuenow')=='70' and V('PW2')==0 and g.locator('.ctl.fol [aria-label="PULSE WIDTH WIDTH 2"]').count()==1,'WIDTH 2 visar VCO-1:s bredd så länge den följer'); T('PW',74); ck(out().get_attribute('aria-valuenow')=='74','och går med'); g.screenshot(path='build/editor/pw.png')
+    out().focus(); g.keyboard.press('Shift+ArrowUp'); ck((V('PW2'),V('PWM2'),V('PW'))==(75,2,74) and g.locator('.ctl.fol [aria-label="PULSE WIDTH WIDTH 2"]').count()==0,'vrids den börjar den där, med samma PWM (%s)'%[V('PW2'),V('PWM2')]); g.click('#undo'); ck((V('PW2'),V('PWM2'))==(0,0),'ångra: följer igen')
+    g.click('[aria-label="PULSE WIDTH PWM 2"] button:has-text("MAN")'); ck((V('PW2'),V('PWM2'))==(74,1),'PWM 2 MAN: med VCO-1:s bredd'); g.click('[aria-label="PULSE WIDTH PWM 2"] button:has-text("=VCO-1")'); ck(V('PWM2')==0 and out().get_attribute('aria-valuenow')=='74','och tillbaka')
     # the FM-1
-    g.select_option('#sound','61'); g.click('#midi'); g.wait_for_timeout(200); s=g.evaluate('__sent.filter(m=>m[0]===0xB0&&m[1]!==120)'); ck(len(s)>=50,'hela ljudet skickas (%d)'%len(s))
+    # links: every value of every control comes back, and one made by 1.0.3 is what it was
+    ck(g.evaluate('''()=>{const E=uranusEd,bad=[];for(let i=0;i<E.PAR.length;i++)for(let v=0;v<=E.PAR[i].max;v++){const a=E.S.v.slice();a[i]=v;const got=E.readLink(E.toLink(a));if(!got||got.v.join()!==a.join())bad.push(E.PAR[i].id+v)}return bad.slice(0,8).join(" ")}''')=='','länkar: varje värde kommer tillbaka')
+    import base64; ln=base64.urlsafe_b64encode(json.dumps(['OLD ONE','V1WAVE02PW28CUTOFF1e']).encode()).decode().rstrip('='); q=c.new_page(); q.goto(U+'#s='+ln); q.wait_for_function('window.uranusEd'); ck(q.evaluate('(()=>{const E=uranusEd,v=i=>E.S.v[E.PAR.findIndex(p=>p.id===i)];return [v("V1WAVE"),v("PW"),v("PW2"),v("CUTOFF"),E.S.name].join()})()')=='2,80,0,50,OLD ONE','en länk från 1.0.3: '+q.evaluate('uranusEd.S.v.join()')[:20]); q.close()
+    # Vary leaves what is off or following alone
+    g.select_option('#sound','4'); T('A3',2); r=[]
+    for _ in range(40): g.click('#vary'); r.append((V('A3'),V('FLRATE'),V('FLDEPTH'),V('FLFB'))); g.click('#undo')
+    ck(all(a>0 for a,*_ in r),'Vary: ENV-3 fortsätter vara sin egen'); ck({x[1:] for x in r}=={(44,90,96)},'Vary: FLANGER som är av rörs inte')
+    g.select_option('#sound','61'); g.click('#midi'); g.wait_for_timeout(200); s=g.evaluate('__sent.filter(m=>m[0]===0xB0&&m[1]!==120)'); ck(len(s)>=NC,'hela ljudet skickas (%d)'%len(s))
     ck(g.evaluate('''()=>{const E=uranusEd,m=new Map(__sent.map(a=>[a[1],a[2]]));return E.PAR.every((p,i)=>Math.floor((m.get(p.cc)*p.max*2+127)/254)===E.S.v[i])}'''),'synten får exakt samma värden')
-    ck(g.evaluate('''()=>{const E=uranusEd;for(let i=0;i<50;i++)for(let v=0;v<=E.PAR[i].max;v++){const c=Math.round(v*127/E.PAR[i].max);if(Math.floor((c*E.PAR[i].max*2+127)/254)!==v)return false;const d=Math.floor(v*127/E.PAR[i].max);if(Math.floor((d*E.PAR[i].max*2+127)/254)!==v)return "in "+E.PAR[i].id+v}return true}''')==True,'alla värden överlever resan åt båda håll')
+    ck(g.evaluate('''()=>{const E=uranusEd;for(let i=0;i<E.PAR.length;i++)for(let v=0;v<=E.PAR[i].max;v++){const c=Math.round(v*127/E.PAR[i].max);if(Math.floor((c*E.PAR[i].max*2+127)/254)!==v)return false;const d=Math.floor(v*127/E.PAR[i].max);if(Math.floor((d*E.PAR[i].max*2+127)/254)!==v)return "in "+E.PAR[i].id+v}return true}''')==True,'alla värden överlever resan åt båda håll')
     k=g.evaluate('__sent.length'); g.evaluate('__in.onmidimessage({data:[0xB0,74,99]})'); ck(V('CUTOFF')==99 and g.evaluate('__sent.length')==k,'ratt på synten flyttar reglaget utan eko')
+    # ENV-3: follows ENV-1 until one of its four is turned
+    F=lambda n:g.locator('[aria-label="ENV-3 %s"]'%n); N=lambda n:F(n).get_attribute('aria-valuenow'); g.select_option('#sound','0'); [T(k,v) for k,v in (('A1',30),('D1',40),('S1',50),('R1',60))]
+    ck((F('ATTACK').get_attribute('aria-valuetext'),N('ATTACK'),N('DECAY'),N('SUSTAIN'),N('RELEASE'))==('=ENV-1','0','40','50','60') and V('A3')==0 and g.locator('.ctl.fol').count()==5,'ENV-3 visar ENV-1:s värden så länge den följer'); g.locator('#panel, main').first.scroll_into_view_if_needed(); g.screenshot(path='build/editor/env3.png')
+    F('ATTACK').focus(); g.keyboard.press('Shift+ArrowDown'); ck(V('A3')==0,'längst ner är =ENV-1'); F('DECAY').focus(); g.keyboard.press('Shift+ArrowUp'); ck([V(k) for k in ('A3','D3','S3','R3','D1')]==[30,41,50,60,40] and g.locator('.ctl.fol').count()==1,'vrids en av dem börjar alla där ENV-1 är (%s)'%[V(k) for k in ('A3','D3','S3','R3')])
+    T('D1',90); ck(N('DECAY')=='41','och ENV-1 går sin egen väg'); F('ATTACK').focus(); g.keyboard.press('Home'); ck(V('A3')==0 and N('DECAY')=='90','ATTACK längst ner: följer igen')
+    F('ATTACK').focus(); g.keyboard.press('Shift+ArrowUp'); ck([V(k) for k in ('A3','D3','S3')]==[1,90,50],'ATTACK uppåt: egen, med ENV-1:s övriga'); g.click('#undo'); g.click('#undo')
+    # no panel ends up alone on a row
+    ck(g.evaluate('''()=>{const old=document.body.style.width,bad=[];for(let w=1000;w<=1430;w+=10){document.body.style.width=w+"px";const m={};for(const s of document.querySelectorAll('.sec')){const t=Math.round(s.getBoundingClientRect().top);m[t]=(m[t]||0)+1}if(Object.values(m).includes(1))bad.push(w)}document.body.style.width=old;return bad.join()}''')=='','ingen panel ensam på en rad')
+    # FLANGER
+    g.select_option('#sound','0'); ck(g.locator('[aria-label="FLANGER MODE"] button').all_inner_texts()==['OFF','FLANGER','PHASER'] and [V(k) for k in ('FLMODE','FLRATE','FLDEPTH','FLFB')]==[0,44,90,96],'FLANGER: av, med något att höra när den slås på'); g.click('[aria-label="FLANGER MODE"] button:has-text("PHASER")'); ck(V('FLMODE')==2,'PHASER'); ck(g.locator('[aria-label="FLANGER F.BACK"]').get_attribute('aria-valuetext')=='+32','F.BACK räknas från mitten (%s)'%g.locator('[aria-label="FLANGER F.BACK"]').get_attribute('aria-valuetext')); g.locator('[aria-label="FLANGER MODE"]').scroll_into_view_if_needed(); g.screenshot(path='build/editor/fl.png',full_page=True); g.click('#undo')
+    # an FM-1 from before 1.1 (it never says yes to 4) hears nothing of the new controls: said once; and a sound chosen on it comes without them
+    ck(g.evaluate('__sent.some(m=>m[1]===119&&m[2]===4)'),'editorn frågar om synten har 1.1'); T('PWM2',1); g.wait_for_timeout(900); ck('needs version 1.1' in g.inner_text('#st'),'1.0.3: '+g.inner_text('#st')); g.evaluate('document.getElementById("st").textContent=""'); T('PWM2',2); g.wait_for_timeout(900); ck(not g.inner_text('#st'),'men bara en gång')
+    say=lambda *m:g.evaluate('l=>l.forEach(m=>__in.onmidimessage({data:m}))',[list(x) for x in m]); say((0xB0,119,2),*[(0xB0,c,0) for c in g.evaluate('uranusEd.PAR.filter(p=>!p.neu).map(p=>p.cc)')],(0xB0,119,0),*[(0xB0,119,ord(x)) for x in 'FRAN SYNTEN'],(0xB0,119,1)); ck(g.input_value('#name')=='FRAN SYNTEN' and NEU()==OFF,'ett ljud valt på en 1.0.3 har inte förra ljudets nya värden')
+    say((0xB0,119,6)); T('PWM2',1); g.wait_for_timeout(900); ck('1.1' not in g.inner_text('#st'),'och 1.1 svarar ja: inget sägs')
     g.keyboard.press('a'); ck(g.evaluate('__sent.some(m=>m[0]===0x90)'),'tangenter spelar FM-1:an'); g.screenshot(path='build/editor/b.png')
     q=c.new_page(); q.add_init_script('navigator.requestMIDIAccess=async()=>({inputs:new Map(),outputs:new Map([["p",{id:"p",name:"prologue SOUND",send:m=>{(window.__p=window.__p||[]).push(m)}}]])});'); q.goto(U); q.wait_for_function('window.uranusEd'); q.click('#midi'); q.wait_for_timeout(200); q.keyboard.press('a'); ck(q.evaluate('!window.__p') and q.locator('#port').is_visible() and not q.locator('#send').is_visible(),'annan synt får ingenting: '+q.inner_text('#st')); q.select_option('#port','p'); ck(q.evaluate('__p.length')>=50,'men väljer man den så skickas det'); q.close()
     g.set_viewport_size({'width':390,'height':800}); g.wait_for_timeout(200); ck(g.evaluate('document.documentElement.scrollWidth<=innerWidth'),'mobil utan sidledsrullning'); g.screenshot(path='build/editor/m.png')
+    q=b.new_page(); q.goto('http://127.0.0.1:8123/cheatsheet.html'); q.wait_for_timeout(200); n=len(re.findall(rb'/Type\s*/Page\b',q.pdf(prefer_css_page_size=True,print_background=True))); ck(n==2,'lathunden är två sidor (%d)'%n); q.close()
     ck(g.evaluate('!window.__bad'),'prologuen bredvid får ingenting'); ck(not errs,'inga fel i konsolen '+str(errs[:3])); b.close()
 print("KLART" if not bad else "FEL: %s"%bad)

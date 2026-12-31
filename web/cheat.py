@@ -8,19 +8,19 @@ C = (R / "modules/uranus88/uranus88.c").read_text(); S = (R / "modules/uranus88/
 e = html.escape
 b64 = lambda p: base64.b64encode((R / "web/fonts" / p).read_bytes()).decode()
 names = {m[1]: re.findall(r'"([^"]*)"', m[2]) for m in re.finditer(r"static const char \*const (N_\w+)\[[^\]]*\] = \{(.*?)\};", C, re.S)}
-params = re.findall(r"\bP_\w+", H[H.index("enum {"):H.index("NP\n")])
+params = re.findall(r"\bP_\w+", re.sub(r"/\*.*?\*/", "", H[H.index("enum {"):H.index("NP\n")], flags=re.S))
 cc = [int(x) for x in re.findall(r"\b\d+(?=,)", re.sub(r"/\*.*?\*/", "", C[C.index("P_CC[NP] = {") + 12:C.index("};", C.index("P_CC[NP] = {"))]))]
-assert len(params) == len(cc) == 50, (len(params), len(cc))
+assert len(params) == len(cc), (len(params), len(cc))
 CC = dict(zip(params, cc))
 blk = C[C.index("PAGES[NPAGES] = {"):C.index("enum { PG_VCO1")]
 pages = []
 for m in re.finditer(r'\{"([^"]+)", (CO_\w+), \{(.*?)\}\}\}', blk, re.S):
     ks = re.findall(r'\{(\d), ([^,]+), ([^,]+), (K_\w+), "([^"]*)", (\w+)', m[3] + "}")
     pages.append((m[1], m[2][3:].lower(), ks))
-assert len(pages) == 22 and all(len(k) == 4 for _, _, k in pages), [(n, len(k)) for n, _, k in pages]
+assert len(pages) == 25 and all(len(k) == 4 for _, _, k in pages), [(n, len(k)) for n, _, k in pages]
 P = {n: (c, k) for n, c, k in pages}
-WAY = [("EDIT", ["VCO-1", "VCO-2", "VCO MODULATOR", "SOURCE MIX"]), ("SEL", ["VCF", "VCF MODULATION", "VCA / KEYBOARD"]), ("ENV", ["ENV-1", "ENV-2  (VCA)"]),
-       ("LFO", ["LFO"]), ("FX", ["CHORUS", "DELAY", "REVERB", "LOW COMP"]), ("GLO", ["KEY ASSIGN", "GLOBAL", "KEY MODE", "LIGHTS"]),
+WAY = [("EDIT", ["VCO-1", "VCO-2", "PULSE WIDTH", "VCO MODULATOR", "SOURCE MIX"]), ("SEL", ["VCF", "VCF MODULATION", "VCA / KEYBOARD"]), ("ENV", ["ENV-1", "ENV-2  (VCA)", "ENV-3"]),
+       ("LFO", ["LFO"]), ("FX", ["CHORUS", "FLANGER", "DELAY", "REVERB", "LOW COMP"]), ("GLO", ["KEY ASSIGN", "GLOBAL", "KEY MODE", "LIGHTS"]),
        ("ARP", ["ARPEGGIO"]), ("SEQ", ["SEQUENCER", "DRUM MACHINE", "DRUM KIT"])]
 assert sorted(p for _, l in WAY for p in l) == sorted(P)
 RANGE = {"FINE": "±1 semitone", "SPLIT": "note", "LOWER": "sound 1–256", "BEND": "0–12 semitones", "TEMPO": "40–240 BPM", "LENGTH": "1–16 steps", "PATTERN": "1–8", "SCREEN": "1–8", "LOW OCT": "−2 to +1"}
@@ -75,7 +75,7 @@ kbd {{ font: 600 10.5pt/1 BC, sans-serif; background: #e4dfd1; border-radius: .6
 table {{ border-collapse: collapse; width: 100%; margin-top: 2mm; font-size: 11pt; line-height: 1.12; }}
 th {{ text-align: left; font-weight: 600; }} thead th {{ padding: .5mm 1.5mm; border-bottom: .4mm solid #17181a; }}
 tbody tr {{ border-bottom: .15mm solid #cfcfcf; }} tbody tr.first {{ border-top: .4mm solid #17181a; }}
-tbody th, td {{ padding: 1mm 1.4mm; vertical-align: top; }} tbody th:not(.btn) {{ border-left: 2mm solid var(--c); white-space: nowrap; }}
+tbody th, td {{ padding: .65mm 1.2mm; vertical-align: top; }} tbody th:not(.btn) {{ border-left: 2mm solid var(--c); white-space: nowrap; }}
 {"".join(f".{c} {{ --c: var(--{c}); }} " for c in ("red", "orange", "yellow", "white", "blue", "grey"))}
 td i {{ font-style: normal; color: #fff; background: #55585c; border-radius: .5mm; padding: 0 1mm; margin-left: 1.2mm; font-size: 9.2pt; }}
 td small {{ font-size: 9.7pt; margin-left: 1.6mm; color: #3d3f42; }} td small span:not(:last-child)::after {{ content: " ·"; }}
@@ -91,8 +91,8 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 @media screen and (max-width: 900px) {{ section {{ padding: 14px; }} .cols {{ grid-template-columns: 1fr; }} .sounds {{ grid-template-columns: repeat(2, 1fr); }} .big {{ grid-column: 1 / -1; }} .big ol {{ columns: 2; }} table {{ min-width: 760px; }} .kb {{ min-width: 560px; }} header {{ flex-wrap: wrap; }} }}
 </style></head><body>
 <section><header><h1>URANUS 16</h1><p>Every page and knob. The button on the left opens the first page, pressing it again goes to the next.</p></header>
-<table><thead><tr><th>Button</th><th>Page</th><th>Knob 1</th><th>Knob 2</th><th>Knob 3</th><th>Knob 4</th></tr></thead><tbody>{rows}</tbody></table>
-<footer>The number in the grey box is the control's MIDI CC, in and out. Controls with a CC are saved with the sound; the others are shared by all sounds. SELECT turns through all 22 pages.</footer></section>
+<table><thead><tr><th>Button</th><th>Page</th><th style="width:22%">Knob 1</th><th style="width:25%">Knob 2</th><th style="width:21%">Knob 3</th><th style="width:18%">Knob 4</th></tr></thead><tbody>{rows}</tbody></table>
+<footer>The number in the grey box is the control's MIDI CC, in and out. Controls with a CC are saved with the sound; the others are shared by all sounds. SELECT turns through all {len(pages)} pages.</footer></section>
 <section class="two"><header><h1>URANUS 16</h1><p>Sounds, drums and everyday moves</p></header>
 <div class="sounds">{sounds}</div>
 <div class="cols"><div><h2>Sounds</h2>
