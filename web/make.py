@@ -33,7 +33,7 @@ blk = C[C.index("P_CC[NP] = {") + 12:]
 cc = [int(x) for x in re.findall(r"\b\d+(?=,)", re.sub(r"/\*.*?\*/", "", blk[:blk.index("};")]))]
 assert len(params) == len(cc), (len(params), len(cc))
 par, secs, neu = {}, [], params.index("P_PW2")     # (from there on: new in 1.1)
-for m in re.finditer(r'\{"([^"]+)", CO_(\w+), \{(.*?)\}\}\}', C[C.index("PAGES[NPAGES] = {"):C.index("enum { PG_VCO1")], re.S):
+for pg, m in enumerate(re.finditer(r'\{"([^"]+)", CO_(\w+), \{(.*?)\}\}\}', C[C.index("PAGES[NPAGES] = {"):C.index("enum { PG_VCO1")], re.S)):
     ix = []
     for g, p, mx, kind, label, nm in re.findall(r'\{(\d), ([^,]+), ([^,]+), (K_\w+), "([^"]*)", (\w+)', m[3] + "}"):
         if g != "0":
@@ -43,7 +43,7 @@ for m in re.finditer(r'\{"([^"]+)", CO_(\w+), \{(.*?)\}\}\}', C[C.index("PAGES[N
     for s in secs:                              # a value that an older page has too is drawn on the new one
         s["ix"] = [i for i in s["ix"] if i not in ix]
     if ix:
-        secs.append({"title": re.sub(r"\s+", " ", m[1]), "color": m[2].lower(), "ix": ix})
+        secs.append({"title": re.sub(r"\s+", " ", m[1]), "color": m[2].lower(), "ix": ix, "pg": pg})
 for t, after in (("PULSE WIDTH", "VCO-2"), ("ENV-3", "ENV-2 (VCA)"), ("FLANGER", "CHORUS")):         # the new pages are last in the firmware: here where their button has them
     s = secs.pop(next(i for i, s in enumerate(secs) if s["title"] == t)); secs.insert(1 + next(i for i, s in enumerate(secs) if s["title"] == after), s)
 assert sorted(par) == list(range(len(params))), "a value without a knob"

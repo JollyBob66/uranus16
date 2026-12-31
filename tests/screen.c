@@ -177,6 +177,7 @@ int main(int argc, char **argv)
       now_ms += 45; hb_module.draw(0); keep(); hb_module.draw(1);
       CHECK(drawn >= 2 && drawn <= 5 && !rows_differ(0, 240), "a knob spun for 150 ms: %d pictures, the last one right", drawn); }
 
+    { double w = 0; for (double v = 1e-6; v < 1e4; v *= 1.0007) { double e = fabs(pic_log2((float)v) - log2(v)); if (e > w) w = e; } CHECK(w < 0.002, "the pictures' logarithm, within %.4f", w); }
     /* the filter's curve is the filter's */
     { static const int C[4] = {50, 70, 90, 70}, R[4] = {0, 70, 100, 100}, S[4] = {0, 0, 1, 1}; double ref[11], b[11], worst = 0; int seen = 0;
       jp_g[G_REVTYPE] = 0; jp_g[G_LOWC] = 0; jp_g[G_KEYMODE] = 0; jp_g[G_SPREAD] = 0; patch_load(48);

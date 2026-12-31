@@ -2,6 +2,11 @@
 /* URANUS 16 in a browser: the module's own code (uranus88.c, unchanged) on a stand-in for fm1-dock's host,
  * compiled to WebAssembly (web/build.sh). The page calls the exports below. */
 #define JP_NO_SPLASH                             /* the page has its own start */
+#include <stdint.h>
+static int rec_curve(int kind, int32_t x0, int32_t n, float a, float b, uint32_t c);
+static uint32_t rec_anchor;
+#define PIC_HOOK(kind, x0, n, a, b, c) rec_curve(kind, x0, n, (float)(a), (float)(b), dc(c))
+#define PIC_ANCHOR(at) (rec_anchor = (at))
 #include "../modules/uranus88/uranus88.c"
 
 typedef struct { uint8_t h, pad, first, last; const uint8_t *adv, *bw; const uint16_t *off; const uint8_t *data; uint8_t x2; } felucca_font_t;
@@ -42,8 +47,33 @@ static uint32_t glyph(const felucca_font_t *f, uint32_t ch)
     if (ch < f->first || ch > f->last) ch = '?';
     return ch - f->first;
 }
+
+/* a page's picture for the editor, as what it is made of and not as dots: rec[0] is how many floats, then 0 x y w h colour (a rectangle);
+ * 1 x y big anchor colour length letters.. (a text; anchor 0: x is its left, 1: its middle, 2: its right); 2 x0 n mid amp colour y.. (a line, y -1..1
+ * round mid); 3 x0 n top h colour y.. (a curve 0..1 with what is under it filled) */
+static float rec[8192];
+static uint32_t rec_n, rec_on;
+static void put_f(float v) { if (rec_n < sizeof rec / sizeof *rec) rec[rec_n++] = v; }
+static int rec_curve(int kind, int32_t x0, int32_t n, float a, float b, uint32_t c)
+{
+    int32_t i;
+    if (!rec_on) return 0;
+    put_f((float)kind); put_f((float)x0); put_f((float)n); put_f(a); put_f(b); put_f((float)c);
+    for (i = 0; i < n; i++) { float lo = kind == 2 ? -1.0f : 0.0f; put_f(pic_y[i] > 1.0f ? 1.0f : pic_y[i] > lo ? pic_y[i] : lo); }
+    return 1;
+}
+static int32_t f_text_w(uint32_t big, const char *s);
+static void rec_text(int32_t x, int32_t y, uint32_t big, const char *s, uint32_t c)
+{
+    uint32_t n = 0;
+    while (s[n]) n++;
+    put_f(1.0f); put_f((float)(x + (int32_t)rec_anchor * f_text_w(big, s) / 2)); put_f((float)y); put_f((float)big); put_f((float)rec_anchor); put_f((float)c); put_f((float)n);
+    while (*s) put_f((float)(uint8_t)*s++);
+    rec_anchor = 0;
+}
 static void f_cv_text(int32_t x, int32_t y, uint32_t big, const char *s, uint16_t c)
 {
+    if (rec_on) { rec_text(x, y, big, s, c); return; }
     const felucca_font_t *f = big ? &FONT_L : &FONT_S;
     for (; *s; s++) {
         uint32_t gi = glyph(f, (uint8_t)*s), w = f->bw[gi], bpr = (w + 7u) / 8u, k = f->x2, gx, gy, u;
@@ -62,7 +92,18 @@ static void f_cv_begin(int32_t w, int32_t h, uint16_t bg)
     for (i = 0; i < w * h; i++) cv[i] = bg;
 }
 static void f_cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
-{ int32_t i, j; for (j = y; j < y + h; j++) for (i = x; i < x + w; i++) pset(i, j, c); }
+{
+    int32_t i, j;
+    if (rec_on) {                               /* (what is outside is cut off, as it is on the screen) */
+        if (x < 0) { w += x; x = 0; }
+        if (y < 0) { h += y; y = 0; }
+        if (x + w > cvw) w = cvw - x;
+        if (y + h > cvh) h = cvh - y;
+        if (w > 0 && h > 0) { put_f(0.0f); put_f((float)x); put_f((float)y); put_f((float)w); put_f((float)h); put_f((float)c); }
+        return;
+    }
+    for (j = y; j < y + h; j++) for (i = x; i < x + w; i++) pset(i, j, c);
+}
 static void f_cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 {
     int32_t dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1, dy = y1 > y0 ? y0 - y1 : y1 - y0, sy = y0 < y1 ? 1 : -1;
@@ -76,7 +117,7 @@ static void f_cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c
     }
 }
 static void f_cv_blit(int32_t x, int32_t y)
-{ int32_t i, j; dirty = 1; for (j = 0; j < cvh; j++) for (i = 0; i < cvw; i++) if (x + i < 240 && y + j < 240) fb[(y + j) * 240 + x + i] = cv[j * cvw + i]; }
+{ int32_t i, j; if (rec_on) return; dirty = 1; for (j = 0; j < cvh; j++) for (i = 0; i < cvw; i++) if (x + i < 240 && y + j < 240) fb[(y + j) * 240 + x + i] = cv[j * cvw + i]; }
 static int32_t f_text_w(uint32_t big, const char *s)
 { const felucca_font_t *f = big ? &FONT_L : &FONT_S; int32_t w = 0; for (; *s; s++) w += f->adv[glyph(f, (uint8_t)*s)] << f->x2; return w; }
 static void f_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s, uint16_t fg, uint32_t center)
@@ -188,6 +229,7 @@ EXPORT void jp_ui(uint32_t ev, int32_t arg) { hb_module.ui(ev, arg); }
 EXPORT void jp_midi(uint32_t st, uint32_t d1, uint32_t d2) { hb_module.midi(st, d1, d2); }
 EXPORT void jp_draw(uint32_t full) { hb_module.draw(full); }
 EXPORT uint16_t *jp_fb(void) { return fb; }
+EXPORT float *jp_pic(uint32_t pg) { rec_n = 1; rec_on = 1; pic_draw(pg % NPAGES); rec_on = 0; rec[0] = (float)rec_n; return rec; }
 EXPORT uint8_t *jp_leds(void) { return ledv; }
 EXPORT uint32_t jp_cpu_shown(void) { return jp_cpu; }
 EXPORT uint32_t jp_dirty(void) { uint32_t d = dirty; dirty = 0; return d; }
