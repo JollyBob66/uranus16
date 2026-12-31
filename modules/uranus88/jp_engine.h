@@ -1076,12 +1076,12 @@ static uint8_t sm_ok[2];
 static const uint8_t SMOOTH[] = {P_XMOD, P_PW, P_V2FINE, P_MIX1, P_MIX2, P_HPF, P_LEVEL, P_CUTOFF, P_RES, P_ENVMOD,
                                  P_VCFLFO, P_KEYFLW, P_VCFVEL, P_LFOVCO, P_ENVVCO, P_TREM, P_S1, P_S2, P_PW2, P_S3};
 
+static const float JP_RANGE1[6] = {-36.0f, -24.0f, -12.0f, 0.0f, 12.0f, 24.0f};
+static const float JP_RANGE2[9] = {-36.0f, -24.0f, -12.0f, 0.0f, 12.0f, 24.0f, 5.0f, 7.0f, -5.0f};   /* and intervals */
 static void derive(uint32_t L, uint32_t nsb)
 {
     const volatile uint8_t *p = lay_p(L);
     jp_ctl_t *c = &jcl[L];
-    static const float RANGE[6] = {-36.0f, -24.0f, -12.0f, 0.0f, 12.0f, 24.0f};
-    static const float RANGE2[9] = {-36.0f, -24.0f, -12.0f, 0.0f, 12.0f, 24.0f, 5.0f, 7.0f, -5.0f};   /* and intervals */
     float lr, x, inc, *q = sm[L];
     uint32_t i;
     {
@@ -1114,8 +1114,8 @@ static void derive(uint32_t L, uint32_t nsb)
     c->pw2_man = i == PWM_MAN ? x : 0.0f;
     c->pw2_lfo = i == PWM_LFO ? x : 0.0f;
     c->pw2_env = i == PWM_ENV3 ? x : 0.0f;
-    c->r1 = RANGE[p[P_V1RANGE] > 5u ? 5u : p[P_V1RANGE]];
-    c->r2 = RANGE2[p[P_V2RANGE] > 8u ? 8u : p[P_V2RANGE]];
+    c->r1 = JP_RANGE1[p[P_V1RANGE] > 5u ? 5u : p[P_V1RANGE]];
+    c->r2 = JP_RANGE2[p[P_V2RANGE] > 8u ? 8u : p[P_V2RANGE]];
     c->fine = (q[P_V2FINE] - 64.0f) * (1.0f / 64.0f);
     c->m1 = q[P_MIX1] * (0.8f / 127.0f);
     c->m2 = q[P_MIX2] * (0.8f / 127.0f);
