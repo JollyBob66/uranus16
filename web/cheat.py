@@ -90,7 +90,7 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 @media screen {{ body {{ background: #d9dadb; padding: 14px; }} section {{ background: #fff; padding: 9mm 10mm; margin-bottom: 14px; max-width: 297mm; overflow-x: auto; }} }}
 @media screen and (max-width: 900px) {{ section {{ padding: 14px; }} .cols {{ grid-template-columns: 1fr; }} .sounds {{ grid-template-columns: repeat(2, 1fr); }} .big {{ grid-column: 1 / -1; }} .big ol {{ columns: 2; }} table {{ min-width: 760px; }} .kb {{ min-width: 560px; }} header {{ flex-wrap: wrap; }} }}
 </style></head><body>
-<section><header><h1>URANUS 16</h1><p>Every page and knob. The button on the left opens the first page, pressing it again goes to the next.</p></header>
+<section><header><h1>URANUS 16</h1><p>Every page and knob. The button on the left opens its first page; press again for the next. Squares on the screen show which.</p></header>
 <table><thead><tr><th>Button</th><th>Page</th><th style="width:22%">Knob 1</th><th style="width:25%">Knob 2</th><th style="width:21%">Knob 3</th><th style="width:18%">Knob 4</th></tr></thead><tbody>{rows}</tbody></table>
 <footer>The number in the grey box is the control's MIDI CC, in and out. Controls with a CC are saved with the sound; the others are shared by all sounds. SELECT turns through all {len(pages)} pages.</footer></section>
 <section class="two"><header><h1>URANUS 16</h1><p>Sounds, drums and everyday moves</p></header>
