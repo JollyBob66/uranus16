@@ -53,5 +53,31 @@ with sync_playwright() as p:
     J('()=>{const k=JSON.parse(localStorage.getItem("uranus16.edit"));delete k.r;delete k.g;localStorage.setItem("uranus16.edit",JSON.stringify(k))}'); g.reload(); g.wait_for_function('window.uranusEd'); ck(len(R()['pat'])==8,'ett minne från 1.1 går bra')
     for wd,h in ((1280,720),(1366,650),(1440,900)): g.set_viewport_size({'width':wd,'height':h}); w(); m=J('''()=>[Math.round(document.querySelector('.hands').getBoundingClientRect().top-document.getElementById('rhythm').getBoundingClientRect().bottom),Math.round(innerHeight-document.getElementById('keys').getBoundingClientRect().bottom),document.documentElement.scrollWidth-innerWidth,[...document.querySelectorAll('#rhythm button,#rhythm select,#rhythm input')].filter(e=>e.offsetParent&&e.scrollWidth>e.clientWidth+1).length]'''); ck(m[0]>=-1 and m[1]>=-1 and m[2]<=0 and not m[3],'%d x %d: ryms %s'%(wd,h,m)); g.screenshot(path='build/editor/rhythm%d.png'%wd)
     g.set_viewport_size({'width':390,'height':800}); w(); ck(J('document.documentElement.scrollWidth<=innerWidth') and cell(0,0).bounding_box()['width']>=15,'390: ingen sidledsrullning'); g.screenshot(path='build/editor/rhythm390.png',full_page=True)
+    # ---- undo is kept as any change is
+    g.set_viewport_size({'width':1280,'height':720}); opn=lambda:(g.reload(),g.wait_for_function('window.uranusEd'),w(150)); mine=R(); g.click('#snew'); w(500); g.click('#undo'); w(500); opn(); ck(R()==mine,'ett ångra är kvar efter omladdning')
+    # ---- Compare is on, and something else is done: the sound being made is never lost
+    ix=lambda k:J('k=>uranusEd.PAR.findIndex(p=>p.id===k)',k); CUT=ix('CUTOFF'); V=lambda i=CUT:J('i=>uranusEd.S.v[i]',i); T=lambda v,q,i=CUT:J('([i,v,q])=>uranusEd.turn(i,v,q)',[i,v,q]); on=lambda:g.get_attribute('#cmp','aria-pressed')=='true'; comp=lambda:(g.click('#more'),g.click('#cmp'),w())
+    g.select_option('#sound','60'); was=V(); T(12,'t1'); T(99,'t2'); comp(); ck(V()==was and on(),'(Compare: som laddat)'); a=pat(); cell(5,2).click(); ck(V()==99 and not on() and pat()!=a,'Compare på, och ett steg i Rhythm: mitt ljud är tillbaka'); g.click('#undo'); ck(V()==99 and pat()==a,'ångra tar bara steget'); g.click('#undo'); ck(V()==12,'och nästa ångra ljudet')
+    g.click('#redo'); comp(); g.click('#undo'); ck(V()==12 and not on(),'ångra med Compare på: från mitt ljud'); g.click('#redo'); ck(V()==99,'gör om')
+    comp(); T(40,'t3',ix('RES')); ck(V()==was and not on(),'en ratt med Compare på: från det som hörs'); g.click('#undo'); g.click('#undo'); ck(V()==99,'men mitt ljud finns i ångra')
+    comp(); g.select_option('#sound','61'); ck(not on(),'ett annat ljud: Compare av'); g.click('#undo'); g.click('#undo'); ck(V()==99,'och mitt i ångra'); comp(); w(500); opn(); ck(V()==99,'sidan laddas om med Compare på: mitt ljud')
+    # ---- after a slider or a list the letters play and Ctrl+Z works
+    tab('Rhythm'); g.click('#snew'); a=R()['a']; q=g.locator('#gn').bounding_box(); g.mouse.click(q['x']+q['width']*.95,q['y']+q['height']/2); w(); ck(R()['a']!=a,'(reglaget)'); g.keyboard.down('a'); w(); ck(g.locator('.k.down').count()==1,'bokstäverna spelar efter ett reglage'); g.keyboard.up('a'); g.keyboard.press('Control+z'); w(); ck(R()['a']==a,'och Ctrl+Z ångrar')
+    g.locator('#key').dispatch_event('pointerdown'); g.select_option('#key','G'); ck(J('document.activeElement.id')!='key','och efter en lista')
+    # ---- the pointer stays within what the keys can reach
+    for n in range(14): q=g.locator('#roll').bounding_box(); g.mouse.click(q['x']+q['width']*(2+n%9+.5)/16,q['y']+q['height']-3); g.click('#undo'); g.click('#redo')
+    lo=min(R()['a']); 
+    for n in range(24): q=g.locator('#roll').bounding_box(); g.mouse.click(q['x']+q['width']*(2+n%9+.5)/16,q['y']+3); g.click('#undo'); g.click('#redo')
+    ck(lo>=24 and max(n for n in R()['a'] if n<128)<=96,'längst ner och längst upp: aldrig utanför 24..96 (%d)'%lo)
+    # ---- a finger that scrolls the page changes nothing
+    c2=b.new_context(viewport={'width':390,'height':800},has_touch=True,is_mobile=True); h=c2.new_page(); h.on('pageerror',lambda e:errs.append(str(e))); h.goto(U); h.wait_for_function('window.uranusEd'); h.locator('[role=tab]').filter(has_text='Rhythm').first.click(); h.wait_for_timeout(150); cdp=c2.new_cdp_session(h); HR=lambda:h.evaluate('JSON.stringify([uranusEd.S.r.pat[0],uranusEd.S.r.a])')
+    def swipe(sel,n,dx,dy):
+        e=h.locator(sel).nth(n); h.evaluate('scrollTo(0,0)'); e.scroll_into_view_if_needed(); h.wait_for_timeout(80); q=e.bounding_box(); x=q['x']+q['width']/2; y=q['y']+q['height']*.4; s=h.evaluate('scrollY'); T=lambda t,*pt:cdp.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':a,'y':b} for a,b in pt]}); T('touchStart',(x,y))
+        for i in range(1,11 if dx or dy else 0): T('touchMove',(x+dx*i/10,y+dy*i/10)); h.wait_for_timeout(16)
+        T('touchEnd'); h.wait_for_timeout(150); return abs(h.evaluate('scrollY')-s)
+    for sel,n in (('#grid .c',4*16+7),('#roll .s',3)):
+        for dx in (0,30): a=HR(); d=swipe(sel,n,dx,-140); ck(d>60 and HR()==a,'%s: sidan rullas med fingret (%d), inget ändras'%(sel[:5],d))
+        a=HR(); swipe(sel,n,0,0); ck(HR()!=a,'%s: en tryckning ändrar'%sel[:5]); h.click('#undo'); a=h.evaluate('uranusEd.S.r'); swipe(sel,n,100,4); z=h.evaluate('uranusEd.S.r'); k=bin(a['pat'][0][4]^z['pat'][0][4]).count('1') if 'grid' in sel else sum(x!=y for x,y in zip(a['a'],z['a'])); ck(k>=3,'%s: dra i sidled ändrar flera (%d)'%(sel[:5],k)); h.click('#undo'); ck(h.evaluate('uranusEd.S.r')==a,'och ett ångra tar dem')
+    c2.close()
     ck(not errs,'inga fel i konsolen %s'%errs[:3]); b.close()
 print("KLART" if not bad else "FEL: %s"%bad)
