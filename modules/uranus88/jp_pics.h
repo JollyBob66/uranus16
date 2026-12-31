@@ -7,6 +7,10 @@
 
 #define PIC_W 224                               /* the curve: x 8 .. 231 */
 #define PIC_H 80
+#ifndef PIC_HOOK                                /* the browser editor takes the curves as they are, and how a text is placed (web/wasm.c) */
+#define PIC_HOOK(kind, x0, n, a, b, c) 0
+#define PIC_ANCHOR(at) ((void)0)
+#endif
 #define C_GRID HB_RGB(26, 26, 30)
 #define C_MID  HB_RGB(62, 62, 68)
 static float pic_y[PIC_W];
@@ -21,7 +25,7 @@ static float pic_log2(float x)                  /* to about 1/1000 */
     r.f = x < 1e-30f ? 1e-30f : x;
     e = (int32_t)(r.u >> 23) - 127;
     r.u = (r.u & 0x7FFFFFu) | 0x3F800000u;
-    return (float)e - 2.7868f + r.f * (4.0470f + r.f * (-1.5917f + r.f * (0.3767f - 0.0452f * r.f)));
+    return (float)e - 2.512877f + r.f * (4.070136f + r.f * (-2.120699f + r.f * (0.645144f - 0.081614f * r.f)));
 }
 static float pic_sin(float t)                   /* t in turns, 0 or more */
 {
@@ -38,6 +42,7 @@ static float unit(uint32_t v) { return (float)v * (1.0f / 127.0f); }
 static void pic_line(int32_t x0, int32_t n, int32_t mid, float amp, uint16_t c)
 {
     int32_t i, y, was = 0;
+    if (PIC_HOOK(2, x0, n, mid, amp, c)) return;
     for (i = 0; i < n; i++) {
         float v = pic_y[i] > 1.0f ? 1.0f : pic_y[i] < -1.0f ? -1.0f : pic_y[i];
         y = mid - (int32_t)(v * amp + (v < 0.0f ? -0.5f : 0.5f));
@@ -49,6 +54,7 @@ static void pic_line(int32_t x0, int32_t n, int32_t mid, float amp, uint16_t c)
 static void pic_fill(int32_t x0, int32_t n, int32_t top, int32_t h, uint16_t c)
 {
     int32_t i, y, was = 0;
+    if (PIC_HOOK(3, x0, n, top, h, c)) return;
     for (i = 0; i < n; i++) {
         float v = pic_y[i] > 1.0f ? 1.0f : pic_y[i] < 0.0f ? 0.0f : pic_y[i];
         y = top + h - (int32_t)(v * (float)h + 0.5f);
@@ -58,9 +64,10 @@ static void pic_fill(int32_t x0, int32_t n, int32_t top, int32_t h, uint16_t c)
         was = y;
     }
 }
-static void pic_text(int32_t x, int32_t y, const char *s, uint16_t c) { D_cv_text(x, y, 0, s, c); }
-static void pic_right(int32_t y, const char *s, uint16_t c) { D_cv_text(232 - H->text_w(0, s), y, 0, s, c); }
-static void pic_off(void) { D_cv_text(120 - H->text_w(1, "OFF") / 2, 24, 1, "OFF", C_MID); }
+static void pic_text(int32_t x, int32_t y, const char *s, uint16_t c) { PIC_ANCHOR(0); D_cv_text(x, y, 0, s, c); }
+static void pic_right(int32_t y, const char *s, uint16_t c) { PIC_ANCHOR(2); D_cv_text(232 - H->text_w(0, s), y, 0, s, c); }
+static void pic_mid(int32_t x, int32_t y, uint32_t big, const char *s, uint16_t c) { PIC_ANCHOR(1); D_cv_text(x - H->text_w(big, s) / 2, y, big, s, c); }
+static void pic_off(void) { pic_mid(120, 24, 1, "OFF", C_MID); }
 
 /* ---- the oscillators: three periods at 8', computed as voice_render does, a step a column */
 static float pic_width(uint32_t vco)            /* the pulse's width: where it is furthest from a square */
@@ -130,7 +137,7 @@ static void pic_pulse(int32_t y, uint32_t vco, uint16_t c)  /* PULSE WIDTH's two
     put(e, vco == 2u ? N_W2[w & 3u] : N_W1[w & 3u]);
     i = H->text_w(0, b);
     D_cv_rect(128 - i / 2 - 4, y + 7, i + 8, 18, C_BG);
-    pic_text(128 - i / 2, y + 8, b, C_AMBER);
+    pic_mid(128, y + 8, 0, b, C_AMBER);
 }
 
 /* ---- envelopes and the LFO */
@@ -218,7 +225,7 @@ static void pic_assign(uint16_t c)              /* what one key plays */
     float d = unit(jp_p[P_VDEPTH]);
     int32_t x = 10 + pic_key_x(24, 10), w = (int32_t)jp_p[P_BEND];
     for (i = 0; i < 128u; i++) pic_key[i] = 0;
-    pic_text(120 - H->text_w(0, SAY[m]) / 2, 0, SAY[m], C_TEXT);
+    pic_mid(120, 0, 0, SAY[m], C_TEXT);
 #define VOICE(px, lv) D_cv_rect((px), 40 - (int32_t)((lv) * 20.0f), 2, (int32_t)((lv) * 20.0f) + 1, c)
     if (b == AS_CHORD) {
         const int8_t *iv = CHORDS_IV[(uint32_t)(d * 13.99f)];
