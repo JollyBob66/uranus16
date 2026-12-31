@@ -67,7 +67,7 @@ static const char *const N_DEST[] = {"VCO-1", "BOTH", "VCO-2"};
 static const char *const N_PWM[] = {"MAN", "LFO", "ENV-3"};
 static const char *const N_PW2[] = {"=VCO-1", "MAN", "LFO", "ENV-3"};
 static const char *const N_SLOPE[] = {"24 DB", "12 DB"};
-static const char *const N_ENVSEL[] = {"ENV-1", "ENV-2", "-ENV-1"};
+static const char *const N_ENVSEL[] = {"ENV-1", "ENV-2", "-ENV-1", "ENV-3"};
 static const char *const N_LW[] = {"TRI", "SAW", "SQR", "RAND", "KEY"};
 static const char *const N_CH[] = {"OFF", "I", "II", "I+II"};
 static const char *const N_AS[] = {"POLY1", "POLY2", "UNISON", "SOLO", "CHORD", "UNI TR", "SOLO TR"};
@@ -171,7 +171,7 @@ static uint8_t libx[JP_PATCHES][NX];            /* a slot's values from P_PW2 on
 static uint8_t libr[JP_PATCHES];                /* what the store has for it: */
 #define R_ANY 1u                                /* a record in one of its copies, perhaps of an earlier sound */
 #define R_FITS 2u                               /* one that is this sound's */
-static const uint8_t NEW0[NX] = {0, 0, 0, 64, 64, 64, 0, 44, 90, 96};     /* the values of a sound from before 1.1: it sounds as it did
+static const uint8_t NEW0[NX] = {0, 0, 0, 64, 64, 64, 0, 44, 90, 96, 0};     /* the values of a sound from before 1.1: it sounds as it did
                                                  * (and FLANGER, turned from OFF, starts with something to hear) */
 static uint8_t slot_val(uint32_t i, uint32_t j) { return j < NS ? lib[i].p[j] : libx[i][j - NS]; }
 static uint8_t cur, page, edited, octave = 2;  /* octave 2: the keys from F3 */
@@ -226,15 +226,21 @@ typedef char jp_bank_fits[sizeof libbank <= 8176u && sizeof(jp_patch_t) == 62u &
 static int lib_put(uint32_t i, const volatile uint8_t *v, const char *name);
 static uint8_t pc_bank;                         /* MIDI bank select (CC 0 / 32): program change 0..127 in 1..128 or 129..256 */
 
+/* VCF MODULATION's ENV has a fourth choice, ENV-3, which came in 1.2 and has a value of its own: a longer list would change what CC 85 and
+ * the saved sounds mean. P_VCFENV is ENV-1 beside it, for the versions that do not know it */
+static const jp_knob_t K_VCFE3 = {0, P_VCFE3, 1, K_ENUM, "ENV", N_ONOFF};
+static int env_knob(const jp_knob_t *k) { return !k->glob && k->idx == P_VCFENV; }
+static uint8_t knob_max(const jp_knob_t *k) { return env_knob(k) ? 3u : k->max; }
 static uint8_t valget(const jp_knob_t *k)
 {
+    if (env_knob(k) && jp_p[P_VCFE3]) return 3u;
     if (k->glob == 2u) return jp_g[G_DRINST] < DR_N ? jp_dk[k->idx][jp_g[G_DRINST]] : 0u;   /* the kit's chosen voice */
     if (!k->glob && k->idx == P_PW2 && jp_p[P_PWM2] == PW2_VCO1) return jp_p[P_PW];     /* it follows: what is heard */
     if (!k->glob && k->idx >= P_A3 && k->idx <= P_R3 && !jp_p[P_A3]) return jp_p[k->idx - P_A3 + P_A1];
     return k->glob ? jp_g[k->idx] : jp_p[k->idx];
 }
 
-static void valset(const jp_knob_t *k, int32_t v)
+static void valset(const jp_knob_t *k, int32_t v)       /* (of ENV, in VCF MODULATION: its three first) */
 {
     if (v < 0) v = 0;
     if (v > k->max) v = k->max;
@@ -481,11 +487,13 @@ static const uint8_t P_CC[NP] = {
     3, 9,                   /* PULSE WIDTH: VCO-2's width, PWM */
     80, 81, 82, 83,         /* ENV-3: A D S R */
     116, 117, 95, 118,      /* FLANGER: mode, rate, depth, feedback */
+    92,                     /* VCF MOD: ENV is ENV-3 (64 and up) */
 };
 
 static const jp_knob_t *knob_of(uint32_t idx)  /* the patch value's knob, for its range */
 {
     uint32_t pg, j;
+    if (idx == P_VCFE3) return &K_VCFE3;
     for (pg = 0; pg < NPAGES; pg++)
         for (j = 0; j < 4u; j++)
             if (!PAGES[pg].k[j].glob && PAGES[pg].k[j].idx == idx && PAGES[pg].k[j].label) return &PAGES[pg].k[j];
@@ -501,6 +509,7 @@ static int cc_in(uint32_t cc, uint32_t v)       /* 1: a patch value's CC */
             const jp_knob_t *k = knob_of(i);
             ed_got = i ? i < NS ? ed_got : ed_got | 1u << (i - NS) : 0u;     /* (a sound is sent from its first value on) */
             if (k) valset(k, (int32_t)((v * k->max * 2u + 127u) / 254u));
+            if (i == P_VCFENV) valset(&K_VCFE3, 0);     /* (its own CC comes after this one) */
             return 1;
         }
     return 0;
@@ -509,9 +518,9 @@ static int cc_in(uint32_t cc, uint32_t v)       /* 1: a patch value's CC */
 /* The web editor and the synth tell each other which sound is on, on one CC of their own:
  *   0, the letters (32..95), then 1 (a sound: its values came first) or 5 (the same sound, another name)
  *   3 from the editor every other second: it listens. Only then does the synth send: 2, all values, the name.
- *   4 from the editor: does the synth know what 1.1 brought? 6: yes (an older one says nothing) */
+ *   4 from the editor: does the synth know what 1.1 brought? 6: yes, and 7: what 1.2 did too (an older one says nothing) */
 #define CC_ED 119u
-enum { ED_BEGIN = 0, ED_SOUND = 1, ED_ALL = 2, ED_HERE = 3, ED_ASK = 4, ED_RENAME = 5, ED_YES = 6 };
+enum { ED_BEGIN = 0, ED_SOUND = 1, ED_ALL = 2, ED_HERE = 3, ED_ASK = 4, ED_RENAME = 5, ED_YES = 6, ED_YES12 = 7 };
 #define ED_IDLE 255u
 static char ed_buf[JP_NAME];
 static uint8_t ed_n = ED_IDLE, ed_on, ed_at = ED_IDLE, ed_asked;
@@ -556,7 +565,7 @@ static void ed_in(uint32_t v)
 static void ed_poll(uint32_t now)               /* a few messages a time: the host's queue takes 64 */
 {
     uint32_t n;
-    if (ed_asked) { ed_asked = 0; H->midi_send(0xB0u, CC_ED, ED_YES); }
+    if (ed_asked) { ed_asked = 0; H->midi_send(0xB0u, CC_ED, ED_YES); H->midi_send(0xB0u, CC_ED, ED_YES12); }
     if (ed_on && now - ed_ms > 5000u) { ed_on = 0; ed_at = ED_IDLE; }
     if (!ed_on) return;
     if (ed_dirty) { ed_dirty = 0; ed_at = 0; H->midi_send(0xB0u, CC_ED, ED_ALL); }
@@ -615,7 +624,12 @@ static void knob(const jp_knob_t *k, uint32_t id, int32_t arg)
     else t = v + arg * SWEEP[sp];
     if (k->kind == K_PM && ((v < 64 && t > 64) || (v > 64 && t < 64))) t = 64;   /* stops at its middle */
     if (t < 0) t = 0;
-    if (t > (int32_t)k->max) t = k->max;
+    if (t > (int32_t)knob_max(k)) t = knob_max(k);
+    if (env_knob(k)) {                          /* (P_VCFENV first: its CC turns ENV-3 off) */
+        if (jp_p[P_VCFENV] != (t < 3 ? t : 0)) own_set(P_VCFENV, t < 3 ? (uint32_t)t : 0u, NP);
+        if (jp_p[P_VCFE3] != (t == 3)) own_set(P_VCFE3, t == 3, NP);
+        return;
+    }
     if (!k->glob && k->idx == P_A3 && !jp_p[P_A3] && arg < 0) return;     /* =ENV-1 is furthest to the left */
     if (!k->glob && t != v) own_first(k->idx);
     valset(k, t);
@@ -778,7 +792,7 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
 {
     if (k->idx == P_A3 && !k->glob && !jp_p[P_A3]) { put(b, "=ENV-1"); return; }
     switch (k->kind) {
-    case K_ENUM: put(b, k->names[v > k->max ? k->max : v]); break;
+    case K_ENUM: put(b, k->names[v > knob_max(k) ? knob_max(k) : v]); break;
     case K_BPM:
         if (jp_ext) { b = put(b, "EXT "); put_u(b, (uint32_t)(jp_ext_bpm + 0.5f)); }   /* MIDI clock's tempo */
         else { b = put_u(b, 40u + v); put(b, " BPM"); }
@@ -950,7 +964,7 @@ static void draw_knobs(uint32_t lit)            /* lit: the knob turned just now
         big = H->text_w(1, b) <= 54;
         D_cv_text(x + 30 - H->text_w(big, b) / 2, big ? 18 : 26, big, b, C_AMBER);
         if (k->kind == K_ENUM) {                /* a lamp for each choice */
-            int32_t n = k->max + 1, d = 50 / n > 14 ? 14 : 50 / n;
+            int32_t n = knob_max(k) + 1, d = 50 / n > 14 ? 14 : 50 / n;
             for (j = 0; j < (uint32_t)n; j++) D_cv_rect(x + 30 - d * n / 2 + (int32_t)j * d + 1, 55, d - 2, 5, j == v ? C_LED : C_LEDOFF);
             continue;
         }
@@ -1387,4 +1401,62 @@ static void release(void)
     after_v = 0.0f;
 }
 
-HB_DESC = {HB_ABI, "URANUS 16", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_MIDI_RT, midi};
+/* ------------------------------------------------------------------------------------------------ the rhythm, by USB
+ * The drum patterns, the sequence and the kit, to and from the web editor (its Rhythm tab, and its backup). fm1-dock carries a
+ * message to data() with a check on it, and the answer back: 0, or one byte. So it is read one byte at a time, all of it with a
+ * check of its own ('k': a step may be changed here meanwhile), and written a pattern at a time or everything at once.
+ *   the bytes: the patterns (rows of 16 bits, the low byte first), LENGTH, track 1, track 2, the kit's TUNE, DECAY, LEVEL
+ *   'r' at          the byte at `at`                       'k' i             byte i of their CRC-32, taken at 'k' 0
+ *   'w' at bytes..  written, all of them or none           'p' n             pattern n is the chosen one
+ * Errors: 1 what cannot be, 2 it is recording, 3 not a message of these. A byte that was asked for has 256 added to it. */
+#define RH_LEN (2u * DR_PATTERNS * DR_ROWS)
+#define RH_SEQ (RH_LEN + 1u)
+#define RH_KIT (RH_SEQ + 2u * JP_STEPS)
+#define RH_N   (RH_KIT + 3u * DR_N)
+typedef char jp_rhythm_fits[RH_N == 201u ? 1 : -1];     /* (web/rhythm.js has the same) */
+
+static uint8_t rh_get(uint32_t i)
+{
+    if (i < RH_LEN) return (uint8_t)(jp_pat[i / 2u / DR_ROWS][i / 2u % DR_ROWS] >> (i & 1u) * 8u);
+    if (i == RH_LEN) return jp_g[G_SEQLEN];
+    if (i < RH_KIT) return i < RH_SEQ + JP_STEPS ? jp_seq[i - RH_SEQ] : jp_seq2[i - RH_SEQ - JP_STEPS];
+    return jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N];
+}
+static int rh_can(uint32_t i, uint32_t v) { return i < RH_LEN || (i == RH_LEN ? v < JP_STEPS : i < RH_KIT ? v < 128u || v >= SEQ_TIE : i < RH_N && v < 128u); }
+static void rh_set(uint32_t i, uint32_t v)
+{
+    if (i < RH_LEN) {
+        volatile uint16_t *w = &jp_pat[i / 2u / DR_ROWS][i / 2u % DR_ROWS];
+        *w = (uint16_t)(i & 1u ? (*w & 0xFFu) | v << 8 : (*w & 0xFF00u) | v);
+    } else if (i == RH_LEN) jp_g[G_SEQLEN] = (uint8_t)v;
+    else if (i < RH_SEQ + JP_STEPS) jp_seq[i - RH_SEQ] = (uint8_t)v;
+    else if (i < RH_KIT) jp_seq2[i - RH_SEQ - JP_STEPS] = (uint8_t)v;
+    else jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N] = (uint8_t)v;
+}
+static uint32_t rh_crc(void)
+{
+    uint32_t c = 0xFFFFFFFFu, i, k;
+    for (i = 0; i < RH_N; i++) for (c ^= rh_get(i), k = 0; k < 8u; k++) c = c >> 1 ^ (c & 1u ? 0xEDB88320u : 0u);
+    return ~c;
+}
+static int data(const uint8_t *p, uint32_t n)
+{
+    static uint32_t crc;
+    uint32_t i;
+    if (!n || (p[0] != 'r' && p[0] != 'k' && p[0] != 'w' && p[0] != 'p')) return 3;
+    if (n < (p[0] == 'w' ? 3u : 2u)) return 1;
+    switch (p[0]) {
+    case 'r': return p[1] < RH_N ? 256 + rh_get(p[1]) : 1;
+    case 'k': if (!p[1]) crc = rh_crc(); return p[1] < 4u ? (int)(256u + (crc >> p[1] * 8u & 255u)) : 1;
+    case 'p': if (p[1] >= DR_PATTERNS) return 1; jp_g[G_PATTERN] = p[1]; break;
+    default:
+        if (jp_seq_rec) return 2;
+        for (i = 2; i < n; i++) if (!rh_can(p[1] + i - 2u, p[i])) return 1;
+        for (i = 2; i < n; i++) rh_set(p[1] + i - 2u, p[i]);
+        break;
+    }
+    settings_due = H->ms() + 2000u;
+    return 0;
+}
+
+HB_DESC = {HB_ABI, "URANUS 16", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_MIDI_RT | HB_F_DATA, midi, data};
