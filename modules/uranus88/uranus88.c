@@ -896,16 +896,25 @@ static int32_t chip(int32_t x, const char *s)   /* something that is on, right t
     D_cv_text(x - w - 3, 20, 0, s, C_BG);
     return x - w - 8;
 }
+/* a red digit of seven segments, 15 x 28, the dark ones seen too (0..9, 10: all dark, 11: a dash) */
+static void seg_digit(int32_t x, int32_t y, uint32_t d)
+{
+    static const uint8_t SEG[12] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F, 0, 0x40},   /* gfedcba */
+                         AT[7][4] = {{3, 0, 9, 3}, {12, 2, 3, 11}, {12, 15, 3, 11}, {3, 25, 9, 3}, {0, 15, 3, 11}, {0, 2, 3, 11}, {3, 13, 9, 3}};
+    uint32_t i;
+    for (i = 0; i < 7u; i++) D_cv_rect(x + AT[i][0], y + AT[i][1], AT[i][2], AT[i][3], SEG[d] >> i & 1u ? C_LED : C_LEDOFF);
+}
 static void draw_patch(void)
 {
     char b[24], *e;
-    uint32_t dash = ed_new && !save_mode, j;    /* a sound from the editor, in no slot yet: --- */
+    uint32_t dash = ed_new && !save_mode, no = (save_mode ? save_to : cur) + 1u, j;     /* a sound from the editor, in no slot yet: --- */
     const char *from = save_mode ? lib[save_to].name : name_now();
     int32_t x = 234;
     D_cv_begin(240, 38, C_WIN);
-    if (dash) put(b, "---"); else put_u(b, (save_mode ? save_to : cur) + 1u);
-    D_cv_text(8, 3, 1, b, C_LED);
-    if (edited && !save_mode) D_cv_rect(10 + H->text_w(1, b), 27, 4, 4, C_LED);     /* the edit dot */
+    seg_digit(5, 5, dash ? 11u : no >= 100u ? no / 100u : 10u);     /* 1..256, the leading zeros dark */
+    seg_digit(23, 5, dash ? 11u : no >= 10u ? no / 10u % 10u : 10u);
+    seg_digit(41, 5, dash ? 11u : no % 10u);
+    if (edited && !save_mode) D_cv_rect(59, 30, 3, 3, C_LED);   /* the edit dot */
     for (j = 0; j < JP_NAME; j++) b[j] = from[j];   /* (a 12-letter name has no 0 after it) */
     b[JP_NAME] = 0;
     if (save_mode) {                            /* what would be written over */
