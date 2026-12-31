@@ -196,6 +196,52 @@ int main(int argc, char **argv)
         CHECK(saves == 0, "OCT+ then OCT-: as stored, no write (%d)", saves);
         printf("%s\n", fails ? "SAVE TESTS FAILED" : "all save tests ok");
         return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "rhythm")) {    /* the patterns, the sequence and the kit, to and from the computer (data()) */
+        enum { N = 201 };
+        static uint8_t was[N], now[N], m[HB_DATA_MAX];
+        uint32_t i, k, crc = 0xFFFFFFFFu;
+        int bad = 0;
+#define DATA(n) hb_module.data(m, n)
+#define ASK(c, i) (m[0] = (uint8_t)(c), m[1] = (uint8_t)(i), DATA(2u))
+#define ALL(b) for (i = 0; i < N; i++) { int v = ASK('r', i); CHECK_Q((v & ~255) == 256); (b)[i] = (uint8_t)v; }
+#define CHECK_Q(c) do { if (!(c)) { bad++; fprintf(stderr, "FAIL: %s (line %d)\n", #c, __LINE__); } } while (0)
+        CHECK_Q((hb_module.flags & HB_F_DATA) && hb_module.data);
+        ALL(was);
+        for (k = 0; k < 8u; k++) for (i = 0; i < 9u; i++) CHECK_Q((was[k * 18u + i * 2u] | was[k * 18u + i * 2u + 1u] << 8) == jp_pat[k][i]);
+        CHECK_Q(was[144] == jp_g[G_SEQLEN]);
+        for (i = 0; i < 16u; i++) CHECK_Q(was[145u + i] == jp_seq[i] && was[161u + i] == jp_seq2[i]);
+        for (i = 0; i < 24u; i++) CHECK_Q(was[177u + i] == jp_dk[i / 8u][i % 8u]);
+        CHECK_Q(ASK('r', N) == 1);
+        /* the check of them all, as it was when it was first asked for */
+        for (i = 0; i < N; i++) { crc ^= was[i]; for (k = 0; k < 8u; k++) crc = crc & 1u ? crc >> 1 ^ 0xEDB88320u : crc >> 1; }
+        crc = ~crc;
+        for (i = 0; i < 4u; i++) { CHECK_Q(ASK('k', i) == (int)(256u | (crc >> 8u * i & 255u))); jp_seq[3] = 50; }
+        jp_seq[3] = was[148];
+        /* one pattern in, the others as they were */
+        for (i = 0; i < 1000u; i++) { block(); hb_module.draw(0); }
+        saves = 0;
+        m[0] = 'w'; m[1] = 3 * 18; for (i = 0; i < 18u; i++) m[2u + i] = (uint8_t)(i * 37u + 1u);
+        CHECK_Q(DATA(20u) == 0 && DATA(20u) == 0);      /* (a message sent again is taken again) */
+        ALL(now);
+        for (i = 0; i < N; i++) CHECK_Q(now[i] == (i >= 54u && i < 72u ? (uint8_t)((i - 54u) * 37u + 1u) : was[i]));
+        CHECK_Q(ASK('p', 3) == 0 && jp_g[G_PATTERN] == 3 && ASK('p', 8) == 1 && jp_g[G_PATTERN] == 3);
+        for (i = 0; i < 1000u; i++) { block(); hb_module.draw(0); }
+        CHECK_Q(saves == 1);        /* kept, in the next pause */
+        /* what cannot be is refused, and all of it */
+        m[0] = 'w'; m[1] = 144; m[2] = 16; m[3] = 60; CHECK_Q(DATA(4u) == 1);
+        m[2] = 11; m[3] = 128; CHECK_Q(DATA(4u) == 1);
+        m[1] = 145; m[2] = 60; m[3] = 200; CHECK_Q(DATA(4u) == 1);
+        m[1] = 177; m[2] = 10; m[3] = 128; CHECK_Q(DATA(4u) == 1);
+        m[1] = 199; m[2] = m[3] = m[4] = 1; CHECK_Q(DATA(5u) == 1);     /* past the end */
+        ALL(m + 256); CHECK_Q(!memcmp(m + 256, now, N));
+        m[0] = 'x'; CHECK_Q(DATA(1u) == 3 && DATA(0u) == 3); m[0] = 'r'; CHECK_Q(DATA(1u) == 1); m[0] = 'w'; CHECK_Q(DATA(2u) == 1 && DATA(1u) == 1);
+        jp_seq_rec = 1; m[1] = 145; m[2] = 61; CHECK_Q(DATA(3u) == 2); jp_seq_rec = 0;
+        /* rests, ties, the length; then all of it back in one message */
+        m[1] = 144; m[2] = 7; m[3] = SEQ_REST; m[4] = 61; m[5] = SEQ_TIE; CHECK_Q(DATA(6u) == 0 && jp_g[G_SEQLEN] == 7 && jp_seq[0] == SEQ_REST && jp_seq[1] == 61 && jp_seq[2] == SEQ_TIE);
+        m[0] = 'w'; m[1] = 0; memcpy(m + 2, was, N); CHECK_Q(DATA(N + 2u) == 0);
+        ALL(now); CHECK_Q(!memcmp(now, was, N));
+        if (bad) return 1;
+        fprintf(stderr, "rhythm ok\n");
     } else if (!strcmp(argv[1], "store")) {     /* 1.1's storage: what is new beside the banks that every version since 1.0 reads */
         int fails = 0;
         static uint8_t snap[4][HB_BANK_MAX]; static int32_t snap_len[4];
@@ -379,6 +425,21 @@ int main(int argc, char **argv)
         /* the filter stays ENV-1's: with nothing for ENV-3 to move, its settings are not heard */
         { double r[2]; for (i = 0; i < 2; i++) { PULSE(1); jp_p[P_CUTOFF] = 40; jp_p[P_ENVMOD] = 100; jp_p[P_D1] = 60; jp_p[P_S1] = 20; if (i) { jp_p[P_A3] = 90; jp_p[P_S3] = 127; } on(48, 100); wav_n = 0; run_ms(400); r[i] = 0; for (size_t k = 0; k < wav_n; k += 2) r[i] += (double)wav[k] * wav[k]; off(48); run_ms(800); }
           CHECK(r[0] > 0 && fabs(r[0] / r[1] - 1) < 0.08, "the filter has ENV-1 to itself (%.4f)", r[0] / r[1]); }
+        /* the filter's ENV has ENV-3 for a fourth choice, in a value of its own (1.2): CC 85 and the bank are as before */
+        { float o[3]; static const uint8_t W[3][2] = {{0, 0}, {0, 1}, {2, 1}};
+          #define OCT(var) do { on(48, 100); run_ms(300); for (int v_ = 0; v_ < NV_; v_++) if (jv[v_].gate) (var) = jcl[0].envmod * (jcl[0].vcfenv == 2u ? jv[v_].e3 : jcl[0].vcfenv ? jv[v_].e2 : jv[v_].e1); off(48); run_ms(1500); } while (0)
+          for (i = 0; i < 3; i++) { PULSE(1); jp_p[P_CUTOFF] = 40; jp_p[P_ENVMOD] = 100; jp_p[P_S1] = 0; jp_p[P_D1] = 5; jp_p[P_A3] = 1; jp_p[P_S3] = 127; jp_p[P_VCFENV] = W[i][0]; jp_p[P_VCFE3] = W[i][1]; run_ms(300); OCT(o[i]); }
+          CHECK(fabsf(o[0]) < 0.1f && o[1] > 6.9f && o[2] > 6.9f, "ENV-3 opens the filter while ENV-1 is down (%.2f, %.2f), and never upside down (%.2f octaves)", o[0], o[1], o[2]);
+          { double r[2]; for (i = 0; i < 2; i++) { PULSE(1); jp_p[P_CUTOFF] = 40; jp_p[P_ENVMOD] = 100; jp_p[P_S1] = 0; jp_p[P_D1] = 5; jp_p[P_A3] = 1; jp_p[P_S3] = 127; jp_p[P_VCFE3] = (uint8_t)i; on(48, 100); run_ms(200); wav_n = 0; run_ms(300); r[i] = 0; for (size_t k = 2; k < wav_n; k += 2) r[i] += fabs((double)wav[k] - wav[k - 2]); off(48); run_ms(1500); } CHECK(r[1] > 1.5 * r[0], "and it is heard (%.1f times as bright)", r[1] / r[0]); }
+          for (i = 0; i < 2; i++) { PULSE(1); jp_p[P_CUTOFF] = 40; jp_p[P_ENVMOD] = 100; jp_p[P_S1] = 60; jp_p[P_D1] = 40; jp_p[P_VCFE3] = (uint8_t)i; run_ms(300); OCT(o[i]); } CHECK(o[0] > 1 && fabsf(o[0] - o[1]) < 0.01f, "while ENV-3 is =ENV-1 it sounds as ENV-1 (%.3f, %.3f)", o[0], o[1]); }
+        #define EK (&PAGES[PG_VCFMOD].k[0])
+        { char b[24]; const char *const SAYS[4] = {"ENV-1", "ENV-2", "-ENV-1", "ENV-3"}; int ok = 1; PULSE(1); page = PG_VCFMOD; run_ms(600); out_ln = 0;
+          for (i = 0; i < 4; i++) { val_text(EK, valget(EK), b); if (strcmp(b, SAYS[i]) || jp_p[P_VCFENV] != (i < 3 ? i : 0) || jp_p[P_VCFE3] != (i == 3)) { printf("  %d: %s %u %u\n", i, b, jp_p[P_VCFENV], jp_p[P_VCFE3]); ok = 0; } hb_module.draw(1); TICK(0, 1); run_ms(400); }
+          CHECK(ok && jp_p[P_VCFE3] == 1, "ENV: ENV-1, ENV-2, -ENV-1, ENV-3, and there it stops");
+          CHECK(out_ln == 4 && out_log[2][0] == 85 && out_log[2][1] == 0 && out_log[3][0] == 92 && out_log[3][1] == 127, "the last is CC 92, and an older version reads ENV-1 there (%u)", out_ln);
+          out_ln = 0; TICK(0, -1); CHECK(jp_p[P_VCFENV] == 2 && !jp_p[P_VCFE3] && out_ln == 2, "and back"); TICK(0, 1); run_ms(400); hb_module.midi(0xB0, 85, 64); CHECK(jp_p[P_VCFENV] == 1 && !jp_p[P_VCFE3], "CC 85 has the last word when it comes last");
+          hb_module.midi(0xB0, 92, 127); CHECK(jp_p[P_VCFE3] == 1 && valget(EK) == 3, "CC 92"); hb_module.midi(0xB0, 92, 0); CHECK(!jp_p[P_VCFE3], "and off");
+          bad_text = 0; TICK(0, 3); run_ms(400); hb_module.draw(1); CHECK(!bad_text && f_text_w(1, "-ENV-1") >= f_text_w(1, "ENV-3"), "the page draws within the font"); }
         /* ENV KEY and a new attack in SOLO TR, as ENV-1 */
         { float e[2]; for (i = 0; i < 2; i++) { SINE3(); jp_p[P_ENVKF] = 127; jp_p[P_A3] = 1; jp_p[P_D3] = 80; jp_p[P_S3] = 0; on(i ? 84 : 36, 100); run_ms(150); for (int v = 0; v < NV_; v++) if (jv[v].gate) e[i] = jv[v].e3; off(i ? 84 : 36); run_ms(1500); } CHECK(e[1] < 0.7f * e[0], "ENV KEY shortens it up the keys (%.2f, %.2f)", e[0], e[1]); }
         for (i = 0; i < 2; i++) { float a = 0, b = 0; SINE3(); jp_p[P_ASSIGN] = i ? AS_SOLO_TR : AS_SOLO; jp_p[P_A3] = 1; jp_p[P_D3] = 70; jp_p[P_S3] = 0; on(48, 100); run_ms(400); for (int v = 0; v < NV_; v++) if (jv[v].gate) a = jv[v].e3; on(50, 100); run_ms(8); for (int v = 0; v < NV_; v++) if (jv[v].gate) b = jv[v].e3; off(50); off(48); run_ms(800);
@@ -967,9 +1028,11 @@ int main(int argc, char **argv)
         CHECK(!strcmp(name_now(), "MY OWN 1") && ed_new && edited && cur == 48, "a sound of its own: '%s'", name_now());
         jp_p[P_PWM2] = 2; jp_p[P_PW2] = 99; EDVALS(v); EDNAME("My Own 1", 1);
         CHECK(!memcmp((const void *)&jp_p[NS], NEW0, NX), "an editor page from before 1.1 sends 50 values: the rest is not the last sound's");
+        jp_p[P_VCFE3] = 1; for (uint32_t i_ = 0; i_ < P_VCFE3; i_++) hb_module.midi(0xB0, P_CC[i_], (uint32_t)(i_ < NS ? v[i_] : NEW0[i_ - NS]) * 127u / knob_of(i_)->max); EDNAME("My Own 1", 1); CHECK(!jp_p[P_VCFE3], "and one from 1.1 sends 60");
+        jp_p[P_VCFE3] = 1; EDVALS(v); hb_module.midi(0xB0, P_CC[P_VCFE3], 127); EDNAME("My Own 1", 1); CHECK(jp_p[P_VCFE3], "ENV-3 for the filter comes with a sound from 1.2");
         EDVALS(v); hb_module.midi(0xB0, 3, 55); hb_module.midi(0xB0, 9, 127); EDNAME("My Own 1", 1);
         CHECK(jp_p[P_PW2] == 55 && jp_p[P_PWM2] == 3, "one that sends them: they stay");
-        out_ln = 0; EDCC(4); hb_module.draw(0); hb_module.draw(0); CHECK(out_ln == 1 && out_log[0][0] == 119 && out_log[0][1] == 6, "asked if it is 1.1: one yes");
+        out_ln = 0; EDCC(4); hb_module.draw(0); hb_module.draw(0); CHECK(out_ln == 2 && out_log[0][0] == 119 && out_log[0][1] == 6 && out_log[1][0] == 119 && out_log[1][1] == 7, "asked what it knows: what came with 1.1 (6) and with 1.2 (7), once");
         EDNAME("My Own 1", 5); CHECK(jp_p[P_PW2] == 55, "and a new name takes nothing away");
         EDVALS(v); EDNAME("My Own 1", 1);
         bad_text = 0; hb_module.draw(1); CHECK(!bad_text, "and it draws");
