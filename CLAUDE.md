@@ -86,13 +86,22 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - Sounds are judged by ear on a real FM-1, and CPU load is measured there too: neither is settled by a test here.
 - 256 slots stay (1.1), and what is new is off by itself. VCO-1's width, ENV-1 and the chorus work as before until one of the new knobs is turned.
 
-## Next: version 1.2, a new look (the owner said yes to the sketches; build it when 1.1 is out)
+## Next: version 1.2, a new look and a Rhythm tab (the owner said yes to the sketches; build it when 1.1 is out)
 Nothing a knob or a button does changes, and no sound does.
 - **The FM-1's screen.** The sound in one short band at the top (number, name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
   it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.
-- **The editor.** Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, and Everything: the whole panel as before), with large
+- **The editor.** Tabs in the order a sound is built (Sound source, Filter, Volume, Movement, Effects, Playing, Rhythm, and Everything: the whole panel as before), with large
   pictures and a line of plain words. Library, the sound, Undo, Redo, Name and Keep on top, the rest under More. A tab and the keyboard fit a laptop without scrolling.
+- **The editor's Rhythm tab: drums and sequence.** All of it is heard in the browser first; nothing on the FM-1 changes until **Send to the FM-1** is pressed.
+  - Drums: patterns 1..8 as nine rows of 16 steps to click, Play, New beat, Vary, and **Back to the original** (`DR_FACTORY`'s pattern).
+  - Sequence: a generator of 16 steps. The kind (Bass, Arpeggio, Melody, Acid, Slow pads), key and scale, three sliders (Notes: few to many; Leaps: small to large;
+    Surprise: safe to wild), Play, Make a new one, Vary. The notes stay in the scale.
+  - The FM-1 holds one sequence, and Send writes over it: so the editor fetches the FM-1's patterns and sequence first, and Undo can put them back.
+  - **Back up all sounds** and Restore take the patterns and the sequence too; the older files must still open.
+  - The firmware cannot yet send or receive patterns and steps: that is new, over USB, and the editor must still work with a 1.0 or 1.1 on the FM-1 (without this tab's Send).
+  - When Back to the original works, "The drum patterns" goes from both READMEs, with `docs/drums.svg`, `tools/patterns.py` and its line in `run.sh` (the owner's wish).
+    Until then it stays: in 1.1 it is the only help.
 - The player on the web shows the same screen, so the owner can judge it there first.
 
 ## Later (ideas, nothing is decided)
