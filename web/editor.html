@@ -170,6 +170,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
             <button type="button" id="save">Save file<small>This sound, on your computer</small></button>
             <button type="button" id="open">Open file<small>A sound, or a backup</small></button>
             <button type="button" id="link">Copy link<small>To send this sound to someone</small></button>
+            <button type="button" id="send" hidden>Send the sound again<small>To the FM-1, if it plays something else</small></button>
           </div></div><input type="file" id="file" accept=".uranus16,.json,application/json" multiple hidden></div>
     </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Parts of the sound"></div>
@@ -178,7 +179,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
         <section aria-labelledby="rd"><h2 id="rd">DRUMS<small>Click the steps, or drag over them.</small></h2>
           <div class="bar"><span class="bar" id="pats" role="group" aria-label="Pattern"></span><span class="sp"></span><button type="button" id="rget">Get both from the FM-1</button></div>
           <div id="grid" role="group" aria-label="The steps of the pattern"></div>
-          <div class="bar"><button type="button" id="dplay" aria-pressed="false">&#9654; Play</button><button type="button" id="dnew" class="go">New beat</button><button type="button" id="dvary">Vary</button><button type="button" id="dorig">Back to the original</button><span class="sp"></span><button type="button" id="dback" hidden>Put back</button><button type="button" id="dsend">Send to the FM-1</button></div></section>
+          <div class="bar"><button type="button" id="dplay" aria-pressed="false">&#9654; Play</button><button type="button" id="dnew" class="go">New beat</button><button type="button" id="dvary">Vary</button><button type="button" id="dorig">Factory beat</button><span class="sp"></span><button type="button" id="dback" hidden>Put back</button><button type="button" id="dsend">Send to the FM-1</button></div></section>
         <section aria-labelledby="rs"><h2 id="rs">SEQUENCE<small>It plays the sound you have here.</small></h2>
           <div class="bar"><span class="bar" id="kinds" role="group" aria-label="Kind of sequence"></span><span class="sp"></span><select id="key" aria-label="Key"></select><select id="scale" aria-label="Scale"></select></div>
           <div id="roll" role="group" aria-label="The steps of the sequence"></div>
@@ -187,10 +188,10 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
       </div>
       <aside class="lib" id="drawer" aria-label="Library" hidden>
         <input type="search" id="find" placeholder="Search all sounds" aria-label="Search all sounds">
-        <div class="bar"><button type="button" id="knew">Keep as new</button><button type="button" id="imp">Import</button><button type="button" id="exp">Back up mine</button></div>
+        <div class="bar"><button type="button" id="knew">Keep as new</button><button type="button" id="exp">Back up library</button></div>
         <p id="ls" role="status"></p>
         <section class="fm" aria-labelledby="fh"><h3 id="fh">My FM-1</h3>
-          <div class="bar"><button type="button" id="fbk">Back up all sounds</button><button type="button" id="frs">Restore from file</button><input type="file" id="hbk" accept=".hbk" aria-label="A backup of an FM-1" hidden></div>
+          <div class="bar"><button type="button" id="fbk">Back up FM-1</button><button type="button" id="frs">Restore from file</button><input type="file" id="hbk" accept=".hbk" aria-label="A backup of an FM-1" hidden></div>
           <div id="fp" hidden><p></p><ol tabindex="0" aria-label="The slots that change"></ol><p id="fw">First stop the sequencer and wait five seconds, or its latest changes are lost. So is a sound you have not kept with SAVE. Then leave SAVE alone.</p><div class="bar"><button type="button" id="fgo">Restore</button><button type="button" id="fno">Cancel</button></div></div>
           <p id="fs" role="status"></p>
           <div id="fcp" hidden><p>From before a restore, kept in this browser. Press one to get the file:</p><div class="bar"></div></div></section>
@@ -203,15 +204,14 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
       <p id="st" role="status">Press a key to start the sound.</p>
       <button type="button" id="midi">Connect the FM-1</button><select id="port" hidden aria-label="MIDI output" style="min-height:38px;background:#232528;border:1px solid #55595e;border-radius:4px"></select>
       <span class="seg" id="listen" hidden role="group" aria-label="Listen on"><button type="button" id="lb" aria-pressed="true">Hear it here</button><button type="button" id="lf" aria-pressed="false">Hear the FM-1</button></span>
-      <button type="button" id="send" hidden>Send the sound again</button>
     </div>
     <div class="keys-scroll"><div class="keys" id="keys" aria-label="Keyboard, three octaves"></div></div></div>
   </div>
   <div class="cheek"></div>
 </main>
 <section class="foot">
-  <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. Under <b>More</b> is what you can do with a single sound: a file of it, a link to send. <b>Back up mine</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too.</p>
-    <p>Under <b>My FM-1</b> in the library, <b>Back up all sounds</b> saves everything stored on your FM-1 in a file, and <b>Restore from file</b> puts it back. You see what will change before anything is written. It works from version 1.0, and from 1.2 the drum patterns and the sequence are in the file too.</p></div>
+  <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. Under <b>More</b> is what you can do with a single sound: a file of it, a link to send. <b>Back up library</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too. <b>Open file</b>, under <b>More</b>, opens it again.</p>
+    <p>Under <b>My FM-1</b> in the library, <b>Back up FM-1</b> saves everything stored on it in a file, and <b>Restore from file</b> puts it back. You see what will change before anything is written. It works from version 1.0, and from 1.2 the drum patterns and the sequence are in the file too.</p></div>
   <div><h2>Turn things</h2><p>The tabs follow the way a sound is built, and the picture shows what the knobs under it do. <b>Everything</b> is the whole panel at once. Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p>
     <p><b>Rhythm</b> makes drum patterns and a sequence, and you hear them while you make them: here, or on the FM-1 when it is connected and <b>Hear the FM-1</b> is chosen. Nothing is stored on it until you press <b>Send to the FM-1</b>, and <b>Put back</b> undoes that. Those two need version 1.2 there.</p></div>
   <div><h2>Play while you turn</h2><p><b>Hold keys</b> keeps a note sounding, <b>Repeat</b> strikes it again and again. The letters <kbd>A</kbd> to <kbd>;</kbd> are white keys, <kbd>W</kbd> to <kbd>P</kbd> black ones, <kbd>Z</kbd> and <kbd>X</kbd> shift the octave.</p></div>
@@ -335,10 +335,9 @@ __RHYTHM__
   const TABS = [
     ["Sound source", "what you hear first", "red", ["VCO-1", "VCO-2", "PULSE WIDTH", "SOURCE MIX"]],
     ["Filter", "bright or dark", "orange", ["VCF", "VCF MODULATION", "ENV-1", "ENV-3"]],
-    ["Volume", "how a note starts and ends", "yellow", ["ENV-2 (VCA)", "VCA / KEYBOARD"]],
+    ["Volume & keys", "how a note starts, and what a key does", "yellow", ["ENV-2 (VCA)", "VCA / KEYBOARD", "KEY ASSIGN"]],
     ["Movement", "vibrato and sweeps", "white", ["LFO", "VCO MODULATOR", "ENV-3"]],
     ["Effects", "chorus, flanger, delay, reverb", "blue", ["CHORUS", "FLANGER", "DELAY", "REVERB"]],
-    ["Playing", "keys, velocity, glide", "grey", ["KEY ASSIGN", "VCA / KEYBOARD"]],
     ["Rhythm", "drums and a sequence", "green", []],
     ["Everything", "the whole panel", "silver-2", null]];
   const onRhythm = () => TABS[tab][0] === "Rhythm";
@@ -441,7 +440,7 @@ __RHYTHM__
   /* Play on the FM-1 ("Hear the FM-1" is chosen): the page counts the steps, and plays every hit and note there over MIDI, as from a keyboard. Nothing is written
      on it, so its own patterns stay, and it works from version 1.0. A step is sent a little before its time and says when it is to sound; what is changed is
      heard from the next step. As the firmware plays it (clock_step): the same strengths, and a note lasts .6 of a step (its GATE at start) or as long as it is held */
-  const AHEAD = 90, GATE = .6, LOUD = 127, SOFT = 91; let far = null, hinted = false;
+  const AHEAD = 120, GATE = .6, LOUD = 127, SOFT = 91; let far = null, hinted = false;
   const local = () => here || !out ? playing : 0;
   function there() {
     const on = playing && !local();
@@ -553,17 +552,17 @@ __RHYTHM__
   $("save").addEventListener("click", () => { const s = sound(); say("Saved " + download(s.name.replace(/[^A-Z0-9 _-]/g, "") || "SOUND", s) + "."); });
   $("open").addEventListener("click", () => $("file").click());
   /* one sound opens; a backup, or several files, go into the library */
-  async function read(files, into) {
+  async function read(files) {
     const got = [], bad = [], unit = files.find(f => /\.hbk$/i.test(f.name)); if (unit) { drawer(true); restore(unit); return; }
     for (const f of files) try { const j = JSON.parse(await f.text());
       if (j.format === "uranus16-library" && Array.isArray(j.sounds)) got.push(...j.sounds.filter(s => s && typeof s.values === "object" && s.values).map(s => ({ ...s, many: true }))); else if (j.format === "uranus16-sound" && j.values && typeof j.values === "object") got.push(j); else throw 0; } catch (e) { bad.push(f.name); }
-    if (got.length === 1 && !got[0].many && !into) take(got[0], "opened");
+    if (got.length === 1 && !got[0].many) take(got[0], "opened");
     else if (got.length) { let n = 0; for (const g of got) { const name = clean(String(g.name || "")) || "MY SOUND", v = vals(fromVals(g.values)), t = JSON.stringify(v); if (mine.some(m => m.name === name && JSON.stringify(vals(fromVals(m.values))) === t)) continue; mine.push({ id: newId(), name, values: v }); n++; } store(); drawer(true); lsay(n + (n === 1 ? " sound" : " sounds") + " added" + (n < got.length ? ", " + (got.length - n) + " you already had" : "") + "."); }
     if (bad.length) say(bad.join(", ") + (bad.length > 1 ? " are" : " is") + " not a URANUS 16 sound.");
   }
-  let into = false; $("file").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) read(f, into); into = false; });
+  $("file").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) read(f); });
   window.addEventListener("dragover", e => { if (moving) return; e.preventDefault(); document.body.classList.add("drop"); }); window.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
-  window.addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drop"); const f = [...e.dataTransfer.files]; if (f.length) read(f, false); });
+  window.addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drop"); const f = [...e.dataTransfer.files]; if (f.length) read(f); });
   const b64 = s => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const toLink = (u = S.v) => { const s = sound(); return location.href.split("#")[0] + "#s=" + b64(JSON.stringify([s.name, PAR.map((p, i) => [p.id, u[i]]).filter(([k, v]) => v !== blankOf[IX[k]]).map(([k, v]) => k + v.toString(36).padStart(2, "0")).join("")])); };
   let blankOf = [];
@@ -594,7 +593,7 @@ __RHYTHM__
   try { const m = JSON.parse(localStorage.getItem("uranus16.library")); if (Array.isArray(m)) mine = m.filter(s => s && s.id && s.values); } catch (e) { /* none yet */ }
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const lsay = (t, undoIt) => { const p = $("ls"); p.textContent = t; if (undoIt) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Undo"; b.style.cssText = "background:none;border:0;padding:0 0 0 8px;text-decoration:underline;cursor:pointer;color:var(--yellow)"; b.onclick = undoIt; p.append(b); } };
-  function store() { try { localStorage.setItem("uranus16.library", JSON.stringify(mine)); } catch (e) { say("This browser won't keep the library. Use Back up mine."); } list(); rows(); $("sound").value = S.lib ? "m" + S.lib : String(S.slot); }
+  function store() { try { localStorage.setItem("uranus16.library", JSON.stringify(mine)); } catch (e) { say("This browser won't keep the library. Use Back up library."); } list(); rows(); $("sound").value = S.lib ? "m" + S.lib : String(S.slot); }
   window.addEventListener("storage", e => { if (e.key === "uranus16.library") try { mine = JSON.parse(e.newValue) || []; list(); rows(); all(); } catch (_) { /* leave it */ } });   /* another tab */
   function loadMine(id) { const m = mine.find(m => m.id === id); if (!m) return; mark(); const v = fromVals(m.values); whole({ v, o: v, name: m.name, slot: -1, lib: id }); calm(); }
   function keepAs(id) {
@@ -605,7 +604,6 @@ __RHYTHM__
   $("keep").addEventListener("click", () => keepAs(S.lib)); $("knew").addEventListener("click", () => keepAs(null));
   function drawer(on) { $("drawer").hidden = !on; $("drawer").parentElement.classList.toggle("open", on); $("lib").setAttribute("aria-pressed", String(on)); if (on) { rows(); here2(true); showCopies(); } }
   $("lib").addEventListener("click", () => drawer($("drawer").hidden)); $("find").addEventListener("input", () => rows());
-  $("imp").addEventListener("click", () => { into = true; $("file").click(); });
   $("exp").addEventListener("click", () => { if (!mine.length) { lsay("There is nothing of yours to back up yet."); return; } lsay("Saved " + download("URANUS 16 library", { format: "uranus16-library", version: 1, sounds: mine.map(({ name, values }) => ({ name, values })) }) + ", " + mine.length + (mine.length === 1 ? " sound." : " sounds.")); });
   function here2(scroll) { for (const e of $("rows").querySelectorAll(".it")) { const c = e.dataset.v === (S.lib ? "m" + S.lib : String(S.slot)); e.classList.toggle("cur", c); if (c && scroll) $("rows").scrollTop += e.getBoundingClientRect().top - $("rows").getBoundingClientRect().top - 120; } }
   function rows() {
@@ -716,7 +714,8 @@ __RHYTHM__
         const outs = [...a.outputs.values()], sel = $("port"), was = out && out.id; a.inputs.forEach(i => { i.onmidimessage = m => midiIn(m, !!out && (i.name === out.name || (FM1.test(i.name) && FM1.test(out.name)))); });
         const none = document.createElement("option"); none.value = ""; none.textContent = "Choose the FM-1"; sel.textContent = ""; sel.append(none); outs.forEach(o => { const e = document.createElement("option"); e.value = o.id; e.textContent = o.name; sel.append(e); });
         out = outs.find(o => o.id === was) || outs.find(o => FM1.test(o.name)) || null; if (!out || out.id !== was) knows = told = 0; ed(4);    /* never just any synth: it would get 60 CCs */
-        for (const id of ["listen", "send"]) $(id).hidden = !out; $("port").hidden = !outs.length; $("midi").hidden = !!outs.length; sel.value = out ? out.id : "";
+        for (const id of ["listen", "send"]) $(id).hidden = !out; $("port").hidden = !outs.length || (!!out && FM1.test(out.name) && outs.filter(o => FM1.test(o.name)).length === 1);     /* found, and the only one: nothing to choose */
+        $("midi").hidden = !!outs.length; sel.value = out ? out.id : "";
         if (!out && outs.length) { ear(true); say("Which of these is the FM-1? Nothing is sent until you choose."); return; }
         if (!out) { ear(true); say("No MIDI device found. Connect the FM-1 by USB and switch it on."); first = true; return; }
         if (first || out.id !== was) { first = false; ear(false); sendAll(); say("Connected. The sound here is now on the FM-1, as an edit of the one chosen there."); }
