@@ -229,6 +229,22 @@ EXPORT void jp_ui(uint32_t ev, int32_t arg) { hb_module.ui(ev, arg); }
 EXPORT void jp_midi(uint32_t st, uint32_t d1, uint32_t d2) { hb_module.midi(st, d1, d2); }
 EXPORT void jp_draw(uint32_t full) { hb_module.draw(full); }
 EXPORT uint16_t *jp_fb(void) { return fb; }
+/* the Rhythm tab: a byte of the rhythm (uranus88.c, "the rhythm, by USB"); what plays (1 the drums, 2 the sequence; what is added starts both from
+ * their first step), which pattern, how fast; and the steps that sound: the drums', the sequence's << 8, 255 none */
+EXPORT void jp_rh(uint32_t i, uint32_t v) { if (i < RH_N && rh_can(i, v)) rh_set(i, v); }
+EXPORT uint32_t jp_rh_at(uint32_t i) { return rh_get(i % RH_N); }
+EXPORT void jp_play(uint32_t what, uint32_t pat, uint32_t bpm)
+{
+    static uint32_t is;
+    jp_g[G_PATTERN] = (uint8_t)(pat % DR_PATTERNS);
+    jp_g[G_TEMPO] = (uint8_t)((bpm < 40u ? 40u : bpm > 240u ? 240u : bpm) - 40u);
+    if (what) jp_g[G_PLAYMODE] = what == 3u ? PM_BOTH : what == 1u ? PM_DRUMS : PM_SEQ;
+    if (what & ~is) { ck_restart = 1; ck_step = 0; sq_step = 0; }
+    if (!(what & 1u)) jp_dr_step_shown = 255;
+    is = what;
+    jp_seq_play = what != 0;
+}
+EXPORT uint32_t jp_step(void) { return (uint32_t)jp_dr_step_shown | (uint32_t)jp_seq_pos_shown << 8; }
 EXPORT float *jp_pic(uint32_t pg) { rec_n = 1; rec_on = 1; pic_draw(pg % NPAGES); rec_on = 0; rec[0] = (float)rec_n; return rec; }
 EXPORT uint8_t *jp_leds(void) { return ledv; }
 EXPORT uint32_t jp_cpu_shown(void) { return jp_cpu; }
