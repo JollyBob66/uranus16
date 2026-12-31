@@ -919,7 +919,7 @@ static void draw_patch(void)
             put_u(e, (uint32_t)jp_g[G_LOWER] + 1u);
         } else put(b, N_AS[jp_p[P_ASSIGN] <= AS_SOLO_TR ? jp_p[P_ASSIGN] : 0u]);
         D_cv_text(68, 20, 0, b, C_SOFT);
-        if (jp_seq_rec) x = chip(x, "REC");
+        if (jp_seq_rec) x = chip(x, jp_seq_rec == 1 ? "REC 1" : "REC 2");
         if (jp_seq_play) x = chip(x, "SEQ");
         if (jp_arp_on) chip(x, "ARP");
     }
