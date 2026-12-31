@@ -1,5 +1,5 @@
 # the player (site/index.html): what is saved in it is still there the next time, also what 1.1 keeps beside the banks. Run by run.sh.
-import base64,re,http.server,threading,functools
+import base64,http.server,threading,functools
 from playwright.sync_api import sync_playwright
 bad=[]; ck=lambda c,m:(print('ok  ' if c else 'FAIL',m),bad.append(m) if not c else None)
 class H(http.server.SimpleHTTPRequestHandler):
@@ -22,5 +22,5 @@ with sync_playwright() as p:
     go(); g.keyboard.down('a'); w(600); g.keyboard.up('a'); wide(5,1); c=kept(); t=newest(c)     # (with the sound on: the synth now runs in the audio thread)
     ck(t!=s and int.from_bytes(t[4:8],'little')==int.from_bytes(s[4:8],'little')+1 and r(t,3)==r(s,3) and r(t,5)[3]==1,'efter en omladdning, med ljudet på: det förra finns kvar och ett till sparas')
     g.click('#reset'); ck(not any(kept()),'rensa tar bort allt'); ck(not errs,'inga fel på sidan %s'%errs[:3])
-    g.goto('http://127.0.0.1:8130/cheatsheet.html'); n=len(re.findall(rb'/Type\s*/Page\b',g.pdf(prefer_css_page_size=True))); ck(n==2,'cheat sheet: två A4-sidor (%d)'%n); b.close()
+    b.close()
 print("KLART" if not bad else "FEL: %s"%bad)

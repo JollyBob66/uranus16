@@ -1,6 +1,6 @@
 exec(open('tests/editor/sounds.py').read().split("with sync_playwright()")[0].replace('8123','8124'))
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); c=b.new_context(viewport={'width':1440,'height':900},accept_downloads=True); g=c.new_page(); errs=[]; g.on('pageerror',lambda e:errs.append(str(e)))
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); c=b.new_context(viewport={'width':1440,'height':900},accept_downloads=True); c.add_init_script(ALL); g=c.new_page(); errs=[]; g.on('pageerror',lambda e:errs.append(str(e)))
     U='http://127.0.0.1:8124/editor.html'; g.goto(U); g.wait_for_function('window.uranusEd'); L=lambda:g.evaluate('JSON.parse(localStorage.getItem("uranus16.library")||"[]").map(m=>m.name)'); S=lambda e:g.evaluate('uranusEd.S.'+e)
     g.click('#lib'); ck('Nothing yet' in g.inner_text('#rows'),'tomt bibliotek förklarar sig')
     g.fill('#find','eyes'); ck(g.locator('.it').count()==1,'sök: eyes ger 1'); g.fill('#find','bass'); n=g.locator('.it').count(); ck(n>=6,'sök: bass ger %d'%n); g.fill('#find','')
