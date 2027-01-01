@@ -246,7 +246,7 @@ int main(int argc, char **argv)
         static const int NOTE[8] = {36, 38, 41, 39, 37, 56, 42, 46};
         static int32_t o[512]; static uint8_t m[8];
         int fails = 0; uint32_t h[2][8];
-        float pk[2][8];
+        float pk[2][8];                          /* how much there is of it in the first 60 ms */
         #define KK (&PAGES[PG_KIT].k[0])
         #define PAUSE() do { for (int q = 0; q < 1000; q++) { block(); hb_module.draw(0); } } while (0)
         for (int old = 0; old < 2; old++) { jp_g[G_KIT] = (uint8_t)old; CHECK(valget(KK) == 0, "what an older version stored (%d) is SOFT", old); }
@@ -254,10 +254,10 @@ int main(int argc, char **argv)
             valset(KK, k); dr_nz = 1; h[k][d] = 5381; pk[k][d] = 0;
             hb_module.midi(0x99, NOTE[d], 127);
             for (int b = 0; b < 700; b++) { memset(o, 0, sizeof o); hb_module.render(o, 256);
-                for (int i = 0; i < 512; i++) { float v = jp_absf((float)o[i]); h[k][d] = h[k][d] * 33u ^ (uint32_t)o[i]; if (v > pk[k][d]) pk[k][d] = v; } }
+                for (int i = 0; i < 512; i++) { float v = jp_absf((float)o[i]); h[k][d] = h[k][d] * 33u ^ (uint32_t)o[i]; if (b < 10) pk[k][d] += v * v; } }
             CHECK(!dr[d].on, "drum %d of kit %d comes to its end", d, k);
         }
-        for (int d = 0; d < 8; d++) { CHECK(h[0][d] != h[1][d], "drum %d is another in HARD", d); CHECK(pk[1][d] > 0.5f * pk[0][d] && pk[1][d] < 2.0f * pk[0][d], "and about as loud (%.0f, %.0f)", pk[0][d], pk[1][d]); }
+        for (int d = 0; d < 8; d++) { CHECK(h[0][d] != h[1][d], "drum %d is another in HARD", d); { float l = sqrtf(pk[1][d] / pk[0][d]); CHECK(l > 0.6f && l < 2.5f, "and about as loud (%.2f times)", l); } }
         /* every knob at its ends, all at once: nothing runs away */
         for (int e = 0; e < 8; e++) { float top = 0; for (int i = 0; i < 24; i++) jp_dk[i / 8][i % 8] = e >> i / 8 & 1 ? 127 : 0;
             for (int d = 0; d < 8; d++) hb_module.midi(0x99, NOTE[d], 127);
