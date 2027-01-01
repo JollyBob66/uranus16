@@ -1192,7 +1192,7 @@ int main(int argc, char **argv)
         jp_p[P_VCFE3] = 1; EDVALS(v); hb_module.midi(0xB0, P_CC[P_VCFE3], 127); EDNAME("My Own 1", 1); CHECK(jp_p[P_VCFE3], "ENV-3 for the filter comes with a sound from 1.2");
         EDVALS(v); hb_module.midi(0xB0, 3, 55); hb_module.midi(0xB0, 9, 127); EDNAME("My Own 1", 1);
         CHECK(jp_p[P_PW2] == 55 && jp_p[P_PWM2] == 3, "one that sends them: they stay");
-        out_ln = 0; EDCC(4); hb_module.draw(0); hb_module.draw(0); CHECK(out_ln == 2 && out_log[0][0] == 119 && out_log[0][1] == 6 && out_log[1][0] == 119 && out_log[1][1] == 7, "asked what it knows: what came with 1.1 (6) and with 1.2 (7), once");
+        out_ln = 0; EDCC(4); hb_module.draw(0); hb_module.draw(0); CHECK(out_ln == 3 && out_log[0][0] == 119 && out_log[0][1] == 6 && out_log[1][0] == 119 && out_log[1][1] == 7 && out_log[2][0] == 119 && out_log[2][1] == 8, "asked what it knows: what came with 1.1 (6) and with 1.2 (7), and that KIT is SOFT (8), once");
         EDNAME("My Own 1", 5); CHECK(jp_p[P_PW2] == 55, "and a new name takes nothing away");
         EDVALS(v); EDNAME("My Own 1", 1);
         bad_text = 0; hb_module.draw(1); CHECK(!bad_text, "and it draws");
@@ -1225,6 +1225,18 @@ int main(int argc, char **argv)
         run_ms(6000); hb_module.draw(0); patch_load(9); out_ln = 0; for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); }
         CHECK(out_ln == 0, "the editor is gone: silent again");
         EDCC(3); for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); } CHECK(out_ln > NP, "and back: it hears what was chosen meanwhile");
+        /* the drum kit: 8 SOFT, 9 HARD, both ways, and never back to the one who said it */
+        { const jp_knob_t *kit = &PAGES[PG_KIT].k[0];
+          #define HEARD(v) (out_ln == 1 && out_log[0][0] == 119 && out_log[0][1] == (v))
+          #define POLL() do { EDCC(3); out_ln = 0; for (int i_ = 0; i_ < 20; i_++) { run_ms(18); hb_module.draw(0); } } while (0)
+          POLL(); saves = 0; EDCC(9); CHECK(valget(kit) == 1, "9 from the editor: HARD"); POLL(); CHECK(out_ln == 0, "not sent back (%u)", out_ln);
+          for (int i = 0; i < 300; i++) { run_ms(18); hb_module.draw(0); } CHECK(saves == 1, "and stored in the pause (%d)", saves);
+          EDCC(3); hb_module.draw(0); out_ln = 0; EDCC(4); hb_module.draw(0); CHECK(out_ln == 3 && out_log[2][1] == 9, "asked: it is HARD (9)");
+          page = PG_KIT; hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, -1); POLL(); CHECK(valget(kit) == 0 && HEARD(8), "turned here: the editor hears of it, once (%u)", out_ln);
+          { uint8_t w[3] = {'w', 177, (uint8_t)(128 + jp_dk[0][0])}; hb_module.data(w, 3); } POLL(); CHECK(HEARD(9), "written by USB: that too");
+          EDCC(0); EDCC(65); EDCC(8); EDCC(66); EDCC(5); CHECK(valget(kit) == 0 && !strcmp(name_now(), "AB"), "in the middle of a name: both come right ('%s')", name_now());
+          run_ms(6000); hb_module.draw(0); hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, 1); out_ln = 0; for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); } CHECK(out_ln == 0, "no editor there: nothing is said");
+          POLL(); CHECK(HEARD(9), "and when one comes it is told (%u)", out_ln); }
         printf("%s\n", fails ? "EDITOR TESTS FAILED" : "all editor tests ok");
         return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "midi")) {      /* MIDI clock, CC in and out, the knobs' glide */

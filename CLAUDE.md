@@ -92,7 +92,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
   default, so either 0 means "as before" or `store_load` has to know the difference.
 - The factory sounds from 82 on (1.2: JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS) are the first with something new of their own: `FACTORY_X`. An untouched one has no record: `plain_x` gives it its
   flanger wherever a sound without a record is loaded, and SAVE writes a record as soon as the sound differs from that (the flanger turned off, too). On a 1.1 they sound without it.
-- CC 119: `4` from the editor asks what the synth knows: `6` is 1.1's yes, and 1.2 says `7` too. An older synth says nothing, and the editor then says once that it does not hear the new controls.
+- CC 119: `4` from the editor asks what the synth knows: `6` is 1.1's yes, and 1.2 says `7` too, and then which drum kit it has (`8` SOFT, `9` HARD; the same two set it, from the editor). An older synth says nothing, and the editor then says once that it does not hear the new controls.
 - ENV-3 as the filter's envelope (1.2) is a value of its own, `P_VCFE3` with CC 92, but on the screen and in the editor it is the fourth choice of ENV in VCF MODULATION (`env_knob`, `knob_max`; `VCFE3` in `editor.html`).
   `P_VCFENV` is set to ENV-1 beside it, for older versions, and CC 85 turns it off: so 92 always comes after 85. One SAVE on a 1.1 drops it **from every sound**, since the whole store is written with 1.1's ten values: both READMEs say to back up before going back.
 
@@ -128,7 +128,8 @@ Nothing a knob or a button does changes, and no sound does, but for a flanger or
   choose the instrument, on both drum pages. The settings' 240 bytes are all used, so it is in `G_KIT`, a byte that had no knob since before 1.0 and holds 1 or 0 there: 2 is HARD. By USB and in a `.hbk` it is 128 more in the kit's first byte (177),
   so a file from before it is SOFT. SOFT is sample for sample what it was. `tests/host.c kit`. Asked to (1 January 2027), its sounds were held against recordings of a real 909 at
   known places of its knobs (npm `@fluid-music/tr-909`, free, but not to be changed or sold: **never in this repo**), only to measure pitch, envelope and spectrum over time: on average 3.5 dB from them in ten bands, where the first try was 6.7 and SOFT is 7.6.
-  So BD's TUNE is how high the tone falls from and how slowly, not where it ends. A 909 has no cowbell: HARD's is made up, as its hats are (the real ones are recordings of cymbals). The editor has no button for it yet.
+  So BD's TUNE is how high the tone falls from and how slowly, not where it ends. A 909 has no cowbell: HARD's is made up, as its hats are (the real ones are recordings of cymbals). The editor's Rhythm tab has SOFT and HARD (`setKit`): one switch for all patterns, the same as the FM-1's KIT. They tell each other on CC 119 (`8`, `9`); when one is connected the editor takes over what the FM-1 has,
+  and Undo leaves it alone. Send does not write it: without Connect it only says when the FM-1 has the other kit.
 - **ENV-3 to the filter (built; the owner has not heard it yet)**, their wish while testing 1.1: the fourth choice of ENV in VCF MODULATION, and ENV-3 is on the editor's Filter tab too.
 - The player on the web shows the same screen, so the owner can judge it there first.
 

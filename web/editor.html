@@ -99,7 +99,7 @@ output { font-weight: 600; font-size: 15px; line-height: 1.2; margin-top: 5px; c
 /* the Rhythm tab: drums and a sequence, step by step */
 .panel.rh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; } .rh section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rh h2 { font: 600 17px/1.2 var(--label); letter-spacing: .06em; margin: 0; } .rh h2 small { font: 400 16px/1.2 var(--label); letter-spacing: 0; color: var(--dim); margin-left: 8px; }
-.rh .bar { gap: 6px; } .rh .bar button, .rh select { min-height: 34px; padding: 0 11px; } .rh select { background: #232528; border: 1px solid #55595e; border-radius: 4px; padding: 0 6px; cursor: pointer; } .rh #pats button { min-width: 34px; padding: 0 8px; } .rh .go { background: var(--amber); border-color: var(--amber); color: #141414; }
+.rh .bar { gap: 6px; } .rh .bar button, .rh select { min-height: 34px; padding: 0 11px; } .rh select { background: #232528; border: 1px solid #55595e; border-radius: 4px; padding: 0 6px; cursor: pointer; } .rh #pats button { min-width: 32px; padding: 0 6px; } .rh #kit { gap: 0; } .rh #kit button { padding: 0 9px; } .rh #kit button:first-child { border-radius: 4px 0 0 4px; } .rh #kit button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; } .rh .go { background: var(--amber); border-color: var(--amber); color: #141414; }
 #grid { display: grid; grid-template-columns: 30px repeat(16, minmax(0, 1fr)); gap: 3px; touch-action: pan-y; user-select: none; } #grid .l { background: none; border: 0; padding: 0; text-align: left; font-size: 14px; color: #cfcbbf; cursor: pointer; }
 #grid .c { --s: #da382c; height: clamp(18px, calc((100vh - 466px) / 9 - 3px), 40px); padding: 0; border: 0; border-radius: 3px; background: #33353a; cursor: pointer; } #grid .c.b1 { --s: #f0b22c; } #grid .c.b2 { --s: #2fa55c; } #grid .c.b3 { --s: #3f78e0; } #grid .c.b1, #grid .c.b3 { background: #2a2c30; }
 #grid .c:hover { background: #4a4d53; } #grid .c[aria-pressed=true] { background: var(--s); } #grid .c.at { box-shadow: inset 0 0 0 2px var(--ink); }
@@ -177,7 +177,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
     <div class="mid"><div class="panel" id="panel" role="tabpanel"></div>
       <div class="panel rh" id="rhythm" role="tabpanel" aria-label="Rhythm" hidden>
         <section aria-labelledby="rd"><h2 id="rd">DRUMS<small>Click the steps, or drag over them.</small></h2>
-          <div class="bar"><span class="bar" id="pats" role="group" aria-label="Pattern"></span><span class="sp"></span><button type="button" id="rget">Get both from the FM-1</button></div>
+          <div class="bar"><span class="bar" id="pats" role="group" aria-label="Pattern"></span><span class="sp"></span><span class="bar" id="kit" role="group" aria-label="Drum kit"><button type="button" title="The soft drum kit">SOFT</button><button type="button" title="The hard drum kit">HARD</button></span><span class="sp"></span><button type="button" id="rget">Get both from the FM-1</button></div>
           <div id="grid" role="group" aria-label="The steps of the pattern"></div>
           <div class="bar"><button type="button" id="dplay" aria-pressed="false">&#9654; Play</button><button type="button" id="dnew" class="go">New beat</button><button type="button" id="dvary">Vary</button><button type="button" id="dorig">Factory beat</button><span class="sp"></span><button type="button" id="dback" hidden>Put back</button><button type="button" id="dsend">Send to the FM-1</button></div></section>
         <section aria-labelledby="rs"><h2 id="rs">SEQUENCE<small>It plays the sound you have here.</small></h2>
@@ -213,7 +213,7 @@ body.drop .body { box-shadow: inset 0 0 0 4px var(--yellow); }
   <div><h2>Your own sounds</h2><p><b>Keep</b> puts the sound in your library, in this browser on this computer. Open <b>Library</b> to search, rename, sort and delete. Under <b>More</b> is what you can do with a single sound: a file of it, a link to send. <b>Back up library</b> saves them all as one file: do that now and then, since clearing the browser's data clears them too. <b>Open file</b>, under <b>More</b>, opens it again.</p>
     <p>Under <b>My FM-1</b> in the library, <b>Back up FM-1</b> saves everything stored on it in a file, and <b>Restore from file</b> puts it back. You see what will change before anything is written. It works from version 1.0, and from 1.2 the drum patterns and the sequence are in the file too.</p></div>
   <div><h2>Turn things</h2><p>The tabs follow the way a sound is built, and the picture shows what the knobs under it do. <b>Everything</b> is the whole panel at once. Drag a fader, scroll over it, or use the arrow keys. Hold <kbd>Shift</kbd> for fine steps. Double-click puts it back to where the sound had it; the red mark shows that place.</p>
-    <p><b>Rhythm</b> makes drum patterns and a sequence, and you hear them while you make them: here, or on the FM-1 when it is connected and <b>Hear the FM-1</b> is chosen. Nothing is stored on it until you press <b>Send to the FM-1</b>, and <b>Put back</b> undoes that. Those two need version 1.2 there.</p></div>
+    <p><b>Rhythm</b> makes drum patterns and a sequence, and you hear them while you make them: here, or on the FM-1 when it is connected and <b>Hear the FM-1</b> is chosen. Nothing is stored on it until you press <b>Send to the FM-1</b>, and <b>Put back</b> undoes that. <b>SOFT</b> and <b>HARD</b> are its two drum kits, and change there as you press them. All of these need version 1.2 there.</p></div>
   <div><h2>Play while you turn</h2><p><b>Hold keys</b> keeps a note sounding, <b>Repeat</b> strikes it again and again. The letters <kbd>A</kbd> to <kbd>;</kbd> are white keys, <kbd>W</kbd> to <kbd>P</kbd> black ones, <kbd>Z</kbd> and <kbd>X</kbd> shift the octave.</p></div>
   <div><h2>With the FM-1</h2><p>Connect it by USB, in Chrome or Edge. What you turn here turns there, and the other way round. The name follows too, and a sound chosen with PRESETS on the FM-1 opens here. To keep one there, press SAVE on the FM-1 twice: a new sound goes to the first free slot, or turn PRESETS to another before the second press. This needs version 1.0.3. Before that the FM-1 keeps showing its own sound's name and SAVE starts at that sound's slot, LFO WAVE has no KEY, and RAND may come out as SQR. A PULSE WIDTH of VCO-2's own, ENV-3 and FLANGER are heard there from version 1.1, and ENV-3 on the filter from 1.2.</p>
     <p><a href="https://github.com/JollyBob66/uranus16/releases/latest">Get the firmware</a>. <a href="./">Play the whole FM-1 version</a>. <a href="cheatsheet.html">Cheat sheet</a>. <a href="https://github.com/JollyBob66/uranus16">Source and manual</a> (GPL-3.0). An independent project, not affiliated with M-VAVE or any synth maker.</p></div>
@@ -278,7 +278,7 @@ __RHYTHM__
   /* which sound is on, on CC 119 (from 1.0.3): 0, the letters, then 1 (a sound: its values came first) or 5 (only renamed); 3: the editor listens */
   const ED = 119, ed = v => { if (out) out.send([0xB0, ED, v]); }, sayName = end => { if (!out || !S.name) return; follow = null; ed(0); for (const c of S.name) ed(c.charCodeAt(0)); ed(end); };
   let follow = null, wr = false;                  /* a sound on its way from the FM-1; its banks are being written: it starts again, and what it says then is nobody's choice */
-  /* 4 asks whether the synth knows what came with 1.1 (values 51 to 60) and 1.2 (61); 6 and 7 are its yes. An older one is told nothing it would mind, and the user once */
+  /* 4 asks whether the synth knows what came with 1.1 (values 51 to 60) and 1.2 (61); 6 and 7 are its yes, and 8 or 9 which drum kit it has (setKit). An older one is told nothing it would mind, and the user once */
   let knows = 0, told = 0; const tell = need => { if (!out || knows >= need || told >= need || wr) return; told = need; setTimeout(() => { if (out && knows < need) say("You hear that one here. The FM-1 needs version 1." + need + " for it."); else told = 0; }, 700); };
   setInterval(() => { if (!wr) { ed(3); if (knows < 2) ed(4); } }, 2000);
 
@@ -416,10 +416,14 @@ __RHYTHM__
     const b = Rhythm.pack(S.r); if (!x) return; b.forEach((v, i) => { x.jp_rh(i, v); if (node && (!rsent || rsent[i] !== v)) call("jp_rh", i, v); }); rsent = b; if (playing) call("jp_play", local(), rp, bpm());
   }
   function setR(r, how = {}) { endCmp(); mark(how.group); S.r = { ...S.r, ...r }; S.g = { ...S.g, made: false, ...how.g }; if (r.a && !how.hand) view = null; rhythm(); keep(); buttons(); }
+  /* SOFT or HARD (from 1.2). It is the FM-1's KIT, for all eight patterns: changed on both at once when one is connected, as that one says it has it from the
+     start, and not a part of what Undo takes back */
+  const hard = () => S.r.kit[0] > 127, inKit = (r, on) => r.kit[0] > 127 === on ? r : { ...r, kit: [r.kit[0] & 127 | (on ? 128 : 0), ...r.kit.slice(1)] };
+  function setKit(on, from) { if (on === hard()) return; S.r = inKit(S.r, on); if (from !== "midi") { ed(on ? 9 : 8); if (on) tell(2); } rhythm(); keep(); }
   const setPat = (p, group) => setR({ pat: S.r.pat.map((q, i) => i === rp ? p : q) }, { group, g: { made: S.g.made } });
   function rhythm() {
     const p = S.r.pat[rp], g = S.g, a = S.r.a; push();
-    cells.forEach((row, k) => row.forEach((c, i) => c.setAttribute("aria-pressed", String(!!(p[k] >> i & 1))))); [...$("pats").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === rp)));
+    cells.forEach((row, k) => row.forEach((c, i) => c.setAttribute("aria-pressed", String(!!(p[k] >> i & 1))))); [...$("pats").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === rp))); [...$("kit").children].forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === hard())));
     $("dback").hidden = !had[rp]; $("sback").hidden = !had[8]; $("dorig").disabled = p.join() === Rhythm.factory[rp].join(); [...$("kinds").children].forEach(b => b.setAttribute("aria-pressed", String(b.textContent === g.kind)));
     $("key").value = g.key; $("scale").value = g.scale; $("gn").value = g.notes; $("gl").value = g.leaps; $("go").value = g.odd;
     const all = [...a, ...S.r.b].filter(n => n < 128), lo = all.length ? Math.min(...all) : 48, hi = all.length ? Math.max(...all) : 60;
@@ -476,6 +480,7 @@ __RHYTHM__
   const blip = (st, n) => { if (playing || busy) return; if (here || !out) start(); send(0x90 | st, n, 100); if (!st) setTimeout(() => { if (!sounding.has(n)) send(0x80, n, 0); }, 180); };
   const pattern = n => { rp = n; rhythm(); };
   for (let i = 0; i < 8; i++) { const b = el("button", "", String(i + 1)); b.setAttribute("aria-label", "Pattern " + (i + 1)); b.addEventListener("click", () => pattern(i)); $("pats").append(b); }
+  [...$("kit").children].forEach((b, i) => b.addEventListener("click", () => { setKit(!!i); blip(9, HITS[0]); }));
   let paint = null, strokes = 0;                    /* what the pointer does while it is down */
   /* a finger may be about to scroll the page (that ends in pointercancel): what it does waits until it goes sideways, or is lifted */
   const dab = (p, e, f) => { if (e.pointerType === "touch") Object.assign(p, { wait: f, x: e.clientX, y: e.clientY }); else f(); return p; };
@@ -528,7 +533,7 @@ __RHYTHM__
   function back() { endCmp(); if (!undo.length) return; redo.push(snap()); const n = undo.pop(); group = 0; again(n); }
   function fwd() { endCmp(); if (!redo.length) return; undo.push(snap()); const n = redo.pop(); group = 0; again(n); }
   function again(n) {                               /* a change in the rhythm: that pattern is shown, and the FM-1 is not told the same sound again */
-    const was = S.r, p = was.pat.findIndex((a, i) => a.join() !== n.r.pat[i].join()), sound = n.name !== S.name || n.slot !== S.slot || n.lib !== S.lib || n.v.some((v, i) => v !== S.v[i]);
+    n.r = inKit(n.r, hard()); const was = S.r, p = was.pat.findIndex((a, i) => a.join() !== n.r.pat[i].join()), sound = n.name !== S.name || n.slot !== S.slot || n.lib !== S.lib || n.v.some((v, i) => v !== S.v[i]);
     if (p >= 0) rp = p; view = null; whole(n, sound ? undefined : "midi"); keep(); if (!sound && was !== n.r && !onRhythm()) say("That was in Rhythm.");
   }
   $("cmp").addEventListener("click", () => { const t = cmp; if (t) { cmp = null; whole({ ...t, r: S.r, g: S.g }); } else { const now = snap(); whole({ ...now, v: now.o }); cmp = now; } $("cmp").setAttribute("aria-pressed", String(!!cmp)); buttons(); say(cmp ? "The sound as it was loaded. Compare (under More) brings yours back." : ""); });
@@ -700,7 +705,7 @@ __RHYTHM__
   let mt = 0;                                     /* one click on the synth can move several (what followed another's gets its own): one undo */
   const midiIn = (m, synth = true) => {      /* another keyboard only plays; the FM-1 moves the faders too */
     const [st, d, v] = m.data, k = st & 0xF0; if (synth && wr) return;
-    if (synth && k === 0xB0 && d === ED) { if (v === 6 || v === 7) knows = Math.max(knows, v - 5); else if (v === 2) follow = { v: S.v.map((a, i) => PAR[i].neu ? blankOf[i] : a), name: "" };     /* (an older one sends 50) */
+    if (synth && k === 0xB0 && d === ED) { if (v === 6 || v === 7) knows = Math.max(knows, v - 5); else if (v === 8 || v === 9) setKit(v === 9, "midi"); else if (v === 2) follow = { v: S.v.map((a, i) => PAR[i].neu ? blankOf[i] : a), name: "" };     /* (an older one sends 50) */
       else if (follow) { if (v === 0) follow.name = ""; else if (v >= 32) follow.name += String.fromCharCode(v); else if (v === 1 && follow.name) chosen(); } return; }
     if (k === 0xB0) { const i = synth ? PAR.findIndex(p => p.cc === d) : -1; if (i >= 0) { const n = Math.floor((v * PAR[i].max * 2 + 127) / 254); if (follow) follow.v[i] = n; else { const t = performance.now(); turn(i, n, t - mt < 40 && group ? group : "m" + d, "midi"); mt = t; } return; } if (d === 1 || d === 64) { if (here) call("jp_midi", st, d, v); } }
     else if (k === 0x90 || k === 0x80) { if (here) { start(); call("jp_midi", st, d, v || 0); } else if (!synth && out) out.send([st, d, v || 0]); }
@@ -774,7 +779,7 @@ __RHYTHM__
       try { onFm = await u.putRhythm(onFm, want, a, b); } catch (e) { onFm = null; if (/recording/.test(e.message)) { if (old) had[k] = old; else delete had[k]; keepHad(k); } throw e; }
     }
     if (back) { if (!other) { delete had[k]; keepHad(k); } say(WHAT(k) + " on the FM-1 is as it was before." + (other ? " Put back once more brings back what was there just now." : "")); return; }
-    if (k < 8) await u.choosePattern(k); say(differs ? WHAT(k) + " is on the FM-1 now" + (k < 8 ? ", and chosen there." : ".") + " Press PLAY on it." + (loose ? " This browser can't keep what was there, so Put back works only until you close the page." : "") : WHAT(k) + " is already on the FM-1.");
+    if (k < 8) await u.choosePattern(k); say((differs ? WHAT(k) + " is on the FM-1 now" + (k < 8 ? ", and chosen there." : ".") + " Press PLAY on it." + (loose ? " This browser can't keep what was there, so Put back works only until you close the page." : "") : WHAT(k) + " is already on the FM-1.") + (k < 8 && onFm[177] > 127 !== hard() ? " KIT is " + (hard() ? "SOFT" : "HARD") + " there." : ""));
   }, say);
   $("dsend").addEventListener("click", () => sendBeat(rp)); $("ssend").addEventListener("click", () => sendBeat(8)); $("dback").addEventListener("click", () => sendBeat(rp, true)); $("sback").addEventListener("click", () => sendBeat(8, true));
   $("rget").addEventListener("click", () => job(async open => { await rhythmOn(open); setR(Rhythm.unpack(onFm)); say("The FM-1's drum patterns and sequence are here now. Undo brings yours back."); }, say));
@@ -825,7 +830,7 @@ __RHYTHM__
       unplan(); owed = null; fsay("Restored and checked: " + slots + " changed.");
     } catch (e) {
       if (!e.changed) throw new Error(e.message + (safe ? " What was on it before is in " + safe + "." : "")); changed = true;
-    } finally { wr = false; try { sendAll(); } catch (e) { /* the cable is out */ } }
+    } finally { wr = false; try { sendAll(); ed(4); } catch (e) { /* the cable is out */ } }
     if (changed) await propose(u, file, "Something was saved on the FM-1 while this was going on, and that was not written over. This is a new list. ");
   }));
 

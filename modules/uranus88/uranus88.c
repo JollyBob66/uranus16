@@ -592,12 +592,13 @@ static int cc_in(uint32_t cc, uint32_t v)       /* 1: a patch value's CC */
 /* The web editor and the synth tell each other which sound is on, on one CC of their own:
  *   0, the letters (32..95), then 1 (a sound: its values came first) or 5 (the same sound, another name)
  *   3 from the editor every other second: it listens. Only then does the synth send: 2, all values, the name.
- *   4 from the editor: does the synth know what 1.1 brought? 6: yes, and 7: what 1.2 did too (an older one says nothing) */
+ *   4 from the editor: does the synth know what 1.1 brought? 6: yes, and 7: what 1.2 did too (an older one says nothing)
+ *   8, 9: KIT is SOFT, is HARD. From the editor it is set; the synth says it after 7, and to an editor that listens when it changes */
 #define CC_ED 119u
-enum { ED_BEGIN = 0, ED_SOUND = 1, ED_ALL = 2, ED_HERE = 3, ED_ASK = 4, ED_RENAME = 5, ED_YES = 6, ED_YES12 = 7 };
+enum { ED_BEGIN = 0, ED_SOUND = 1, ED_ALL = 2, ED_HERE = 3, ED_ASK = 4, ED_RENAME = 5, ED_YES = 6, ED_YES12 = 7, ED_SOFT = 8, ED_HARD = 9 };
 #define ED_IDLE 255u
 static char ed_buf[JP_NAME];
-static uint8_t ed_n = ED_IDLE, ed_on, ed_at = ED_IDLE, ed_asked;
+static uint8_t ed_n = ED_IDLE, ed_on, ed_at = ED_IDLE, ed_asked, ed_kit;      /* ed_kit: the kit that the editor knows of (8, 9), 0 none */
 static uint32_t ed_ms;
 
 static void ed_end(uint32_t sound)
@@ -625,6 +626,7 @@ static void ed_in(uint32_t v)
     uint32_t j;
     if (v == ED_HERE) { ed_on = 1; ed_ms = H->ms(); return; }
     if (v == ED_ASK) { ed_asked = 1; return; }
+    if (v == ED_SOFT || v == ED_HARD) { ed_kit = (uint8_t)v; if (v - ED_SOFT != jp_hard) valset(&PAGES[PG_KIT].k[0], (int32_t)(v - ED_SOFT)); return; }
     if (v == ED_BEGIN) { for (j = 0; j < JP_NAME; j++) ed_buf[j] = 0; ed_n = 0; ed_at = ED_IDLE; return; }
     if (ed_n == ED_IDLE) return;
     if (v >= 32u) {
@@ -638,9 +640,10 @@ static void ed_in(uint32_t v)
 
 static void ed_poll(uint32_t now)               /* a few messages a time: the host's queue takes 64 */
 {
-    uint32_t n;
-    if (ed_asked) { ed_asked = 0; H->midi_send(0xB0u, CC_ED, ED_YES); H->midi_send(0xB0u, CC_ED, ED_YES12); }
-    if (ed_on && now - ed_ms > 5000u) { ed_on = 0; ed_at = ED_IDLE; }
+    uint32_t n, asked = ed_asked, kit = ED_SOFT + jp_hard;
+    if (asked) { ed_asked = ed_kit = 0; H->midi_send(0xB0u, CC_ED, ED_YES); H->midi_send(0xB0u, CC_ED, ED_YES12); }
+    if (ed_on && now - ed_ms > 5000u) { ed_on = ed_kit = 0; ed_at = ED_IDLE; }
+    if (ed_kit != kit && (ed_on || asked)) { ed_kit = (uint8_t)kit; H->midi_send(0xB0u, CC_ED, kit); }
     if (!ed_on) return;
     if (ed_dirty) { ed_dirty = 0; ed_at = 0; H->midi_send(0xB0u, CC_ED, ED_ALL); }
     for (n = 0; n < 8u && ed_at != ED_IDLE; n++, ed_at++) {
