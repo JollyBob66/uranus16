@@ -336,7 +336,7 @@ int main(int argc, char **argv)
 
         /* sounds that look like an older version's factory sound: what the user saves is what comes back */
         EMPTY(); { static const jp_patch_t HIT = {{1, 2, 0, 0, 1, 3, 69, 0, 0, 0, 1, 0, 85, 85, 26, 127, 62, 6, 0, 39, 0, 0, 80, 70, 22, 80, 33, 36, 36, 88, 37, 61, 19, 0, 0, 0, 0, 80, 64, 70, 60, 0, 0, 127, 0, 0, 2, 50, 0, 0}, "EYES HIT"};
-          jp_patch_t q = HIT; CHECK(old_rules(81, &q) && slot_free(81), "EYES HIT in slot 82 would be cleared away");
+          jp_patch_t q = HIT; CHECK(old_rules(81, &q) && !memcmp(&q, &FACTORY[81], sizeof q), "EYES HIT in slot 82 would give way");
           #define PANEL(q_) do { for (int j_ = 0; j_ < NP; j_++) jp_p[j_] = j_ < NS ? (q_).p[j_] : NEW0[j_ - NS]; memcpy(ed_name, (q_).name, 12); ed_named = 1; } while (0)
           PANEL(HIT); SAVE(81); BOOT();
           CHECK(!memcmp(&lib[81], &HIT, sizeof HIT), "saved there with 1.1: it stays");
@@ -345,6 +345,28 @@ int main(int argc, char **argv)
           W = FACTORY[3]; W.p[P_LEVEL] = 80; q = W; CHECK(old_rules(3, &q), "1.0's SYNC SWEEP would be corrected");
           PANEL(W); jp_p[P_PWM2] = 1; SAVE(3); BOOT();
           CHECK(!memcmp(&lib[3], &W, sizeof W) && NEWV(3, 0, 1), "with a width of its own: as saved"); }
+
+        /* the factory sounds that have something new, from 82 on: it is theirs without a word in the store, and only while they are untouched */
+        #define OWN(i) (!memcmp(&lib[i], &FACTORY[i], sizeof X) && !memcmp(libx[i], FACTORY_X[(i) - JP_LIST_1_1], NX))
+        #define ALL4() (OWN(81) && OWN(82) && OWN(83) && OWN(84))
+        EMPTY(); CHECK(ALL4() && !slot_free(81) && slot_free(85), "82 to 85 as they come");
+        { int fl = 1; for (int i_ = 81; i_ < 85; i_++) if (!slot_val((uint32_t)i_, P_FLMODE)) fl = 0; CHECK(fl && JP_FACTORY == 85u && NX == sizeof FACTORY_X[0], "each with FLANGER or PHASER on"); }
+        for (uint32_t i_ = 0; i_ < JP_LIST_1_1; i_++) if (memcmp(libx[i_], NEW0, NX)) CHECK(0, "sound %u has something new", i_ + 1u);
+        patch_load(4); SAVE(100); BOOT(); CHECK(ALL4() && fbank_len[2] < 0, "another sound saved in their bank: they keep their flanger, and no store is needed");
+        patch_load(81); SAVE(81); BOOT(); CHECK(ALL4() && fbank_len[2] < 0, "saved where it was, as it was: the same");
+        patch_load(4); jp_p[P_PW2] = 9; jp_p[P_PWM2] = 1; SAVE(101); BOOT(); CHECK(ALL4() && NEWV(101, 9, 1), "a store that says nothing about them: the same");
+        patch_load(82); jp_p[P_FLMODE] = 0; SAVE(82); BOOT(); CHECK(!slot_val(82, P_FLMODE) && !memcmp(&lib[82], &FACTORY[82], sizeof X) && OWN(81) && OWN(83) && OWN(84), "the flanger turned off and saved: it stays off, there only");
+        patch_load(82); for (int j_ = 0; j_ < NP; j_++) { jp_p[j_] = j_ < NS ? FACTORY[82].p[j_] : FACTORY_X[1][j_ - NS]; } SAVE(82); BOOT(); CHECK(ALL4(), "and put back");
+        patch_load(83); SAVE(120); BOOT(); CHECK(!memcmp(libx[120], FACTORY_X[2], NX) && ALL4(), "one of them saved in another slot: the flanger goes along");
+        { jp_patch_t q; user_patch(&q, 84); PANEL(q); SAVE(84); BOOT(); CHECK(slot_free(84) && OWN(81) && OWN(82) && OWN(83), "one emptied by hand: it stays empty"); }
+        EMPTY(); fbank_room = 1; patch_load(4); SAVE(100); patch_load(81); jp_p[P_FLMODE] = 0; SAVE(81); CHECK(msg && !strcmp(msg, "NOT SAVED: NO ROOM") && OWN(81), "no room to say that it is off: refused, and not silently back later");
+        EMPTY(); { static struct { uint32_t magic; jp_patch_t p[128]; } b;       /* what 1.1 leaves: USER 82.., the user's own in 83 and 84, one with a flanger */
+          b.magic = LIB_MAGIC; for (uint32_t i_ = 0; i_ < 128u; i_++) { if (i_ < 81u) b.p[i_] = FACTORY[i_]; else user_patch(&b.p[i_], i_); }
+          b.p[82] = X; b.p[83] = Z; memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b;
+          static __typeof__(libbank.x) st; memset(&st, 0, sizeof st); st.magic = ST_MAGIC; st.n = 5; lib[83] = Z; st.s[83].ck[0] = (uint8_t)sound_check(83); st.s[83].ck[1] = (uint8_t)(sound_check(83) >> 8);
+          memcpy(st.s[83].v, NEW0, NX); st.s[83].v[P_FLMODE - NS] = FL_PHASER; memcpy(fbank[2], &st, sizeof st); fbank_len[2] = (int32_t)sizeof st; BOOT();
+          CHECK(OWN(81) && OWN(84) && !memcmp(&lib[82], &X, sizeof X) && !memcmp(libx[82], NEW0, NX) && !memcmp(&lib[83], &Z, sizeof Z) && slot_val(83, P_FLMODE) == FL_PHASER, "1.1's library: the new sounds in the free 82 and 85, the user's own 83 and 84 as they were");
+          patch_load(82); jp_p[P_CUTOFF] = 13; SAVE(82); BOOT(); CHECK(OWN(81) && OWN(84) && lib[82].p[P_CUTOFF] == 13 && slot_val(83, P_FLMODE) == FL_PHASER, "and after a SAVE too"); }
 
         /* an older bank's first save writes both banks and the store */
         EMPTY(); { static struct { uint32_t magic; uint8_t p[128][61]; } b;
@@ -904,13 +926,13 @@ int main(int argc, char **argv)
                 b.p[81] = FACTORY[10]; memcpy(b.p[81].name, "MY OWN\0\0\0\0\0", 12); b.p[82].p[P_CUTOFF] = 33;
                 jp_patch_t mine[128]; memcpy(mine, b.p, sizeof mine); memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
                 CHECK(!memcmp(&lib[80], &FACTORY[80], sizeof lib[0]) && !memcmp(&lib[81], &mine[81], sizeof lib[0]) && !memcmp(&lib[82], &mine[82], sizeof lib[0])
-                      && !memcmp(&lib[83], &mine[83], 45 * sizeof lib[0]), "a saved library: EYES BASS into the free 81, the user's own 82 and 83 kept, 84.. untouched");
+                      && !memcmp(&lib[83], &FACTORY[83], 2 * sizeof lib[0]) && !memcmp(&lib[85], &mine[85], 43 * sizeof lib[0]), "a saved library: the new sounds into the free 81, 84 and 85, the user's own 82 and 83 kept, 86.. untouched");
                 {   /* the two sounds only a test build had: free again, but not one that was changed */
                     static const jp_patch_t HIT = {{1, 2, 0, 0, 1, 3, 69, 0, 0, 0, 1, 0, 85, 85, 26, 127, 62, 6, 0, 39, 0, 0, 80, 70, 22, 80, 33, 36, 36, 88, 37, 61, 19, 0, 0, 0, 0, 80, 64, 70, 60, 0, 0, 127, 0, 0, 2, 50, 0, 0}, "EYES HIT"}, BLIP = {{0, 3, 0, 100, 0, 4, 99, 0, 0, 0, 1, 0, 100, 56, 0, 127, 54, 50, 0, 50, 0, 0, 90, 50, 0, 74, 0, 64, 0, 74, 0, 50, 64, 0, 0, 0, 0, 80, 64, 60, 55, 0, 0, 50, 0, 0, 2, 50, 26, 0}, "EYES BLIP"};
                     b.p[81] = HIT; b.p[82] = BLIP; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
-                    CHECK(slot_free(81) && slot_free(82), "a test build's EYES HIT and EYES BLIP: gone");
+                    CHECK(!memcmp(&lib[81], &FACTORY[81], 2 * sizeof lib[0]) && slot_val(81, P_FLMODE) && slot_val(82, P_FLMODE), "a test build's EYES HIT and EYES BLIP: gone, the new sounds there");
                     b.p[81].p[P_CUTOFF] = 5; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
-                    CHECK(lib[81].p[P_CUTOFF] == 5 && slot_free(82), "a changed one: kept");
+                    CHECK(lib[81].p[P_CUTOFF] == 5 && !slot_val(81, P_FLMODE) && !memcmp(&lib[82], &FACTORY[82], sizeof lib[0]), "a changed one: kept");
                 }
                 b.p[56].p[P_CUTOFF] = 9; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
                 CHECK(lib[56].p[P_LEVEL] == 80 && lib[56].p[P_CUTOFF] == 9, "an edited one: kept");
@@ -1019,9 +1041,14 @@ int main(int argc, char **argv)
         run_ms(100); patch_load(48); out_ln = 0;
         for (int i = 0; i < 100; i++) { run_ms(18); hb_module.draw(0); }
         CHECK(out_ln == 0, "no editor there: nothing is sent (%u)", out_ln);
-        for (uint32_t i = 0; i < JP_FACTORY; i += 7) {
+        for (uint32_t i = 0; i < JP_LIST_1_1; i += 7) {
             patch_load(2); EDVALS(FACTORY[i].p); EDNAME(FACTORY[i].name, 1);
             if (cur != i || edited || ed_named || memcmp((const void *)jp_p, FACTORY[i].p, NS) || memcmp((const void *)&jp_p[NS], NEW0, NX)) CHECK(0, "factory %u from the editor -> slot %u", i, cur);
+        }
+        for (uint32_t i = JP_LIST_1_1; i < JP_FACTORY; i++) {
+            patch_load(2); for (uint32_t i_ = 0; i_ < NP; i_++) hb_module.midi(0xB0, P_CC[i_], ((uint32_t)slot_val(i, i_) * 127u + knob_of(i_)->max - 1u) / knob_of(i_)->max); EDNAME(FACTORY[i].name, 1);
+            int same = 1; for (uint32_t i_ = 0; i_ < NP; i_++) if (jp_p[i_] != slot_val(i, i_)) same = 0;
+            if (cur != i || edited || ed_named || !same) CHECK(0, "factory %u, with its flanger, from the editor -> slot %u (%d)", i, cur, same);
         }
         CHECK(1, "a factory sound from the editor: its own slot is chosen");
         patch_load(48); memcpy(v, (const void *)jp_p, NP); v[P_CUTOFF] ^= 5; EDVALS(v); EDNAME("My Own 1", 1);
