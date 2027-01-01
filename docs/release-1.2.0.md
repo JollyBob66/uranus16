@@ -1,0 +1,17 @@
+<!-- The text for the release v1.2.0 on GitHub, title "URANUS 16 v1.2.0". Nothing reads this file. -->
+**New: a screen that shows what the knobs do, an editor in tabs with a Rhythm page, and four new sounds.**
+
+- **The screen**: every page has a picture of what it does, such as the wave, the filter's curve or the envelope, and it moves as you turn. The four values are larger, and small squares show where you are among a button's pages.
+- **The [sound editor](https://jollybob66.github.io/uranus16/editor.html)** has tabs in the order a sound is built, with the same pictures. **Everything** still shows the whole panel.
+- **Rhythm**, a new tab in the editor: make drum patterns and a 16-step sequence, hear them in the browser or on the FM-1, and send them to it. **Put back** brings back what the FM-1 had.
+- **Back up FM-1** now takes the drum patterns, the sequence and the DRUM KIT knobs too. Older backups still open.
+- **ENV-3 can move the filter**: the last choice of ENV on the VCF MOD page.
+- **Four new sounds**, 82 to 85: JET STRINGS, RIPPER LEAD, PHASE PIANO and METAL BASS. They only go into slots that are still empty.
+
+**One change you may hear:** in the flanger and phaser, F.BACK below 0 is now as clear as above it. In 1.1 the effect almost went away at about -50. A sound you saved with F.BACK below 0 will sound different. Every other sound is as it was.
+
+Your own sounds and settings stay. **Back up before you go back to an older version:** saving one sound in 1.1 removes ENV-3 to the filter from all your sounds.
+
+## Install
+
+Back up your sounds in the editor first (**Library**, **Back up FM-1**). Then install `uranus16-1.2.0.fwsc` with M-Flasher or any FM-1 installer, over the version you have. The [manual](https://github.com/JollyBob66/uranus16#readme) has the steps, and there is a [cheat sheet](https://jollybob66.github.io/uranus16/cheatsheet.html) to print.

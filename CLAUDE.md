@@ -35,7 +35,7 @@ in a directory that has `work/`. It takes about four minutes. The splash shows f
   factory sound replaces the saved one only if that is untouched (the hashes in `jp_oldlib.h` and `lib_load`). Test with old banks before a release.
 - Push test builds freely, but **release only when the owner has said yes**, and has tried it on their FM-1.
 - To release: the version's branch goes into `main` through a pull request (the owner has to say yes to that too), which publishes the site. The tag and the release are the owner's to make on GitHub: give them
-  `releases/new?tag=vX.Y.Z&target=main&title=...&body=...` with the text filled in. Then try the finished file in fm1-emu, also with the memory that the version before it left behind.
+  `releases/new?tag=vX.Y.Z&target=main&title=...&body=...` with the text filled in (1.2's is in `docs/release-1.2.0.md`). Then try the finished file in fm1-emu, also with the memory that the version before it left behind.
 - The FM-1's own firmware is never in this repo. Licence GPL-3.0-only, like fm1-dock. No maker's sounds are copied: every sound is programmed here.
 - Not affiliated with any synth maker. Its name and logo are never on the device.
 - With its new values at their defaults (`NEW0`) a sound is what it was in 1.0.3, **sample for sample**: `tests/same.c`, the first thing `run.sh` does.
@@ -67,7 +67,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - Known and left: with two FM-1s connected only the first can be used; when all nine bank places are taken, a new bank takes the place of one whose synth is
   no longer installed (as SAVE does); on 1.0 to 1.0.2 the list shows slot 81 as 1.0.3 would, and on all before 1.2 an empty 82 to 85 as 1.2 would.
 - Tests: `tests/editor/backup.py` (and `backup.py lost`) against the simulated device, and against a finished `.fwsc` in fm1-emu:
-  `node tests/emulator/backup.mjs FM1-LIVE FILE.fwsc` (about 20 s; run it on every released file when `fm1bank.js` changes).
+  `node tests/emulator/backup.mjs FM1-LIVE FILE.fwsc` (under a minute; with `old` last for a file from before 1.2; run it on every released file when `fm1bank.js` changes).
 - With 1.1 a file can hold four banks. A restore writes the store first, then the halves (`storeFor` in `editor.html`, `jp_merge` in `web/wasm.c`, which is the
   firmware's own loading), so that a cut anywhere leaves each slot as the old sound or the new one, whole. It writes no store when the halves come right without.
 
@@ -79,7 +79,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - In a `.hbk` it is an entry named `URANUS 16 RHYTHM`: older editors and fm1-dock's own tools skip it. A restore writes it last, since a bank that is written starts the module again with what it had stored; one
   that the file does not have is put back as it was, also when the first try stopped halfway (`owed` in `editor.html`).
 - With 1.0 or 1.1 on the FM-1 everything works but Send, Get and that entry, and the page says that 1.2 is needed.
-- Tests: `tests/host.c rhythm`, `tests/editor/rhythm.py`, `tests/editor/backup.py beats`. `tests/emulator/backup.mjs` does not cover it yet: do that when there is a finished 1.2 file. How long 201 bytes take on a real FM-1 is not measured.
+- Tests: `tests/host.c rhythm`, `tests/editor/rhythm.py`, `tests/editor/backup.py beats`. and part 4 of `tests/emulator/backup.mjs` against a finished file (written, refused, kept through a start, put back after a bank). How long 201 bytes take on a real FM-1 is not measured.
 
 ## The storage from 1.1 on ("The store" in uranus88.c)
 - Banks 0 and 1 are as they always were: 128 sounds of 62 bytes (`NS` = 50 values, 12 letters), readable by every version. **Never change them.**
