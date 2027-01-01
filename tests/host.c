@@ -517,6 +517,16 @@ int main(int argc, char **argv)
               CHECK(worst < 3.0f && dc < 0.01f, "%s, every corner: no howl (at most %.2f for 0.50 in), no DC (%.4f)", N, worst, dc); CHECK(lo > 0.75f && hi < 1.35f, "%s: %.2f to %.2f times as loud as without", N, lo, hi);
               CHECK(tail < 1e-5f && !tiny, "%s: quiet a second after (%.1e), no numbers too small to be numbers", N, tail); }
         }
+        /* F.BACK is heard wherever it stands, and as much to the left as to the right (in 1.1 the effect all but went away at -50). Standing still: how far it is from top to bottom */
+        for (m = 1; m < 3; m++) { float dp[2][64], least = 99, off = 0; int at = 0;
+            for (i = 0; i < 64; i += 7) for (int q = 0; q < 2; q++) { static float h[256 * 24]; float hi = -99, lo = 99; FLOFF(); FLSET(m, 0, 0, q ? 64 + i : 64 - i); memset(in, 0, sizeof in); for (int b = 0; b < 120; b++) RUN();
+                for (int b = 0; b < 24; b++) { in[0] = b ? 0.0f : 1.0f; RUN(); memcpy(h + b * BN, a[0], sizeof in); }
+                for (int f = 0; f < 200; f++) { double w_ = 6.2831853 * 60 * pow(2, f * 6.0 / 200) / 44100, re = 0, im = 0; for (int k = 0; k < 256 * 24; k++) { re += h[k] * cos(w_ * k); im -= h[k] * sin(w_ * k); } float g_ = (float)(10 * log10(re * re + im * im + 1e-9)); if (g_ > hi) hi = g_; if (g_ < lo) lo = g_; }
+                dp[q][i] = hi - lo; if (hi - lo < least) { least = hi - lo; at = q ? i : -i; } }
+            for (i = 7; i < 64; i += 7) off = fmaxf(off, fabsf(fminf(dp[0][i], 30) - fminf(dp[1][i], 30)));
+            CHECK(least > 12.0f, "%s: F.BACK is heard in every place, at least %.1f dB from top to bottom (at %+d)", N_FL[m], least, at); CHECK(off < 4.0f, "%s: and as much to the left as to the right (%.1f dB apart)", N_FL[m], off); }
+        { float steady = 0, turn_ = 0, was = 0; FLOFF(); FLSET(1, 30, 40, 100); for (i = 0; i < 1200; i++) { jp_p[P_FLFB] = (uint8_t)(i < 300 ? 100 : i < 600 ? 28 : i < 800 ? 63 : 65); SINE(200); RUN(); for (int k = 0; k < BN; k++) { float d = fabsf(a[0][k] - was); was = a[0][k]; int q = i < 300 ? i : i < 600 ? i - 300 : i < 800 ? i - 600 : i - 800; if (i < 20) continue; if (q < 20) { if (d > turn_) turn_ = d; } else if (d > steady) steady = d; } }
+          CHECK(turn_ < 1.3f * steady, "F.BACK turned past its middle does not click (steps of %.3f, by itself %.3f)", turn_, steady); }
         /* a knob turned to its middle or its end gets there: not nearer and nearer for ever, in numbers too small to be numbers */
         for (m = 1; m < 3; m++) { FLOFF(); FLSET(m, 44, 90, 127); for (i = 0; i < 20; i++) { NOISE(); RUN(); } FLSET(m, 44, 0, 64); for (i = 0; i < 1500; i++) { NOISE(); RUN(); } CHECK(fl_fb == 0.0f && fl_dep == 0.0f, "%s: F.BACK 0 and DEPTH 0 are 0 (%g, %g)", N_FL[m], fl_fb, fl_dep); }
         /* turned on, changed and turned off in the middle of a note: no step in the wave larger than it has by itself */
