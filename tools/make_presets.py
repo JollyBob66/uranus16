@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """URANUS 16: the factory patches, written as differences from INIT, into jp_presets.h, in groups by type.
 The slots after them start as INIT, for the user's own."""
+import re
 from pathlib import Path
 
 from classic_sounds import CLASSIC, FIT, LEVELS
@@ -10,6 +11,10 @@ ORDER = """V1WAVE V1RANGE XMOD PW V2WAVE V2RANGE V2FINE SYNC LFOVCO ENVVCO MODDE
 CUTOFF RES SLOPE ENVMOD VCFENV VCFLFO KEYFLW VCFVEL A1 D1 S1 R1 A2 D2 S2 R2 LFORATE LFODELAY LFOWAVE TREM
 CHMODE CHDEPTH CHRATE CHMIX VCAVEL ENVKF PORTA ANALOG ASSIGN VDEPTH BEND WHEEL REVSEND DLYSEND""".split()
 assert len(ORDER) == 50
+XORDER = "PW2 PWM2 A3 D3 S3 R3 FLMODE FLRATE FLDEPTH FLFB VCFE3".split()      # what came with 1.1 and 1.2: beside the banks
+NEW0 = [int(x) for x in re.search(r"NEW0\[NX\] = \{([^}]*)\}", Path(__file__).resolve().parent.parent.joinpath(
+    "modules/uranus88/uranus88.c").read_text())[1].split(",")]
+assert len(NEW0) == len(XORDER)
 
 # enumerations, as jp_params.h has them
 TRI, SAW, PULSE, SQR = 0, 1, 2, 3            # VCO-1
@@ -89,7 +94,7 @@ OLD = [
                          ENVMOD=30, A1=92, D1=96, S1=60, R1=90, A2=88, D2=90, S2=115, R2=96, CHMODE=II,
                          CHMIX=90)),
     ("MINOR PAD", dict(DUO, V2FINE=75, HPF=30, CUTOFF=56, RES=30, ENVMOD=38, A1=88, D1=100, S1=40, R1=96,
-                       A2=80, D2=90, S2=120, R2=100, VCFLFO=10, LFORATE=24, CHMODE=II, CHMIX=90)),
+                      A2=80, D2=90, S2=120, R2=100, VCFLFO=10, LFORATE=24, CHMODE=II, CHMIX=90)),
     ("SAW STAB", dict(DUO, V2RANGE=R4, MIX2=90, CUTOFF=50, RES=40, ENVMOD=74, D1=68, S1=0, R1=60, A2=0, D2=72,
                       S2=0, R2=62, VCAVEL=60, VCFVEL=50, CHMODE=I, CHMIX=60)),
     # bank 4: motion and the rest
@@ -102,8 +107,8 @@ OLD = [
                       MIX1=110, MIX2=70, CUTOFF=42, RES=34, ENVMOD=56, D1=70, S1=10, R1=40, A2=0, D2=70,
                       S2=104, R2=36, ASSIGN=POLY2, LEVEL=127)),
     ("ACID URANUS", dict(V1WAVE=SAW, V1RANGE=R16, MIX1=120, MIX2=0, CUTOFF=34, RES=104, ENVMOD=66, D1=70, S1=0,
-                       R1=50, A2=0, D2=80, S2=90, R2=40, SLOPE=0, ASSIGN=SOLO, PORTA=20, VCFVEL=60,
-                       VCAVEL=40, LEVEL=127)),
+                      R1=50, A2=0, D2=80, S2=90, R2=40, SLOPE=0, ASSIGN=SOLO, PORTA=20, VCFVEL=60,
+                      VCAVEL=40, LEVEL=127)),
     ("RANDOM BLIPS", dict(V1WAVE=SQR, V2WAVE=SIN, V2RANGE=R4, MIX1=90, MIX2=60, CUTOFF=60,
                           RES=80, VCFLFO=110, LFOWAVE=LRND, LFORATE=96, ENVMOD=10, A2=0, D2=80, S2=110, R2=70,
                           CHMODE=I_II, CHMIX=60)),
@@ -287,7 +292,7 @@ NEW = {
     "SYNTH HARP": dict(V1WAVE=TRI, V2WAVE=SAW, V2RANGE=R4, MIX1=100, MIX2=60, CUTOFF=70, RES=20, ENVMOD=40,
                        ENVKF=70, CHMODE=II, CHMIX=70, **dict(PLUCK, D2=94, R2=90, D1=80)),
     "KALIMBA": dict(V1WAVE=TRI, V2WAVE=SIN, V2RANGE=R2, XMOD=40, MIX1=110, MIX2=40, CUTOFF=80, ENVMOD=20,
-                    ENVKF=80, VCAVEL=60, CHMODE=I, CHMIX=50, **dict(PLUCK, D2=70, R2=60)),
+                    ENVKF=80, VCAVEL=60, CHMODE=I, CHMIX=50, **dict(PLUCK, D1=70, R2=60)),
     "MARIMBA": dict(V1WAVE=TRI, V2WAVE=SIN, V2RANGE=R4, MIX1=110, MIX2=60, SLOPE=1, CUTOFF=70, RES=20, ENVMOD=30,
                     ENVKF=80, VCAVEL=70, CHMODE=I, CHMIX=45, **dict(PLUCK, D1=60, D2=66, R2=56)),
     "TUBE BELL": dict(V1WAVE=SQR, V2WAVE=SIN, V2RANGE=R2, V2FINE=70, XMOD=70, MIX1=100, MIX2=50, CUTOFF=100,
@@ -460,6 +465,23 @@ GROUPS = [
 EYES = {
     "EYES BASS": dict(V1RANGE=2, V2RANGE=1, V2FINE=69, MIX1=85, MIX2=58, HPF=26, LEVEL=127, CUTOFF=64, RES=6, ENVMOD=39, VCFLFO=45, KEYFLW=80, A1=22, D1=80, S1=33, R1=36, A2=36, D2=88, S2=37, R2=61, LFORATE=64, LFOWAVE=4, VCAVEL=60, ANALOG=127, REVSEND=0),
 }
+# 82..85, new in 1.2: the first that use what came with 1.1, a FLANGER or a PHASER each (MODE 1 or 2; FLFB 64 is no feedback). A new list
+# only ever gets longer, and a new sound goes only into a slot that nobody has used (old_rules, plain_x in uranus88.c).
+# XMOD with a narrow pulse in VCO-2 is out of tune (109 cents on the bass): a square or a sine there.
+MOVING = [
+    ("JET STRINGS", dict(DUO, V2RANGE=R4, V2FINE=68, MIX1=104, MIX2=66, HPF=38, LEVEL=103, CUTOFF=100, RES=4, ENVMOD=6, KEYFLW=70, A1=70, D1=90,
+                         S1=90, R1=90, A2=64, D2=90, S2=120, R2=88, LFOVCO=14, LFORATE=86, LFODELAY=80, CHMODE=I, CHMIX=42, ANALOG=64,
+                         VCAVEL=55, VCFVEL=20, REVSEND=48, FLMODE=1, FLRATE=27, FLDEPTH=108, FLFB=104)),
+    ("RIPPER LEAD", dict(V2RANGE=R4, V2FINE=66, SYNC=1, MIX1=44, MIX2=112, ENVVCO=88, MODDEST=VCO2, CUTOFF=112, RES=16, ENVMOD=12, D1=80, S1=50,
+                         R1=60, A3=12, D3=92, S3=28, R3=62, D2=80, S2=118, R2=56, LFOVCO=24, LFORATE=94, LFODELAY=80, LEVEL=94, ASSIGN=6, PORTA=26,
+                         WHEEL=70, VCAVEL=75, VCFVEL=45, REVSEND=28, DLYSEND=56, FLMODE=1, FLRATE=40, FLDEPTH=92, FLFB=110)),
+    ("PHASE PIANO", dict(V1WAVE=TRI, V2WAVE=SIN, V2RANGE=R4, V2FINE=65, XMOD=20, MIX1=108, MIX2=56, HPF=6, LEVEL=104, CUTOFF=92, RES=12, ENVMOD=34,
+                         KEYFLW=80, D1=84, S1=10, R1=64, A2=2, D2=102, S2=14, R2=62, ENVKF=50, VCAVEL=110, VCFVEL=70, ANALOG=45, REVSEND=28,
+                         FLMODE=2, FLRATE=62, FLDEPTH=92, FLFB=92)),
+    ("METAL BASS", dict(V1RANGE=R16, V2WAVE=2, V2RANGE=R4, V2FINE=68, XMOD=22, MIX1=106, MIX2=64, LEVEL=108, CUTOFF=76, RES=24, ENVMOD=56,
+                        KEYFLW=84, D1=66, S1=6, R1=38, D2=78, S2=84, R2=32, VCAVEL=65, VCFVEL=65, ANALOG=45, ASSIGN=POLY2,
+                        FLMODE=1, FLRATE=30, FLDEPTH=70, FLFB=116)),
+]
 # level balance of the new sounds (tools/level_new.py measures and writes this)
 NEW_RAW = {n: dict(d) for n, d in NEW.items()}
 TWEAK = {
@@ -636,8 +658,14 @@ for gname, count, names in GROUPS:
             BEFORE_UNI.append((len(P), old_hash(n, d)))
             d["ASSIGN"] = 6                        # SOLO TR
         P.append((n, d))
+LIST_1_1 = len(P)                              # as many as 1.0.3 and 1.1 had
+assert LIST_1_1 == 81, LIST_1_1
+GROUP_AT.append((LIST_1_1 + 1, "FLANGER & PHASER"))
+P += MOVING
 NF = len(P)
-assert NF == 81, NF
+assert NF == 85, NF
+# (old_rules clears two sounds of a test build out of the slots 82 and 83 by these hashes)
+assert not {0x6F2A, 0xB53D} & {old_hash(n, {k: x for k, x in d.items() if k in INIT}) for n, d in MOVING}
 assert not DELAYS, DELAYS
 assert not TOUCH_OF, TOUCH_OF
 assert len({n for n, _ in P}) == NF
@@ -646,17 +674,24 @@ assert len({n for n, _ in P}) == NF
 def row(name, d):
     v = dict(INIT, **d)
     for k in d:
-        assert k in INIT, (name, k)
+        assert k in INIT or k in XORDER, (name, k)
     assert len(name) <= 12, name
     vals = ", ".join(str(v[k]) for k in ORDER)
     return f'    {{{{{vals}}}, "{name}"}},'
 
 
+def xrow(name, d):
+    v = dict(zip(XORDER, NEW0), **{k: x for k, x in d.items() if k in XORDER})
+    return f"    {{{', '.join(str(v[k]) for k in XORDER)}}},    /* {name} */"
+
+
 def main():
+    assert all(k not in d for _, d in P[:LIST_1_1] for k in XORDER)
     out = ["/* SPDX-License-Identifier: GPL-3.0-only */",
            f"/* URANUS 16: the factory patches 1..{NF} (tools/make_presets.py writes this file) */",
            "#ifndef JP_PRESETS_H", "#define JP_PRESETS_H", '#include "jp_params.h"', "",
            "#define JP_LIST_1_0 80u                        /* as many as 1.0 to 1.0.2 had */",
+           f"#define JP_LIST_1_1 {LIST_1_1}u                        /* 1.0.3 and 1.1 */",
            f"#define JP_FACTORY {NF}u                         /* {NF + 1}..256: USER */",
            "/* " + ", ".join(f"{a} {g}" for a, g in GROUP_AT) + " */",
            f"#define JP_LOWER0 {[n for n, _ in P].index('BASS EIGHT')}u                          /* the LOWER sound to start with: BASS EIGHT */",
@@ -666,10 +701,13 @@ def main():
             if a == i + 1:
                 out.append(f"    /* {a}: {g} */")
         out.append(row(n, d))
-    out += ["};", "", "/* the same sounds as they were before their VELOCITY was raised, as hashes: a saved library's untouched ones follow */",
-            "static const uint16_t BEFORE_VEL[JP_FACTORY] = {"]
+    out += ["};", f"/* what the sounds from {LIST_1_1 + 1} on have of the values from P_PW2 on; those before them have none of it (NEW0) */",
+            f"typedef char jp_factory_x_fits[NX == {len(XORDER)}u ? 1 : -1];      /* (a new value: tools/make_presets.py first) */",
+            "static const uint8_t FACTORY_X[JP_FACTORY - JP_LIST_1_1][NX] = {"] + [xrow(n, d) for n, d in P[LIST_1_1:]]
+    out += ["};", "", "/* the first list's sounds as they were before their VELOCITY was raised, as hashes: a saved library's untouched ones follow */",
+            "static const uint16_t BEFORE_VEL[JP_LIST_1_1] = {"]
     hs = [f"0x{old_hash(n, d):04X}" for n, d in BEFORE]
-    out += ["    " + ", ".join(hs[i:i + 12]) + "," for i in range(0, NF, 12)]
+    out += ["    " + ", ".join(hs[i:i + 12]) + "," for i in range(0, LIST_1_1, 12)]
     out += ["};", "/* and those changed since 1.0 (UNISON made softer, SOLO TR for two solo sounds), as they were: slot and hash */",
             "static const struct { uint8_t slot; uint16_t hash; } BEFORE_UNI[] = {"
             + ", ".join(f"{{{i}, 0x{h:04X}}}" for i, h in BEFORE_UNI) + "};"]
