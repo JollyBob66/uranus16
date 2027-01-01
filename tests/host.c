@@ -258,6 +258,10 @@ int main(int argc, char **argv)
             CHECK(!dr[d].on, "drum %d of kit %d comes to its end", d, k);
         }
         for (int d = 0; d < 8; d++) { CHECK(h[0][d] != h[1][d], "drum %d is another in HARD", d); { float l = sqrtf(pk[1][d] / pk[0][d]); CHECK(l > 0.6f && l < 2.5f, "and about as loud (%.2f times)", l); } }
+        /* HARD's rim shot is overdriven at first only, and ends as a tone: a square to the end buzzes (the owner heard it) */
+        { float step = 0, top = 0, was_ = 0; valset(KK, 1); dr_trigger(DR_RS, 1.0f, 0); drums_render(512); drums_render(352); was_ = dbufL[351];
+          for (int b = 0; b < 4; b++) { drums_render(128); for (int i = 0; i < 128; i++) { float v = dbufL[i], st = jp_absf(v - was_); if (jp_absf(v) > top) top = jp_absf(v); if (st > step) step = st; was_ = v; } }
+          CHECK(step < 0.08f * top, "RS, 20 to 30 ms in: smooth (%.3f)", step / top); }
         /* every knob at its ends, all at once: nothing runs away */
         for (int e = 0; e < 8; e++) { float top = 0; for (int i = 0; i < 24; i++) jp_dk[i / 8][i % 8] = e >> i / 8 & 1 ? 127 : 0;
             for (int d = 0; d < 8; d++) hb_module.midi(0x99, NOTE[d], 127);

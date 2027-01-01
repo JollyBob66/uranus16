@@ -101,11 +101,12 @@ static void dr_start_hard(jp_drum_t *d, uint32_t i, float t, float dc, float dk)
         d->kfall = dr_k(0.145f * dk);
         d->env2 = d->fall = 0.0f;
         break;
-    case DR_RS:                                 /* three tones, overdriven: a crack */
-        d->inc = (180.0f + t * 80.0f) / JP_SR; d->inc2 = d->inc * 2.08f; d->inc3 = d->inc * 4.1f;
-        d->k = 1.0f;
-        d->k2 = dr_k(0.0015f);
-        dr_bell(d, 0.017f * jp_exp2(-3.0f * (dc - 0.4f)));
+    case DR_RS:                                 /* three tones, overdriven while they are strong: a crack that ends as a tone */
+        d->inc = (180.0f + t * 80.0f) / JP_SR; d->inc2 = d->inc * 2.071f; d->inc3 = d->inc * 4.52f;
+        d->ph = 0.516f; d->ph2 = 0.772f; d->ph3 = 0.515f;
+        dk = jp_exp2(2.0f * (dc - 0.39f));
+        d->k = dr_k(0.0083f * dk); d->kfall = dr_k(0.0047f * dk); d->k2 = dr_k(0.0023f * dk);
+        d->kdrop = dr_k(0.0004f);
         break;
     case DR_CB:                                 /* a thinner, brighter bell */
         d->inc = 587.0f * (0.8f + 0.4f * t) / JP_SR; d->inc2 = 879.0f * (0.8f + 0.4f * t) / JP_SR;
@@ -175,8 +176,12 @@ static inline float dr_hard(jp_drum_t *d, uint32_t i)          /* one frame of i
         break;
     case DR_RS:
         d->ph = dr_wrap(d->ph + d->inc); d->ph2 = dr_wrap(d->ph2 + d->inc2); d->ph3 = dr_wrap(d->ph3 + d->inc3);
-        y = jp_clip(2.4f * (dr_sin(d->ph) + (0.95f * dr_sin(d->ph2) + 0.3f * dr_sin(d->ph3)) * d->bell)) * d->bell * 0.55f + dr_noise() * d->env2 * 0.22f;
-        if (d->bell < 0.0002f) d->env = 0.0f;
+        x = 3.3f * dr_sin(d->ph) * d->env + 5.4f * dr_sin(d->ph2) * d->fall + 2.55f * dr_sin(d->ph3) * d->env2;
+        x = x > 0.0f ? jp_clip(x) : 0.685f * jp_clip(x * 1.46f);       /* (it gives way sooner downwards) */
+        x += dr_noise() * d->drop * 0.5f;
+        d->fall *= d->kfall; d->drop *= d->kdrop;
+        d->lp += (x - d->lp) * 0.0176f;         /* without what is under ~125 Hz */
+        y = (x - d->lp) * 0.66f;
         break;
     case DR_CB:
         d->ph = dr_wrap(d->ph + d->inc); d->ph2 = dr_wrap(d->ph2 + d->inc2);
