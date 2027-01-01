@@ -19,7 +19,7 @@ the README exists in both languages and both must say the same.
 
 ## Run it
     sh tests/setup.sh          # once: fm1-dock at the pinned commit, and the splash
-    sh tests/run.sh            # native tests under ASan/UBSan, 23 modes, the last line must be "editor ok"
+    sh tests/run.sh            # native tests under ASan/UBSan, 24 modes, the last line must be "editor ok"
     sh web/build.sh            # site/
     sh tests/editor/run.sh     # editor tests in Chrome (playwright)
 A push to `main` builds the firmware (the run's `packages` artifact is a test build) and publishes the site when `web/` or the module changed.
@@ -120,6 +120,8 @@ Nothing a knob or a button does changes, and no sound does, but for a flanger or
   All of it is heard in the browser, from the firmware's own drums and sequencer, or on the FM-1 when it is connected and "Hear the FM-1" is chosen (the owner's wish after trying it): `there()` in `editor.html` counts the steps and plays every hit and
   note over MIDI, a little ahead of its time, so nothing is written on the FM-1 and it works from 1.0 (`tests/editor/onfm1.py`). GATE, SWING and ACCENT are then the page's, not the FM-1's knobs, and an ARP that is on there arpeggiates the notes.
   Send, Put back, Get and the backup are above, "The rhythm by USB".
+- **PLAY held locks the sequence's sound (built; the owner has not tried it yet)**, their wish of 1 January 2027: SPLIT was too complicated for it. Inside the engine it is a key mode of its own, `KM_LOCK`: both tracks on layer 1 with
+  a copy of the sound in `jp_p2`, 8 + 8 voices, and no note is let go when it comes or goes. Nothing of it is stored. A press that may become a hold stops when it is let go. `tests/host.c seqlock`. It is a commit of its own, to be taken out if it does not do well on the FM-1.
 - **ENV-3 to the filter (built; the owner has not heard it yet)**, their wish while testing 1.1: the fourth choice of ENV in VCF MODULATION, and ENV-3 is on the editor's Filter tab too.
 - The player on the web shows the same screen, so the owner can judge it there first.
 

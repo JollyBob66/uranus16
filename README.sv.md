@@ -43,6 +43,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
+- **Lås sekvensens ljud** (från 1.2): håll in PLAY en sekund medan den spelar, så behåller sekvensen sitt ljud medan du väljer och spelar ett annat. Skärmen visar dess nummer, till exempel `SEQ 53`. Håll in PLAY igen, eller stoppa, så följer den PRESETS som förut. Medan ljudet är låst har varje ljud åtta röster, och chorus, flanger, delay och reverb är de som hör till ljudet du spelar. Går inte i SPLIT eller DUAL.
 - **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
 - **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 37 av URANUS 16:s egna och 171 egna platser på 86–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa. Ljud som är sparade med en tidigare version är som de var. Går du tillbaka till en tidigare version finns dina ljud kvar, men utan det som den versionen inte känner till. Säkerhetskopiera dem först: om du sparar ett ljud där kan det som kommit senare försvinna för gott, också ur andra ljud.
 - **Rattar som följer handen**: ett klick är ett steg där reglaget har steg (vågformer, lägen). Där det är steglöst ger långsam vridning finlir, och snabb vridning tar hela området på ungefär ett varv.
@@ -134,7 +135,7 @@ Skärmen, uppifrån och ner:
 | GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
-| PLAY | startar/stoppar trummaskinen och sekvensern (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
+| PLAY | startar/stoppar trummaskinen och sekvensern; hålls den in medan sekvensen spelar låser den sekvensens ljud, eller släpper det (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
 | REC | stegsinspelning av spår 1, REC igen spår 2, REC igen sparar: tangenterna skriver steg, SEL ger en paus och EDIT en bindning |
 | SAVE | tryck SAVE, välj plats med PRESETS och tryck SAVE igen. Andra knappar avbryter. Ett nytt ljud från editorn börjar på den första lediga platsen. |
 | OCT− / OCT+ | oktav |

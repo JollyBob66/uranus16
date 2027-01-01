@@ -14,6 +14,7 @@
  *   SAVE         SAVE, turn PRESETS to the slot, SAVE again (any other button: cancel)
  *   SEQ          SEQUENCER > DRUM MACHINE > DRUM KIT. On the two drum pages the keys are a step sequencer's: the 16 white
  *                keys the steps of the instrument chosen, the black keys choose it (BD SD LT CP RS CB CH OH AC)
+ *   PLAY         runs the sequencer and the drums; held while they run: the sequence keeps its sound
  *   OCT- / OCT+  the keys' octave                   HOME       the first page (held: fm1-dock's menu)
  *   GLO          ASSIGN > GLOBAL > KEY MODE > LIGHTS (the screen's brightness, the buttons' glow, the keys' LEDs,
  *                dimming when nothing is touched) */
@@ -356,6 +357,46 @@ static void key_leds(void)                      /* held keys lit; on the sequenc
     key_glow_shown = glow;
 }
 
+/* PLAY held while the sequence plays: its sound is locked, and PRESETS and the knobs are the keys' alone, until PLAY is held again or the sequence
+ * stops. So a press that may become a hold stops only when it is let go; a start is at once. */
+#define HOLD_MS 700u
+static uint8_t play_hold, lock_told;            /* 1: PLAY is down and may stop or lock, 2: it has locked; PRESETS has said so */
+static uint32_t play_t0, lock_no;               /* the locked sound's number, 0: one from the editor, in no slot */
+static void seq_lock(void)
+{
+    uint32_t j;
+    play_hold = 2;
+    if (jp_g[G_KEYMODE] != KM_WHOLE) { say("NOT IN SPLIT OR DUAL", 2000); return; }    /* (both layers are taken) */
+    if (jp_seqlock) { jp_seqlock = 0; say("SEQ FOLLOWS PRESETS", 2000); return; }
+    for (j = 0; j < NP; j++) jp_p2[j] = jp_p[j];    /* as it sounds now, saved or not */
+    lock_no = ed_new ? 0u : cur + 1u;
+    lock_told = 0;
+    jp_seqlock = 1;
+    say("SEQ SOUND LOCKED", 2000);
+}
+static void play_down(void)
+{
+    if (jp_seq_play && jp_g[G_PLAYMODE] != PM_DRUMS) { play_hold = 1; play_t0 = H->ms(); }
+    else jp_seq_play = !jp_seq_play;
+}
+static void play_up(void)
+{
+    if (play_hold == 1u) { if (H->ms() - play_t0 >= HOLD_MS) seq_lock(); else jp_seq_play = 0; }
+    play_hold = 0;
+}
+static void lock_poll(uint32_t now)             /* (draw) */
+{
+    uint32_t i, busy = 0;
+    if (!jp_seq_play || jp_g[G_PLAYMODE] == PM_DRUMS) { jp_seqlock = 0; play_hold = 0; }     /* stopped, by whatever it was */
+    if (jp_g[G_KEYMODE] != KM_WHOLE) jp_seqlock = 0;
+    if (play_hold == 1u && now - play_t0 >= HOLD_MS) seq_lock();
+    if (jp_g[G_KEYMODE] == KM_WHOLE) {          /* the locked sound stays till its last note is gone */
+        busy = jp_seqlock;
+        for (i = 0; i < JP_NV; i++) if ((jv[i].layer && jv[i].st2) || (jv[i].llayer && jv[i].lgate)) busy = 1;
+    }
+    if (!busy) for (i = 0; i < NP; i++) jp_p2[i] = slot_val(jp_g[G_LOWER] % JP_PATCHES, i);   /* the LOWER patch, as saved */
+}
+
 static void page_go(uint32_t p) { page = (uint8_t)(p % NPAGES); }
 
 static void rec_store(void)                     /* a track's recording ends: track 1 sets the length, track 2 may grow it */
@@ -429,8 +470,8 @@ static void button(uint32_t id)
         say(jp_arp_on ? "ARPEGGIO ON" : "ARPEGGIO OFF", 900);
         break;
     case HB_BTN_PLAY:
-        if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); }
-        jp_seq_play = !jp_seq_play;
+        if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); jp_seq_play = !jp_seq_play; }
+        else play_down();
         break;
     case HB_BTN_REC: seq_rec_toggle(); break;
     case HB_BTN_SAVE:
@@ -659,10 +700,14 @@ static void ui(uint32_t ev, int32_t arg)
             int32_t step = arg * FAR[turn_speed(id, arg)];
             int32_t t = ((save_mode ? save_to : cur) + JP_PATCHES * 4 + step) % JP_PATCHES;
             if (save_mode) save_to = (uint8_t)t;
-            else patch_load((uint32_t)t);
+            else {
+                patch_load((uint32_t)t);
+                if (jp_seqlock && !lock_told) { lock_told = 1; say("SEQ LOCKED  HOLD PLAY: FREE", 3000); }
+            }
         }
         break;
     case HB_EV_BTN_DOWN: button(id); break;
+    case HB_EV_BTN_UP: if (id == HB_BTN_PLAY) play_up(); break;
     case HB_EV_KEY_DOWN:
         if (id < 27u && DRUM_PAGE && !jp_seq_rec) { drum_key(id); break; }
         if (id < 27u) {
@@ -929,8 +974,9 @@ static void draw_patch(void)
         } else put(b, N_AS[jp_p[P_ASSIGN] <= AS_SOLO_TR ? jp_p[P_ASSIGN] : 0u]);
         D_cv_text(68, 20, 0, b, C_SOFT);
         if (jp_seq_rec) x = chip(x, jp_seq_rec == 1 ? "REC 1" : "REC 2");
-        if (jp_seq_play) x = chip(x, "SEQ");
-        if (jp_arp_on) chip(x, "ARP");
+        if (jp_seqlock) { e = put(b, "SEQ "); if (lock_no) put_u(e, lock_no); else put(e, "---"); }     /* whose sound it keeps */
+        if (jp_seq_play) x = chip(x, jp_seqlock ? b : "SEQ");
+        if (jp_arp_on && x >= 148) chip(x, "ARP");     /* (no room beside REC and a locked SEQ) */
     }
     H->cv_blit(0, 0);
     draw_batt();
@@ -1048,7 +1094,7 @@ static void draw(uint32_t full)
     if (jp_g[G_DIM] & 3u && now - touched > DIM_MS[jp_g[G_DIM] & 3u] && q > 32u) q = 32u;   /* idle: the lowest */
     if (q != dim_q) { dim_q = q; full = 1; }    /* every colour changes: all of it again */
     if (jp_g[G_BTNLT] != btnlt_shown) { btnlt_shown = jp_g[G_BTNLT]; leds(); }
-    for (j = 0; j < NP; j++) jp_p2[j] = slot_val(jp_g[G_LOWER] % JP_PATCHES, j);   /* the LOWER patch, as saved */
+    lock_poll(now);
     j = batt_avg < 0 ? 0u : batt_lvl + 1u;
     if (!full && j != batt_shown) draw_batt();
     batt_shown = (uint8_t)j;
@@ -1061,6 +1107,7 @@ static void draw(uint32_t full)
         | (uint32_t)jp_seq_play << 11 | (uint32_t)(jp_seq_rec ? 1u : 0u) << 12 | (uint32_t)(jp_p[P_ASSIGN] & 7u) << 13
         | (uint32_t)(jp_g[G_KEYMODE] & 3u) << 16 | (uint32_t)jp_g[G_LOWER] << 18
         | (ed_named ? 1u + ed_seq % 63u : 0u) << 26;
+    if (jp_seqlock) sig = mix(sig, lock_no + 1u);
     if (sig != sh_patch) { sh_patch = sig; draw_patch(); leds(); }
     if (page != sh_page) { sh_page = page; sh_vals = ~0u; pic_ms = now - 1000u; draw_page(); leds(); }
     j = hot < 4u && hot_page == page && now - hot_ms < 1500u ? hot : 4u;
@@ -1418,7 +1465,7 @@ static void release(void)
         jv[i].nev = 0;
     }
     LA[0].nstack = LA[1].nstack = 0;
-    jp_seq_play = jp_seq_rec = 0;
+    jp_seq_play = jp_seq_rec = jp_seqlock = play_hold = 0;
     for (i = 0; i < 27u; i++) key_note[i] = 0;
     after_v = 0.0f;
 }

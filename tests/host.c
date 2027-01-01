@@ -187,7 +187,7 @@ int main(int argc, char **argv)
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_OCT_DOWN, 0);
         IDLE(10000);
         CHECK(saves == 0, "sequencer running 10 s after OCT-: no write (%d)", saves);
-        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_PLAY, 0);
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_PLAY, 0); hb_module.ui(HB_EV_BTN_UP | HB_BTN_PLAY, 0);
         IDLE(8000);
         CHECK(saves == 1, "stopped: one write (%d)", saves);
         saves = 0;
@@ -978,6 +978,58 @@ int main(int argc, char **argv)
             ld_len = -1;
         }
         printf("%s\n", fails ? "DELAY TESTS FAILED" : "all delay tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "seqlock")) {   /* PLAY held: the sequence keeps its sound, and PRESETS is the keys' alone */
+        int fails = 0;
+        #define DOWN(b) hb_module.ui(HB_EV_BTN_DOWN | (b), 0)
+        #define UP(b) hb_module.ui(HB_EV_BTN_UP | (b), 0)
+        #define RUNS(ms) do { for (int q_ = 0; q_ < (ms); q_ += 10) { run_ms(10); hb_module.draw(0); } } while (0)
+        #define TAP() do { DOWN(HB_BTN_PLAY); RUNS(120); UP(HB_BTN_PLAY); } while (0)
+        #define HOLD() do { DOWN(HB_BTN_PLAY); RUNS(900); UP(HB_BTN_PLAY); } while (0)
+        #define GATED(L) ({ int n_ = 0; for (int v_ = 0; v_ < (int)JP_NV; v_++) n_ += jv[v_].lgate && (int)jv[v_].llayer == (L); n_; })
+        #define KEYS_ON(n) ({ int n_ = 0; for (int v_ = 0; v_ < (int)JP_NV; v_++) n_ += jv[v_].lgate && !jv[v_].llayer && (int)jv[v_].lkey == (n); n_; })
+        uint32_t A = (uint32_t)pn("ITALO BASS"), B = (uint32_t)pn("GLASS BELLS"); uint8_t was[NP]; int seen[2], wrong;
+        jp_g[G_VOICES] = VO_16; patch_load(A); RUNS(50);
+        /* the press itself */
+        DOWN(HB_BTN_PLAY); CHECK(jp_seq_play, "PLAY: it starts at once"); RUNS(900); UP(HB_BTN_PLAY); CHECK(jp_seq_play && !jp_seqlock, "held from the start: it plays, and nothing is locked");
+        DOWN(HB_BTN_PLAY); RUNS(120); CHECK(jp_seq_play, "a press while it plays: not yet"); UP(HB_BTN_PLAY); CHECK(!jp_seq_play && !jp_seqlock, "let go: it stops");
+        RUNS(300); TAP(); CHECK(jp_seq_play, "and starts again");
+        /* locked: what has been turned, too */
+        jp_p[P_CUTOFF] = 77; edited = 1; for (int j = 0; j < (int)NP; j++) was[j] = jp_p[j];
+        DOWN(HB_BTN_PLAY); RUNS(500); CHECK(!jp_seqlock, "half a second: not yet"); RUNS(300); CHECK(jp_seqlock && !strcmp(msg, "SEQ SOUND LOCKED"), "0.8 s: locked"); UP(HB_BTN_PLAY); RUNS(50); CHECK(jp_seq_play && jp_seqlock, "let go: it plays on");
+        hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); CHECK(!strcmp(msg, "SEQ LOCKED  HOLD PLAY: FREE"), "another sound: the screen says so"); msg = 0; hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); CHECK(!msg, "once");
+        patch_load(B); RUNS(200); on(72, 100); on(36, 100);
+        for (int q = 0, same = 1; q < 300; q++) { run_ms(10); hb_module.draw(0); if (!q) { seen[0] = seen[1] = wrong = 0; }
+            for (int v = 0; v < (int)JP_NV; v++) if (jv[v].lgate) { seen[jv[v].llayer]++; if (!jv[v].llayer && jv[v].lkey != 72 && jv[v].lkey != 36) wrong++; if (jv[v].llayer && jv[v].lkey == 36) wrong++; }
+            for (int j = 0; j < (int)NP; j++) same &= jp_p2[j] == was[j];
+            if (q == 299) CHECK(same, "its sound is as it was, the turned knob too"); }
+        CHECK(seen[0] && seen[1] && !wrong, "the keys play the new sound, high and low, the sequence the old (%d, %d, %d)", seen[0], seen[1], wrong);
+        CHECK(LA[0].nv == 8 && LA[1].nv == 8, "8 + 8 voices"); off(72); off(36);
+        /* free again: nothing hangs, a key that is held goes on */
+        on(67, 100); RUNS(100); HOLD(); CHECK(!jp_seqlock && jp_seq_play && !strcmp(msg, "SEQ FOLLOWS PRESETS"), "held again: free, and it plays on"); CHECK(KEYS_ON(67) >= 1, "the held key sounds through it");
+        RUNS(1500); CHECK(!GATED(1) && LA[0].nv == 16 && jp_p2[P_CUTOFF] == lib[jp_g[G_LOWER]].p[P_CUTOFF], "then the sequence has the keys' sound and LOWER is LOWER again");
+        HOLD(); CHECK(jp_seqlock && KEYS_ON(67) >= 1, "locked with a key held: it sounds on"); off(67);
+        /* every way to stop */
+        TAP(); RUNS(50); CHECK(!jp_seq_play && !jp_seqlock, "a short press stops and unlocks"); RUNS(3000); CHECK(!GATED(0) && !GATED(1), "nothing hangs");
+        TAP(); HOLD(); hb_module.midi(0xFC, 0, 0); RUNS(50); CHECK(!jp_seq_play && !jp_seqlock, "a MIDI Stop too");
+        TAP(); HOLD(); jp_g[G_PLAYMODE] = PM_DRUMS; RUNS(50); CHECK(jp_seq_play && !jp_seqlock, "and PLAY = DRUMS"); DOWN(HB_BTN_PLAY); CHECK(!jp_seq_play, "with the drums alone a press stops at once, as before"); UP(HB_BTN_PLAY); jp_g[G_PLAYMODE] = PM_BOTH;
+        TAP(); HOLD(); CHECK(jp_seqlock, "(locked)"); jp_g[G_KEYMODE] = KM_SPLIT; RUNS(50); CHECK(!jp_seqlock && jp_seq_play && jp_p2[P_CUTOFF] == lib[jp_g[G_LOWER]].p[P_CUTOFF], "SPLIT: free, and LOWER is its own");
+        HOLD(); CHECK(!jp_seqlock && jp_seq_play && !strcmp(msg, "NOT IN SPLIT OR DUAL"), "no lock in SPLIT"); jp_g[G_KEYMODE] = KM_WHOLE; TAP(); RUNS(2000);
+        TAP(); DOWN(HB_BTN_REC); UP(HB_BTN_REC); RUNS(50); DOWN(HB_BTN_PLAY); CHECK(!jp_seq_rec && !jp_seq_play, "while it records PLAY is as before"); UP(HB_BTN_PLAY); CHECK(!jp_seq_play, "(and when let go)");
+        /* each way of playing, for the sequence and the keys, with a key held through both: never a voice that hangs */
+        { static const uint8_t AS[4] = {AS_POLY1, AS_UNISON, AS_SOLO, AS_CHORD}; int hang = 0, lost = 0, two = 0;
+          for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) {
+            jp_seq2[2] = 64; jp_seq2[3] = SEQ_TIE; jp_seq2[9] = 67;
+            patch_load(A); jp_p[P_ASSIGN] = AS[a]; jp_p[P_VDEPTH] = 100; jp_p[P_R2] = 10; on(70, 100); TAP(); RUNS(400); HOLD();
+            patch_load(B); jp_p[P_ASSIGN] = AS[b]; jp_p[P_VDEPTH] = 100; jp_p[P_R2] = 10; RUNS(400); on(74, 100); RUNS(400); two += GATED(0) > 0; if (!KEYS_ON(74)) lost++; off(74); off(70); RUNS(200); if (GATED(0)) hang++;
+            on(74, 100); RUNS(100); HOLD(); RUNS(300); if (!KEYS_ON(74) && AS[b] != AS_SOLO && AS[b] != AS_UNISON) lost++; off(74); RUNS(1000); if (GATED(1)) hang++; TAP(); RUNS(1500); if (GATED(0) || GATED(1)) hang++; }
+          CHECK(!hang && !lost && two == 16, "POLY, UNISON, SOLO and CHORD against each other: %d hang, %d lost", hang, lost); }
+        for (int i = 0; i < JP_STEPS; i++) jp_seq2[i] = SEQ_REST;
+        /* the screen */
+        patch_load(77); TAP(); HOLD(); patch_load(203); jp_p[P_ASSIGN] = AS_UNISON; jp_arp_on = 1; RUNS(50); msg = "SEQ SOUND LOCKED"; msg_until = H->ms() + 9999; hb_module.draw(1); snprintf(path, sizeof path, "%s/seqlock_1.ppm", argv[2]); ppm(path);
+        msg = "SEQ LOCKED  HOLD PLAY: FREE"; msg_until = H->ms() + 9999; jp_arp_on = 0; DOWN(HB_BTN_REC); msg = "SEQ LOCKED  HOLD PLAY: FREE"; patch_load(3); lock_no = 256; hb_module.draw(1); snprintf(path, sizeof path, "%s/seqlock_2.ppm", argv[2]); ppm(path);
+        CHECK(H->text_w(0, "SEQ LOCKED  HOLD PLAY: FREE") <= 236, "the text fits: %d", (int)H->text_w(0, "SEQ LOCKED  HOLD PLAY: FREE"));
+        printf("%s\n", fails ? "SEQLOCK TESTS FAILED" : "all seqlock tests ok");
         return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "voices")) {    /* 16 voices: a 16-note chord, split 8 + 8, DUO / TRIO, unison level */
         int fails = 0;

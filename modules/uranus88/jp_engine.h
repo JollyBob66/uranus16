@@ -425,7 +425,7 @@ static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel, uint
             int32_t n = (int32_t)note - 12 * (int32_t)i;
             float lv = i == 0u ? 1.0f : i == 1u ? (d * 2.0f > 1.0f ? 1.0f : d * 2.0f) : d * 2.0f - 1.0f;
             if (n < 0) n += 12;
-            vev2(v, L, sb, v->lgate ? on : EV_ON, (uint8_t)n, vel, note, 0.0f, lv);
+            vev2(v, L, sb, v->lgate && v->llayer == L ? on : EV_ON, (uint8_t)n, vel, note, 0.0f, lv);
         }
         for (; i < a->nv; i++)                  /* subs turned down: their voices let go */
             if (jv[a->vl[i]].lgate) vev(&jv[a->vl[i]], L, sb, EV_OFF, jv[a->vl[i]].lnote, 0);
@@ -437,7 +437,7 @@ static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel, uint
         for (i = 0; i < nv; i++) {
             jp_voice_t *v = &jv[a->vl[i]];
             float u = nv > 1u ? d * 0.5f * ((float)i - 0.5f * (float)(nv - 1u)) / (0.5f * (float)(nv - 1u)) : 0.0f;
-            vev2(v, L, sb, v->lgate ? on : EV_ON, note, vel, note, u, lv);
+            vev2(v, L, sb, v->lgate && v->llayer == L ? on : EV_ON, note, vel, note, u, lv);
         }
     }
 }
@@ -571,6 +571,7 @@ static void as_off(uint8_t note, uint8_t sb)
 }
 
 /* the sequencer's second track: the LOWER layer (WHOLE: the only one), its octave too */
+#define KM_LOCK 3u                               /* (below: jp_seqlock) */
 static void as_on_lower(uint8_t note, uint8_t vel, uint8_t sb)
 {
     int32_t lo = (int32_t)note + (int32_t)as_lowoff;
@@ -580,7 +581,7 @@ static void as_on_lower(uint8_t note, uint8_t vel, uint8_t sb)
 static void as_off_lower(uint8_t note, uint8_t sb)
 {
     int32_t lo = (int32_t)note + (int32_t)as_lowoff;
-    if (as_km == KM_WHOLE) la_off(0, note, sb);
+    if (as_km == KM_WHOLE || as_km == KM_LOCK) la_off(0, note, sb);
     else if (lo >= 0 && lo < 128) la_off(1, (uint8_t)lo, sb);
 }
 
@@ -623,6 +624,24 @@ static volatile uint8_t jp_seq_pos_shown = 255;
 static volatile int8_t jp_transpose;
 static uint8_t ar_list[16], ar_n, ar_phys, ar_note = 255, ar_pos, ar_vel = 100, ar_was;
 static uint8_t sq_n[2] = {255, 255}, sq_tie[2], sq_step, sq_was;
+/* The sequence's sound, locked (PLAY held, uranus88.c): WHOLE, but both tracks play the sound in jp_p2, on a layer of their own. KM_LOCK is that,
+ * inside the engine only. Nothing is let go when it comes or goes: each note ends on the layer it began on. */
+static volatile uint8_t jp_seqlock;
+static uint8_t sq_lk[2];                        /* the track's note is on the locked layer */
+static void sq_on(uint32_t t, uint8_t sb)
+{
+    sq_lk[t] = as_km == KM_LOCK;
+    if (sq_lk[t]) la_on(1, sq_n[t], 100, sb);
+    else if (t) as_on_lower(sq_n[t], 100, sb);
+    else as_on(sq_n[t], 100, sb);
+}
+static void sq_off(uint32_t t, uint8_t sb)
+{
+    if (sq_lk[t]) la_off(1, sq_n[t], sb);
+    else if (t) as_off_lower(sq_n[t], sb);
+    else as_off(sq_n[t], sb);
+    sq_n[t] = 255;
+}
 static float ck_pos, ck_len = 1.0f, ck_gate = 1.0f;
 static uint8_t ck_gated, ck_restart;
 /* MIDI clock (USB / BLE): 24 ticks a quarter, six a sixteenth. While it comes (jp_ext, the main loop's), the steps
@@ -722,13 +741,13 @@ static void clock_step(uint8_t sb)
         for (t = 0; t < 2u; t++) {
             const volatile uint8_t *q = t ? jp_seq2 : jp_seq;
             uint8_t s = q[sq_step];
-            if (s != SEQ_TIE && sq_n[t] != 255u) { if (t) as_off_lower(sq_n[t], sb); else as_off(sq_n[t], sb); sq_n[t] = 255; }
+            if (s != SEQ_TIE && sq_n[t] != 255u) sq_off(t, sb);
             if (s < 128u) {
                 int32_t n = (int32_t)s + jp_transpose;
                 if (n < 0) n = 0;
                 if (n > 127) n = 127;
                 sq_n[t] = (uint8_t)n;
-                if (t) as_on_lower(sq_n[t], 100, sb); else as_on(sq_n[t], 100, sb);
+                sq_on(t, sb);
             }
             sq_tie[t] = q[(sq_step + 1u) % len] == SEQ_TIE;   /* tied on: no gate off */
             if (sq_n[t] != 255u && !sq_tie[t]) ck_gated = 0;
@@ -752,8 +771,8 @@ static void clock_step(uint8_t sb)
 static void clock_gate_off(uint8_t sb)
 {
     if (eng_seq_on) {
-        if (sq_n[0] != 255u && !sq_tie[0]) { as_off(sq_n[0], sb); sq_n[0] = 255; }
-        if (sq_n[1] != 255u && !sq_tie[1]) { as_off_lower(sq_n[1], sb); sq_n[1] = 255; }
+        if (sq_n[0] != 255u && !sq_tie[0]) sq_off(0, sb);
+        if (sq_n[1] != 255u && !sq_tie[1]) sq_off(1, sb);
     } else if (ar_note != 255u) { as_off(ar_note, sb); ar_note = 255; }
 }
 
@@ -1203,7 +1222,7 @@ static uint32_t eng_prologue(uint32_t n)
 {
     uint32_t nsb = n / JP_SUB, sb, i, L;
     uint8_t mode = as_base(jp_p[P_ASSIGN]), km = jp_g[G_KEYMODE] <= KM_DUAL ? jp_g[G_KEYMODE] : KM_WHOLE;
-    uint8_t nv;
+    uint8_t nv, locks = 0;
 
     /* the voices allowed: the setting, or (AUTO) what the load allows */
     switch (jp_g[G_VOICES]) {
@@ -1214,6 +1233,9 @@ static uint32_t eng_prologue(uint32_t n)
     }
     jp_nv_now = nv;
     /* the layers: a change of key mode, split or octave lets every note go first */
+    if (km == KM_WHOLE && jp_seqlock) km = KM_LOCK;
+    if (km == KM_LOCK && as_km == KM_WHOLE) { as_km = KM_LOCK; locks = 1; sm_ok[1] = 0; }
+    else if (km == KM_WHOLE && as_km == KM_LOCK) as_km = KM_WHOLE;
     if (km != as_km || jp_g[G_SPLIT] != as_split || (int8_t)(12 * ((int32_t)jp_g[G_LOWOCT] - 2)) != as_lowoff) {
         as_all_off(0);
         as_km = km;
@@ -1227,6 +1249,9 @@ static uint32_t eng_prologue(uint32_t n)
         LA[0].nv = (uint8_t)((nv + 1u) / 2u); LA[1].nv = (uint8_t)(nv / 2u);
         for (i = 0; i < nv; i++) LA[i & 1u].vl[i / 2u] = ORDER[i];
     }
+    if (locks && (LA[0].mode == AS_UNISON || LA[0].mode == AS_SOLO))    /* the voices that this layer has no more would stay on their note */
+        for (i = 1; i < JP_NV; i += 2u)
+            if (jv[ORDER[i]].lgate) vev(&jv[ORDER[i]], 0, 0, EV_OFF, jv[ORDER[i]].lnote, 0);
     for (L = 0; L < 2u; L++) {
         uint8_t m = as_base(lay_p(L)[P_ASSIGN]);
         LA[L].trig = lay_p(L)[P_ASSIGN] == AS_UNI_TR || lay_p(L)[P_ASSIGN] == AS_SOLO_TR;
@@ -1243,7 +1268,7 @@ static uint32_t eng_prologue(uint32_t n)
     for (i = 0; i < JP_NV; i++) {
         float sp = (i & 1u) ? jcl[0].spread : -jcl[0].spread;
         if (((i >> 1) & 1u)) sp *= 0.5f;
-        if (mode == AS_SOLO && km == KM_WHOLE) sp = 0.0f;   /* one voice: in the middle */
+        if (km == KM_WHOLE ? mode == AS_SOLO : km == KM_LOCK && as_base(lay_p(jv[i].llayer)[P_ASSIGN]) == AS_SOLO) sp = 0.0f;   /* one voice: in the middle */
         jv[i].pan_l = 1.0f - sp;
         jv[i].pan_r = 1.0f + sp;
     }
@@ -1288,8 +1313,8 @@ static uint32_t eng_prologue(uint32_t n)
         sq_was = eng_seq_on;
         if (sq_was) { sq_step = 0; jp_transpose = 0; if (ar_note != 255u) { as_off(ar_note, 0); ar_note = 255; } }
         else {
-            if (sq_n[0] != 255u) { as_off(sq_n[0], 0); sq_n[0] = 255; }
-            if (sq_n[1] != 255u) { as_off_lower(sq_n[1], 0); sq_n[1] = 255; }
+            if (sq_n[0] != 255u) sq_off(0, 0);
+            if (sq_n[1] != 255u) sq_off(1, 0);
             jp_seq_pos_shown = 255;
         }
     }
