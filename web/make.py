@@ -24,7 +24,7 @@ def page(src, dst, more):
     print(dst, len(t) // 1024, "KB")
 
 
-page("web/template.html", "site/index.html", {"__CHEATLINK__": '<a href="editor.html">Sound editor</a>. ' + ('<a href="cheatsheet.html">Cheat sheet</a>. ' if (R / "site/cheatsheet.html").exists() else "")})
+page("web/template.html", "site/index.html", {"__SPLASH__": b64("docs/splash.png"), "__CHEATLINK__": '<a href="editor.html">Sound editor</a>. ' + ('<a href="cheatsheet.html">Cheat sheet</a>. ' if (R / "site/cheatsheet.html").exists() else "")})
 
 # the editor's panel: every page's controls that belong to a sound, in the firmware's own order, with its names and CCs
 names = {m[1]: re.findall(r'"([^"]*)"', m[2]) for m in re.finditer(r"static const char \*const (N_\w+)\[[^\]]*\] = \{(.*?)\};", C, re.S)}
