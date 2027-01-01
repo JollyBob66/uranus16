@@ -760,12 +760,13 @@ static void clock_gate_off(uint8_t sb)
 /* ----------------------------------------------------------------------------------------------- flanger */
 /* Not on the original: a FLANGER or a PHASER, for each side by itself, between the voices and the chorus; the drums are beside it. Both add the
  * sound to itself with its phase turned: the flanger by a delay of 0.35 to 7 ms, the phaser by six all-pass filters, which makes three
- * notches that wander. FEEDBACK is what has been through once more, either way up; the louder it rings, the less goes in. A change of MODE
+ * notches that wander. FEEDBACK is what has been through once more, either way up; the louder it rings, the less goes in. Below 0 what is added is
+ * turned over too, from 1.2 on: the right way up it all but undid what the feedback did (at 0.71 exactly, for the phaser). A change of MODE
  * fades out what is there and then fades the next in, what goes into it too (its delay would else begin with a step). OFF does nothing at all. */
 #define FL_N 512u
 static float fl_line[2][FL_N], fl_ap[2][6], fl_y[2];    /* per side: the delay, the all-passes, what comes back */
 static float fl_c[2];                           /* the delay in samples, or the all-passes' coefficient */
-static float fl_ph, fl_m, fl_dep, fl_fb;        /* the sweep; how much of it is heard (the fades); DEPTH, FEEDBACK, gliding */
+static float fl_ph, fl_m, fl_dep, fl_fb, fl_up; /* the sweep; how much of it is heard (the fades); DEPTH, FEEDBACK, gliding; which way up (1, -1) */
 static uint32_t fl_w;
 static uint8_t fl_on;                           /* what is sounding: FL_ */
 
@@ -784,11 +785,11 @@ static void flanger(float *L, float *R, uint32_t n)
 {
     uint32_t want = jp_p[P_FLMODE] > FL_PHASER ? FL_OFF : jp_p[P_FLMODE], i, j, s, k;
     float inc = 0.03f * (float)JP_SUB / JP_SR * jp_exp2((float)jp_p[P_FLRATE] * (8.06f / 127.0f));      /* 0.03 .. 8 Hz */
-    float dep = (float)jp_p[P_FLDEPTH] * (1.0f / 127.0f), fb = ((float)jp_p[P_FLFB] - 64.0f) * (0.9f / 63.0f);
+    float dep = (float)jp_p[P_FLDEPTH] * (1.0f / 127.0f), fb = ((float)jp_p[P_FLFB] - 64.0f) * (0.9f / 63.0f), up = fb < 0.0f ? -1.0f : 1.0f;
     if (fb < -0.9f) fb = -0.9f;
     if (!fl_on) {
         if (want == FL_OFF) return;
-        fl_on = (uint8_t)want; fl_m = fl_ph = 0.0f; fl_dep = dep; fl_fb = fb;
+        fl_on = (uint8_t)want; fl_m = fl_ph = 0.0f; fl_dep = dep; fl_fb = fb; fl_up = up;
         for (s = 0; s < 2u; s++) {
             for (i = 0; i < FL_N; i++) fl_line[s][i] = 0.0f;
             for (i = 0; i < 6u; i++) fl_ap[s][i] = 0.0f;
@@ -800,7 +801,8 @@ static void flanger(float *L, float *R, uint32_t n)
         fl_ph += inc; if (fl_ph >= 1.0f) fl_ph -= 1.0f;
         if (jp_absf(dep - fl_dep) > 1e-4f) fl_dep += (dep - fl_dep) * 0.03f; else fl_dep = dep;      /* (there, and not nearer and nearer: towards 0 */
         if (jp_absf(fb - fl_fb) > 1e-4f) fl_fb += (fb - fl_fb) * 0.03f; else fl_fb = fb;             /* that ends in numbers too small to be numbers) */
-        wet = jp_sqrt1(1.0f - fl_fb * fl_fb);    /* what rings is as strong as what goes in, whatever FEEDBACK is */
+        if (jp_absf(up - fl_up) > 1e-4f) fl_up += (up - fl_up) * 0.03f; else fl_up = up;
+        wet = fl_up * jp_sqrt1(1.0f - fl_fb * fl_fb);    /* what rings is as strong as what goes in, whatever FEEDBACK is */
         if (fl_on == FL_FLANGER)
             for (s = 0; s < 2u; s++) {
                 float *b = s ? R : L, *l = fl_line[s], c = fl_c[s], dc = (fl_to(s) - c) * (1.0f / (float)JP_SUB), y = fl_y[s];

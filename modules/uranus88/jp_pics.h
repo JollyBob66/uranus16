@@ -285,7 +285,7 @@ static void pic_keymode(void)
 /* ---- the effects */
 static float pic_comb(float hz, float fb, uint32_t mode)       /* the flanger's (or the phaser's) gain in dB, in the middle of its sweep */
 {
-    float re, im, a, b, n, wet = jp_sqrt1(1.0f - fb * fb);
+    float re, im, a, b, n, wet = jp_sqrt1(1.0f - fb * fb) * (fb < 0.0f ? -1.0f : 1.0f);
     if (mode == FL_FLANGER) {                   /* 0.35 ms x 2^2.16 */
         float t = hz * 0.001564f;
         re = pic_sin(t + 0.25f); im = -pic_sin(t);
