@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* URANUS 16: the factory patches 1..81 (tools/make_presets.py writes this file) */
+/* URANUS 16: the factory patches 1..85 (tools/make_presets.py writes this file) */
 #ifndef JP_PRESETS_H
 #define JP_PRESETS_H
 #include "jp_params.h"
 
 #define JP_LIST_1_0 80u                        /* as many as 1.0 to 1.0.2 had */
-#define JP_FACTORY 81u                         /* 82..256: USER */
-/* 1 CLASSICS, 49 BRASS, 53 PADS, 57 LEADS, 61 BASS, 65 KEYS & BELLS, 69 ARPEGGIO, 73 ATMOSPHERE, 77 80S */
+#define JP_LIST_1_1 81u                        /* 1.0.3 and 1.1 */
+#define JP_FACTORY 85u                         /* 86..256: USER */
+/* 1 CLASSICS, 49 BRASS, 53 PADS, 57 LEADS, 61 BASS, 65 KEYS & BELLS, 69 ARPEGGIO, 73 ATMOSPHERE, 77 80S, 82 FLANGER & PHASER */
 #define JP_LOWER0 60u                          /* the LOWER sound to start with: BASS EIGHT */
 static const jp_patch_t FACTORY[JP_FACTORY] = {
     /* 1: CLASSICS */
@@ -99,10 +100,23 @@ static const jp_patch_t FACTORY[JP_FACTORY] = {
     {{2, 3, 0, 70, 2, 3, 71, 0, 0, 0, 1, 1, 100, 100, 34, 70, 72, 20, 0, 20, 0, 0, 64, 15, 50, 90, 70, 86, 50, 90, 118, 90, 50, 0, 0, 0, 3, 80, 64, 95, 45, 0, 0, 50, 0, 0, 2, 50, 32, 51}, "NEW ROMANTIC"},
     {{1, 3, 0, 0, 1, 3, 65, 0, 0, 0, 1, 0, 110, 70, 0, 102, 70, 16, 1, 24, 0, 0, 64, 45, 0, 74, 30, 56, 0, 84, 0, 72, 64, 0, 0, 0, 0, 80, 64, 70, 75, 0, 0, 50, 6, 0, 2, 50, 32, 63}, "POP SAW LEAD"},
     {{1, 2, 0, 0, 1, 1, 69, 0, 0, 0, 1, 0, 85, 58, 26, 127, 64, 6, 0, 39, 0, 45, 80, 70, 22, 80, 33, 36, 36, 88, 37, 61, 64, 0, 4, 0, 0, 80, 64, 70, 60, 0, 0, 127, 0, 0, 2, 50, 0, 0}, "EYES BASS"},
+    /* 82: FLANGER & PHASER */
+    {{1, 3, 0, 0, 1, 4, 68, 0, 14, 0, 1, 0, 104, 66, 38, 103, 100, 4, 0, 6, 0, 0, 70, 20, 70, 90, 90, 90, 64, 90, 120, 88, 86, 80, 0, 0, 1, 80, 64, 42, 55, 0, 0, 64, 0, 0, 2, 50, 48, 0}, "JET STRINGS"},
+    {{1, 3, 0, 0, 1, 4, 66, 1, 24, 88, 2, 0, 44, 112, 0, 94, 112, 16, 0, 12, 0, 0, 64, 45, 0, 80, 50, 60, 0, 80, 118, 56, 94, 80, 0, 0, 0, 80, 64, 70, 75, 0, 26, 50, 6, 0, 2, 70, 28, 56}, "RIPPER LEAD"},
+    {{0, 3, 20, 0, 0, 4, 65, 0, 0, 0, 1, 0, 108, 56, 6, 104, 92, 12, 0, 34, 0, 0, 80, 70, 0, 84, 10, 64, 2, 102, 14, 62, 64, 0, 0, 0, 0, 80, 64, 70, 110, 50, 0, 45, 0, 0, 2, 50, 28, 0}, "PHASE PIANO"},
+    {{1, 2, 22, 0, 2, 4, 68, 0, 0, 0, 1, 0, 106, 64, 0, 108, 76, 24, 0, 56, 0, 0, 84, 65, 0, 66, 6, 38, 0, 78, 84, 32, 64, 0, 0, 0, 0, 80, 64, 70, 65, 0, 0, 45, 1, 0, 2, 50, 0, 0}, "METAL BASS"},
+};
+/* what the sounds from 82 on have of the values from P_PW2 on; those before them have none of it (NEW0) */
+typedef char jp_factory_x_fits[NX == 11u ? 1 : -1];      /* (a new value: tools/make_presets.py first) */
+static const uint8_t FACTORY_X[JP_FACTORY - JP_LIST_1_1][NX] = {
+    {0, 0, 0, 64, 64, 64, 1, 27, 108, 104, 0},    /* JET STRINGS */
+    {0, 0, 12, 92, 28, 62, 1, 40, 92, 110, 0},    /* RIPPER LEAD */
+    {0, 0, 0, 64, 64, 64, 2, 62, 92, 92, 0},    /* PHASE PIANO */
+    {0, 0, 0, 64, 64, 64, 1, 30, 70, 116, 0},    /* METAL BASS */
 };
 
-/* the same sounds as they were before their VELOCITY was raised, as hashes: a saved library's untouched ones follow */
-static const uint16_t BEFORE_VEL[JP_FACTORY] = {
+/* the first list's sounds as they were before their VELOCITY was raised, as hashes: a saved library's untouched ones follow */
+static const uint16_t BEFORE_VEL[JP_LIST_1_1] = {
     0x942D, 0x3310, 0x1E33, 0x4C80, 0x2642, 0xED5E, 0x3CAD, 0x9DA7, 0xBD64, 0x0523, 0x6FB8, 0xDE6B,
     0x0811, 0xA532, 0xAF33, 0x4BDC, 0x7B00, 0x32FC, 0xCA48, 0xD193, 0xE799, 0x00BE, 0x90A3, 0xD08B,
     0x8C37, 0x927D, 0xAD58, 0x09AE, 0x25BE, 0xA0E7, 0x37C8, 0xF191, 0x1DD0, 0x1B23, 0x2C68, 0xD592,

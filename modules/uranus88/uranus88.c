@@ -1118,6 +1118,12 @@ static int patch_eq(const jp_patch_t *a, const jp_patch_t *b)
     return 1;
 }
 
+/* what slot i has from P_PW2 on when no record in the store says it: the factory's own, for an untouched factory sound that has some */
+static const uint8_t *plain_x(uint32_t i, const jp_patch_t *q)
+{
+    return i >= JP_LIST_1_1 && i < JP_FACTORY && patch_eq(q, &FACTORY[i]) ? FACTORY_X[i - JP_LIST_1_1] : NEW0;
+}
+
 /* the library in flash: bank 0 (the module's first bank) 1..128, bank 1 129..256; a save writes only its bank */
 static uint8_t lib_old;                         /* the library came from an older version's banks: a save writes both */
 static uint8_t lib_have;                        /* bit 0, 1: bank 0, 1 is in the flash */
@@ -1155,7 +1161,7 @@ static void old_slot(uint32_t i, const uint8_t *v, int32_t rev, const uint8_t *n
 {
     uint32_t k, h = sound_hash(v, name), to = i;
     if (i < OLD_FACTORY && h == OLD_HASH[i] && (rev < 0 || rev == OLD_REV[i])) return;
-    if (i < JP_FACTORY) for (to = JP_FACTORY; to < JP_PATCHES && !slot_free(to); to++) { }
+    if (i < JP_LIST_1_1) for (to = JP_FACTORY; to < JP_PATCHES && !slot_free(to); to++) { }
     if (to >= JP_PATCHES) return;
     for (k = 0; k < NP_PREV; k++) lib[to].p[k] = v[k];
     lib[to].p[P_REVSEND] = (uint8_t)(rev < 0 ? 0 : rev);
@@ -1166,7 +1172,7 @@ static void old_slot(uint32_t i, const uint8_t *v, int32_t rev, const uint8_t *n
  * the list, everything else has none */
 static void slot_80(uint32_t i, const uint8_t *v)
 {
-    uint32_t k, same = i < JP_FACTORY && v[P_REVSEND] == FACTORY[i].p[P_REVSEND] && sound_hash(v, v + NP_RV) == BEFORE_VEL[i];
+    uint32_t k, same = i < JP_LIST_1_1 && v[P_REVSEND] == FACTORY[i].p[P_REVSEND] && sound_hash(v, v + NP_RV) == BEFORE_VEL[i];
     for (k = 0; k < NP_RV; k++) lib[i].p[k] = v[k];
     lib[i].p[P_DLYSEND] = same ? FACTORY[i].p[P_DLYSEND] : 0u;
     for (k = 0; k < JP_NAME; k++) lib[i].name[k] = (char)v[NP_RV + k];
@@ -1178,7 +1184,7 @@ static int old_rules(uint32_t j, jp_patch_t *q)
     uint32_t k;
     for (k = 0; k < sizeof FIXED / sizeof FIXED[0]; k++)     /* a factory sound saved as it first was: the corrected one */
         if (FIXED[k].slot == j && sound_hash(q->p, (const uint8_t *)q->name) == FIXED[k].hash) *q = FACTORY[j];
-    if (j < JP_FACTORY && sound_hash(q->p, (const uint8_t *)q->name) == BEFORE_VEL[j]) {   /* and one from before the VELOCITY was */
+    if (j < JP_LIST_1_1 && sound_hash(q->p, (const uint8_t *)q->name) == BEFORE_VEL[j]) {   /* and one from before the VELOCITY was */
         uint8_t rv = q->p[P_REVSEND], dl = q->p[P_DLYSEND];                                /* raised; its reverb and delay stay */
         *q = FACTORY[j];
         q->p[P_REVSEND] = rv; q->p[P_DLYSEND] = dl;
@@ -1187,13 +1193,13 @@ static int old_rules(uint32_t j, jp_patch_t *q)
         if (BEFORE_UNI[k].slot == j && sound_hash(q->p, (const uint8_t *)q->name) == BEFORE_UNI[k].hash) {
             q->p[P_LEVEL] = FACTORY[j].p[P_LEVEL]; q->p[P_ASSIGN] = FACTORY[j].p[P_ASSIGN];
         }
+    if ((j == 81u || j == 82u) && sound_hash(q->p, (const uint8_t *)q->name) == (j == 81u ? 0x6F2Au : 0xB53Du))
+        user_patch(q, j);                       /* test builds before 1.0.3 had two more: free again, unless changed */
     if (j >= JP_LIST_1_0 && j < JP_FACTORY) {   /* a library saved before the list grew: the new sounds, in slots still free */
         jp_patch_t d;
         user_patch(&d, j);
         if (patch_eq(q, &d)) *q = FACTORY[j];
     }
-    if ((j == 81u || j == 82u) && sound_hash(q->p, (const uint8_t *)q->name) == (j == 81u ? 0x6F2Au : 0xB53Du))
-        user_patch(q, j);                       /* test builds before 1.0.3 had two more: free again, unless changed */
     return !patch_eq(q, &was);
 }
 
@@ -1275,7 +1281,7 @@ static void banks_load(void)                    /* the banks 0 and 1, of this or
             for (j = 0; j < LIB_BANK; j++) {
                 uint32_t i = b * LIB_BANK + j;
                 if (kind == 3) { if (!pass) slot_80(i, libbank.r.p[j]); continue; }
-                if ((i < JP_FACTORY) != (pass == 1u)) continue;
+                if ((i < JP_LIST_1_1) != (pass == 1u)) continue;
                 if (kind == 2) old_slot(i, libbank.r.p[j], libbank.r.p[j][P_REVSEND], &libbank.r.p[j][NP_RV]);
                 else old_slot(i, libbank.o.p[j], -1, &libbank.o.p[j][NP_PREV]);
             }
@@ -1283,10 +1289,15 @@ static void banks_load(void)                    /* the banks 0 and 1, of this or
 }
 static void lib_load(void)
 {
-    uint32_t j;
+    uint32_t j, k;
     banks_load();
     store_load();
-    for (j = 0; j < JP_PATCHES; j++) if (!(libr[j] & R_FITS)) old_rules(j, &lib[j]);
+    for (j = 0; j < JP_PATCHES; j++) if (!(libr[j] & R_FITS)) {
+        const uint8_t *x;
+        old_rules(j, &lib[j]);
+        x = plain_x(j, &lib[j]);
+        for (k = 0; k < NX; k++) libx[j][k] = x[k];
+    }
 }
 
 /* A sound into slot i, in the memory and in the flash. 1: kept; 0, or -1 when there is no room: nothing was changed, in neither. First the store, when it has something
@@ -1297,11 +1308,13 @@ static int lib_put(uint32_t i, const volatile uint8_t *v, const char *name)
     uint8_t wasx[NX], wasr = libr[i], neu = 0, store;
     int bad = 0;
     uint32_t j, b = i / LIB_BANK, need = lib_old ? 0u : lib_have >> b & 1u ? 0u : 1u, room;
+    const uint8_t *x;
     jp_patch_t q;
     for (j = 0; j < JP_NAME; j++) q.name[j] = name[j];
     for (j = 0; j < NS; j++) q.p[j] = v[j];
     lib[i] = q;
-    for (j = 0; j < NX; j++) { wasx[j] = libx[i][j]; libx[i][j] = v[NS + j]; if (v[NS + j] != NEW0[j]) neu = 1; }
+    x = plain_x(i, &q);
+    for (j = 0; j < NX; j++) { wasx[j] = libx[i][j]; libx[i][j] = v[NS + j]; if (v[NS + j] != x[j]) neu = 1; }
     store = neu || wasr || old_rules(i, &q);    /* (one that would be taken for an old factory sound at the next start: it is the user's) */
     if (lib_old) for (j = 0; j < 2u; j++) if (!(lib_have >> j & 1u)) need++;
     room = HB_HOST_HAS(H, bank_free) ? H->bank_free() : 9u;
@@ -1331,7 +1344,7 @@ static void library_defaults(void)
         uint32_t k;
         if (i < JP_FACTORY) lib[i] = FACTORY[i];
         else user_patch(&lib[i], i);
-        for (k = 0; k < NX; k++) libx[i][k] = NEW0[k];
+        for (k = 0; k < NX; k++) libx[i][k] = plain_x(i, &lib[i])[k];
         libr[i] = 0;
     }
 }
