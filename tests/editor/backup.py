@@ -79,9 +79,9 @@ with sync_playwright() as p:
         # ---- back up
         g=unit(ON,(0,A),(1,B)); n,f=save(g,lambda:g.click('#fbk'))
         ck(f==hbk((0,A),(1,B)) and __import__('re').fullmatch('URANUS 16 backup %s \\d{6}\\.hbk'%today,n),'backup: %s, allt med'%n)
-        ck('84 of the 256' in st(g) and n in st(g) and 'Check that it is in your downloads' in st(g),'och säger hur många ljud: '+st(g)); ck(not wrote(g),'synten blir bara läst'); ck(g.evaluate('asked.join()')=='true','bara nu frågas det om SysEx'); g.context.close()
+        ck('88 of the 256' in st(g) and n in st(g) and 'Check that it is in your downloads' in st(g),'och säger hur många ljud: '+st(g)); ck(not wrote(g),'synten blir bara läst'); ck(g.evaluate('asked.join()')=='true','bara nu frågas det om SysEx'); g.context.close()
         g=unit(ON); ck(quiet(g,lambda:g.click('#fbk')) and 'Nothing' in st(g),'inget sparat på synten: '+st(g)); g.context.close()
-        g=unit(ON,(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((1,B)) and '82 of the 256' in st(g),'bara 129-256 sparade: '+st(g)); g.context.close()
+        g=unit(ON,(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((1,B)) and '86 of the 256' in st(g),'bara 129-256 sparade: '+st(g)); g.context.close()
         g=unit(None); ck(quiet(g,lambda:g.click('#fbk')) and 'No FM-1' in st(g) and not g.evaluate('other.length'),'ingen FM-1: '+st(g)); g.context.close()
         g=unit({**ON,'dock':None}); ck(quiet(g,lambda:g.click('#fbk')) and 'did not answer' in st(g),'annan firmware: '+st(g)); g.context.close()
         g=unit({**ON,'added':[['CS-1',50000]]}); ck(quiet(g,lambda:g.click('#fbk')) and 'not on this FM-1' in st(g),'en annan synt på den: '+st(g)); g.context.close()
@@ -142,7 +142,7 @@ with sync_playwright() as p:
         # ---- messages that get lost. fm1-dock loses about one in a hundred that come to it (platform_poll: one that comes between its own look and the updater's), and says nothing
         def lossy(js,*banks): g=unit(ON,*banks); g.evaluate('()=>{window.nr=0;const say=dev.reply.bind(dev);window.eatReply=()=>false;dev.reply=(c,s,p,ms)=>{if(!eatReply(c,p))say(c,s,p,ms)};%s}'%js); return g
         g=lossy('window.onCmd=(r,d)=>++nr%9!==0',(0,A2),(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A2),(1,B)),'var nionde fråga tappas: backupen blir hel ändå'); g.context.close()
-        g=lossy('window.eatReply=(c,p)=>c===0x24&&p[1]===1&&!window.once&&(window.once=1)',(0,A),(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A),(1,B)) and '84 of the 256' in st(g),'svaret om 129-256 tappas: ingen halv backup'); g.context.close()
+        g=lossy('window.eatReply=(c,p)=>c===0x24&&p[1]===1&&!window.once&&(window.once=1)',(0,A),(1,B)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A),(1,B)) and '88 of the 256' in st(g),'svaret om 129-256 tappas: ingen halv backup'); g.context.close()
         g=lossy('window.eatReply=(c,p)=>c===0x24&&p[1]===1',(0,A),(1,B)); ck(quiet(g,lambda:g.click('#fbk')) and 'did not answer' in st(g),'tappas det varje gång blir det ingen fil: '+st(g)); g.context.close()
         g=lossy('window.eatReply=(c,p)=>c===2&&p[1]!==255&&!window.once&&(p[16]===85)&&(window.once=1)',(0,A)); n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A)),'svaret om vilken synt som är på den tappas: frågar igen'); g.context.close()
         g=lossy('dev.reply=((f)=>(c,s,p,ms)=>{f(c,s,p,ms);f(c,s,p,(ms||0)+3);f(c,(s+127)&127,[...p].map(x=>x^1),ms)})(dev.reply)',(0,A2),(1,B)); n,f=save(g,lambda:give(g,hbk((0,A)))); go(g); ck(f==hbk((0,A2),(1,B)) and on(g)=={0:A,1:B} and 'Restored' in st(g),'varje svar dubbelt, och ett gammalt emellan: rätt ändå'); g.context.close()
@@ -213,7 +213,7 @@ with sync_playwright() as p:
         ck(len(S1)==7944,'lagret är 7944 byte')
         if PART=='store':
             g=unit2(2,(0,A),(1,B),(2,S1),(3,S2)); ck([neu(g,on(g),n) for n in (90,91,200,1)]==['71,1','9,3','33,2','0,0'],'sidan läser lagret som synten gör: den nyare kopian')
-            n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A),(1,B),(2,S1),(3,S2),version=2),'backup: alla fyra bankerna'); ck('84 of the 256' in st(g),st(g))
+            n,f=save(g,lambda:g.click('#fbk')); ck(f==hbk((0,A),(1,B),(2,S1),(3,S2),version=2),'backup: alla fyra bankerna'); ck('88 of the 256' in st(g),st(g))
             ck(quiet(g,lambda:give(g,f)) and 'already' in st(g),'samma fil tillbaka: '+st(g)); g.context.close(); FULL=f
             # to a synth without anything
             for ver in (2,1):
@@ -224,6 +224,11 @@ with sync_playwright() as p:
             save(g,lambda:give(g,hbk((0,A)))); go(g); o=on(g); ck(o[0]==A and neu(g,o,90)=='0,0' and neu(g,o,200)=='33,2','en fil från före 1.1: ljudet som i filen, utan gamla nya värden, och 129-256 har kvar sina'); g.context.close()
             g=unit2(2,(0,A),(1,B),(3,store(6,rec(A,90,[5,2])))); save(g,lambda:give(g,hbk((0,A)))); ck(g.locator('#fp li').count()==1,'samma ljud men med nya värden på synten: platsen står i listan'); go(g); ck(neu(g,on(g),90)=='0,0' and 'Restored' in st(g),'och blir som i filen'); g.context.close()
             g=unit2(2,(0,A2),(1,B),(3,store(6,rec(B,200,[5,2])))); save(g,lambda:give(g,hbk((0,A)))); go(g); ck(on(g)=={0:A,1:B,3:store(6,rec(B,200,[5,2]))},'behövs inget i lagret så rörs det inte'); g.context.close()
+            # the factory sounds that have a flanger (82 on, from 1.2): nothing in the store says it, and it is theirs all the same
+            fl=lambda o,no:SEE(g,o)[no-1]['neu'].split(',')[6]; OFF=store(6,{81:(s62(A,82),[0,0])})
+            g=unit2(3,(0,A2),(1,B),(3,OFF)); ck(fl(on(g),82)=='0' and fl(on(g),83)=='1','(synten har flangern avstängd på 82)'); save(g,lambda:give(g,hbk((0,A),(1,B)))); go(g); ck(fl(on(g),82)=='1' and 'Restored' in st(g),'en fil med 82 orörd: flangern är på igen'); g.context.close()
+            old=bytearray(A); u=bytes(lib[85][:50]); [old.__setitem__(slice(4+62*i,66+62*i),u+(b'USER %d'%(i+1)).ljust(12,b'\0')) for i in range(81,85)]
+            g=unit2(3,(0,A2),(1,B)); save(g,lambda:give(g,hbk((0,bytes(old))))); go(g); o=on(g); ck(o[0]==bytes(old) and fl(o,82)=='1' and SEE(g,o)[81]['name']=='JET STRINGS','en fil från 1.1: de nya ljuden på de tomma platserna'); g.context.close()
             # one half of a file with the store
             g=unit2(2,(0,A2),(1,B),(3,store(6,rec(B,200,[5,2])|rec(A2,90,[8,3])))); save(g,lambda:give(g,hbk((0,A),(2,S1),version=2))); go(g); o=on(g); ck(neu(g,o,90)=='70,1' and neu(g,o,200)=='5,2','halva filen: 1-128 ur filen, 129-256 som på synten'); g.context.close()
             g=unit2(2,(0,A2)); ck(quiet(g,lambda:give(g,hbk((2,S1),version=2))) and 'no URANUS 16 sounds' in st(g),'bara lagret i filen: '+st(g)); g.context.close()
