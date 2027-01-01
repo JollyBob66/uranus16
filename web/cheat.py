@@ -80,7 +80,7 @@ tbody th, td {{ padding: .65mm 1.2mm; vertical-align: top; }} tbody th:not(.btn)
 td i {{ font-style: normal; color: #fff; background: #55585c; border-radius: .5mm; padding: 0 1mm; margin-left: 1.2mm; font-size: 9.2pt; }}
 td small {{ font-size: 9.7pt; margin-left: 1.6mm; color: #3d3f42; }} td small span:not(:last-child)::after {{ content: " ·"; }}
 .cols {{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 4mm; }}
-.sounds {{ display: grid; grid-template-columns: repeat(8, 1fr); gap: .5mm 4mm; margin-top: 2mm; }} .big {{ grid-column: span 4; grid-row: span 2; }} .big ol {{ columns: 4; column-gap: 4mm; }}
+.sounds {{ display: grid; grid-template-columns: repeat(9, 1fr); gap: .5mm 3mm; margin-top: 2mm; }} .big {{ grid-column: span 4; grid-row: span 2; }} .big ol {{ columns: 4; column-gap: 4mm; }}
 ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1.2; }} li {{ white-space: nowrap; }} li::before {{ content: attr(value) " "; color: #77797c; }}
 .kb {{ position: relative; height: 23mm; margin: 1.5mm 0 1.5mm; }} .kb div {{ position: absolute; text-align: center; font-weight: 600; }}
 .w {{ width: 6.25%; top: 0; bottom: 0; border: .25mm solid #17181a; border-radius: 0 0 1mm 1mm; padding-top: 13.9mm; background: linear-gradient(#fff 84%, var(--c) 84%); }}

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The same samples as 1.0.3: built once with that version's module and once with this one (tests/run.sh), it writes a hash of
- * what every factory sound, some hundred random ones, SPLIT and DUAL play. The two files have to be equal.   same OUT [WAV of sound N] */
+ * what each of its 81 factory sounds, some hundred random ones, SPLIT and DUAL play. The two files have to be equal.   same OUT [WAV of sound N] */
 #include "host_fm1.h"
 static uint32_t lcg = 1;
 static uint32_t rnd(uint32_t n) { lcg = lcg * 1664525u + 1013904223u; return (lcg >> 12) % n; }
@@ -25,13 +25,13 @@ int main(int argc, char **argv)
 {
     FILE *f = fopen(argc > 1 ? argv[1] : "/dev/stdout", "w");
     hb_module.init(&HOST);
-    for (uint32_t i = 0; i < JP_FACTORY; i++) { fresh(); patch_load(i); notes(); fprintf(f, "%.12s %016llx\n", FACTORY[i].name, (unsigned long long)hash); }
+    for (uint32_t i = 0; i < 81u; i++) { fresh(); patch_load(i); notes(); fprintf(f, "%.12s %016llx\n", FACTORY[i].name, (unsigned long long)hash); }
     for (uint32_t i = 0; i < 300; i++) {
         for (uint32_t j = 0; j < sizeof lib[200].p; j++) lib[200].p[j] = (uint8_t)rnd(knob_of(j)->max + 1u);
         fresh(); patch_load(200); notes(); fprintf(f, "random %u %016llx\n", i, (unsigned long long)hash);
     }
     for (uint32_t i = 0; i < 20; i++) {
-        fresh(); patch_load(rnd(JP_FACTORY)); jp_g[G_KEYMODE] = i & 1u ? KM_DUAL : KM_SPLIT; jp_g[G_LOWER] = (uint8_t)rnd(JP_FACTORY); hb_module.draw(1);
+        fresh(); patch_load(rnd(81u)); jp_g[G_KEYMODE] = i & 1u ? KM_DUAL : KM_SPLIT; jp_g[G_LOWER] = (uint8_t)rnd(81u); hb_module.draw(1);
         notes(); fprintf(f, "two sounds %u %016llx\n", i, (unsigned long long)hash);
     }
     fclose(f);

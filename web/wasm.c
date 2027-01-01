@@ -258,7 +258,7 @@ EXPORT const uint8_t *jp_slot(uint32_t i) { uint32_t j; for (j = 0; j < NP; j++)
 EXPORT const uint8_t *jp_blank(void) { uint32_t j; for (j = 0; j < NP; j++) vals[j] = j < NS ? INIT_PATCH.p[j] : NEW0[j - NS]; return vals; }
 /* A file's banks (5..8) are to take the place of an FM-1's (1..4): the store that has to be written before them, into its place here. For the
  * slots of the file's halves it has the file's values; for a slot whose sound in the file has none, but would find some that an FM-1's copy
- * still has, the defaults; every other record is the FM-1's own. The other copy is left: until a half is written its slots are as they were.
+ * still has, what it has without one; every other record is the FM-1's own. The other copy is left: until a half is written its slots are as they were.
  * Returns the bank, 2 or 3 */
 EXPORT uint32_t jp_merge(void)
 {
@@ -276,7 +276,7 @@ EXPORT uint32_t jp_merge(void)
         uint32_t c = sound_check(i);
         if (!store_bank_n[1][i / LIB_BANK]) continue;                   /* that half is not in the file */
         if (libr[i] & R_FITS) for (j = 0; j < NX; j++) v[i][j] = libx[i][j];
-        else if (c == ck[i] || c == left[i]) for (j = 0; j < NX; j++) v[i][j] = NEW0[j];
+        else if (c == ck[i] || c == left[i]) for (j = 0; j < NX; j++) v[i][j] = plain_x(i, &lib[i])[j];
         else continue;
         ck[i] = (uint16_t)c;
     }
