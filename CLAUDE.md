@@ -99,7 +99,8 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 ## What the owner has decided
 - Few but really good sounds in each group, the classics first, numbered straight through. Few *effect* sounds (that is not about chorus, delay or flanger).
 - Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
-- Four sounds that show the flanger and the phaser (82 to 85, 1 January 2027), on empty slots: the owner listens and says which of them stay. They have not yet.
+- Four sounds that show the flanger and the phaser (82 to 85), on empty slots: all four stay (1 January 2027).
+- F.BACK below 0 was mended in 1.2, and they said yes to what it costs: a sound saved with it below 0 is not what it was on 1.1 (there the effect all but went away at about -50). At 0 and above every sample is the same. **Say it in the notes of the 1.2 release.**
 - From 1.2 it stands on its own: "a polysynth of its own". The Roland Jupiter-8 is named once as the inspiration, in each README and in the hub card (so that a search for it finds this), not in a headline. It stays the same synth, with the same identity: never a second one. The editor has to be easy to find everywhere.
 - 1.1 was released on 31 December 2026, after the owner had tested it on their FM-1: everything went well, and the most CPU they saw was about 50%.
 - **Keep the editor simple: not many people will dig into everything** (31 December 2026). One button for one thing, names that cannot be mixed up, and what is seldom needed under More. They said yes to one tab for volume and keys, no Import (Open file does it),
@@ -109,7 +110,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 
 ## Next: version 1.2, a new look and a Rhythm tab (the owner said yes to the sketches)
 On the branch `claude/version-1.2`; the design and the plans are in `docs/superpowers/`. 1.1 is what `main` and the site have.
-Nothing a knob or a button does changes, and no sound does.
+Nothing a knob or a button does changes, and no sound does, but for a flanger or a phaser with F.BACK below 0.
 - **The FM-1's screen (built; the owner has not judged it yet).** The sound in one short band at the top (the number on three red LED digits as in 1.1, the owner's wish; name, key assign, and ARP, SEQ, REC only when on). The page's band says which button leads to
   it and where in that button's row it is (`SEL` and three small squares) instead of `5/25`. A picture of what the page does, drawn from its values as they turn: the
   wave, the filter's curve, the envelope, the flanger's comb. Under it the four knobs: name, a large value, a thin bar; the one being turned is lit. CPU moves to GLOBAL.

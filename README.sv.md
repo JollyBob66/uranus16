@@ -35,7 +35,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Key assign**: POLY1 (roterande), POLY2, UNISON, SOLO och CHORD, plus portamento. I UNISON och SOLO spelas toner som överlappar legato. **UNI TR** och **SOLO TR** är samma sak men med ny ansats på varje tangent.
 - **Intervall på VCO-2** (en kvart eller kvint från VCO-1) och en **omvänd ENV-1** till filtret (−ENV-1), för de klassiska kvinterna och bakvända svepen.
 - **Stereochorus** i BBD-stil med lägena I, II och I+II.
-- **Flanger och phaser** (fanns inte på originalet) i stereo, med RATE, DEPTH och återkoppling åt båda hållen (F.BACK, 0 i mitten). De ligger före chorusen, så båda kan vara på samtidigt. Sparas med ljudet.
+- **Flanger och phaser** (fanns inte på originalet) i stereo, med RATE, DEPTH och återkoppling åt båda hållen (F.BACK, 0 i mitten: fylligt åt höger, ihåligt åt vänster; från 1.2 hörs det lika tydligt åt vänster som åt höger). De ligger före chorusen, så båda kan vara på samtidigt. Sparas med ljudet.
 - **Delay** i takt med tempot eller MIDI-klockan (fanns inte på originalet): 1/32 till 1/4 med trioler och punkterade noter, i mitten eller ping-pong, mörkare för varje upprepning. AMOUNT sparas med ljudet.
 - **Reverb** (fanns inte på originalet): ROOM, HALL eller PLATE, med TIME och TONE. Hur mycket varje ljud får (AMOUNT) sparas med ljudet: inget på baserna, mer på pads och klockor.
 - **LOW COMP**, sist före utgången: lyfter basen och håller i den, med en GAIN-ratt, en nål som visar hur hårt den jobbar och ett val om trummorna ska gå genom den. Avstängd tills du vrider upp den.

@@ -35,7 +35,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Key assign**: POLY1 (rotating), POLY2, UNISON, SOLO and CHORD, plus portamento. In UNISON and SOLO keys that overlap play legato; **UNI TR** and **SOLO TR** are the same with an attack on every key.
 - **VCO-2 intervals** (a fourth or a fifth from VCO-1) and an **inverted ENV-1** for the filter (−ENV-1), for the classic fifths and reversed sweeps.
 - **Stereo chorus**, BBD style, modes I, II and I+II.
-- **Flanger and phaser** (not on the original), in stereo, with RATE, DEPTH and feedback either way (F.BACK, 0 in the middle). They sit before the chorus, so both can be on. Saved with the sound.
+- **Flanger and phaser** (not on the original), in stereo, with RATE, DEPTH and feedback either way (F.BACK, 0 in the middle: full to the right, hollow to the left; from 1.2 it is as clear to the left as to the right). They sit before the chorus, so both can be on. Saved with the sound.
 - **Delay** in time with the tempo or the MIDI clock (not on the original): 1/32 to 1/4 with triplets and dotted notes, in the centre or ping-pong, darker with every repeat. Its AMOUNT is saved with the sound.
 - **Reverb** (not on the original): ROOM, HALL or PLATE, with TIME and TONE. How much each sound gets (AMOUNT) is saved with the sound: none on the basses, more on pads and bells.
 - **LOW COMP**, last before the output: lifts the low end and holds it, with one GAIN knob, a needle that shows how hard it works, and a choice to send the drums through it. Off until you turn it up.
