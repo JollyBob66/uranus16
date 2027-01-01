@@ -32,7 +32,7 @@ enum {
 enum {
     G_ARPMODE, G_ARPRANGE, G_TEMPO, G_HOLD,
     G_SEQLEN, G_GATE, G_SWING, G_SEQKEY,
-    G_VOICES, G_TUNE, G_KEYVEL, G_SPREAD,
+    G_VOICES, G_TUNE, G_KIT, G_SPREAD,                     /* G_KIT: 2 is the HARD drum kit. It had no knob before 1.2, and is 1 (or 0) there */
     G_PATTERN, G_PLAYMODE, G_DRLEVEL, G_ACCENT,  /* the drum machine */
     G_DRINST,
     G_KEYMODE, G_LOWER, G_SPLIT, G_LOWOCT,       /* WHOLE / SPLIT / DUAL, the lower patch, the split point */

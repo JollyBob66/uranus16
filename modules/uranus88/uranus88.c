@@ -80,6 +80,7 @@ static const char *const N_SK[] = {"PLAY", "TRANSP"};
 static const char *const N_PM[] = {"BOTH", "DRUMS", "SEQ"};
 static const char *const N_KM[] = {"WHOLE", "SPLIT", "DUAL"};
 static const char *const N_DRI[] = {"BD", "SD", "LT", "CP", "RS", "CB", "CH", "OH", "AC"};
+static const char *const N_KIT[] = {"SOFT", "HARD"};
 static const char *const N_BTNLT[] = {"OFF", "GLOW", "FULL"};
 static const char *const N_KEYLT[] = {"OFF", "PLAYED", "STEPS", "GLOW", "ALL"};
 static const char *const N_DIM[] = {"NEVER", "1 MIN", "5 MIN", "15 MIN"};
@@ -123,7 +124,7 @@ static const jp_page_t PAGES[NPAGES] = {
                          {1, G_SEQKEY, 1, K_ENUM, "SEQ KEY", N_SK}, {1, G_SPREAD, 127, K_10, "SPREAD", 0}}},
     {"DRUM MACHINE", CO_ORANGE, {{1, G_PATTERN, 7, K_INT1, "PATTERN", 0}, {1, G_PLAYMODE, 2, K_ENUM, "PLAY", N_PM},
                                  {1, G_DRLEVEL, 127, K_10, "LEVEL", 0}, {1, G_ACCENT, 127, K_10, "ACCENT", 0}}},
-    {"DRUM KIT", CO_ORANGE, {{1, G_DRINST, 8, K_ENUM, "INST", N_DRI}, {2, 0, 127, K_10, "TUNE", 0},
+    {"DRUM KIT", CO_ORANGE, {{3, G_KIT, 1, K_ENUM, "KIT", N_KIT}, {2, 0, 127, K_10, "TUNE", 0},
                              {2, 1, 127, K_10, "DECAY", 0}, {2, 2, 127, K_10, "LEVEL", 0}}},
     {"KEY MODE", CO_WHITE, {{1, G_KEYMODE, 2, K_ENUM, "MODE", N_KM}, {1, G_LOWER, JP_PATCHES - 1, K_PATCH, "LOWER", 0},
                             {1, G_SPLIT, 127, K_NOTE, "SPLIT", 0}, {1, G_LOWOCT, 3, K_OCT, "LOW OCT", 0}}},
@@ -236,6 +237,7 @@ static uint8_t valget(const jp_knob_t *k)
 {
     if (env_knob(k) && jp_p[P_VCFE3]) return 3u;
     if (k->glob == 2u) return jp_g[G_DRINST] < DR_N ? jp_dk[k->idx][jp_g[G_DRINST]] : 0u;   /* the kit's chosen voice */
+    if (k->glob == 3u) return jp_hard;
     if (!k->glob && k->idx == P_PW2 && jp_p[P_PWM2] == PW2_VCO1) return jp_p[P_PW];     /* it follows: what is heard */
     if (!k->glob && k->idx >= P_A3 && k->idx <= P_R3 && !jp_p[P_A3]) return jp_p[k->idx - P_A3 + P_A1];
     return k->glob ? jp_g[k->idx] : jp_p[k->idx];
@@ -249,7 +251,7 @@ static void valset(const jp_knob_t *k, int32_t v)       /* (of ENV, in VCF MODUL
         if (jp_g[G_DRINST] < DR_N) jp_dk[k->idx][jp_g[G_DRINST]] = (uint8_t)v;
         settings_due = H->ms() + 2000u;
     } else if (k->glob) {
-        jp_g[k->idx] = (uint8_t)v;
+        jp_g[k->idx] = (uint8_t)(k->glob == 3u ? v + 1 : v);
         settings_due = H->ms() + 2000u;
     } else if (jp_p[k->idx] != (uint8_t)v) {
         jp_p[k->idx] = (uint8_t)v;
@@ -1507,6 +1509,7 @@ static void release(void)
  * message to data() with a check on it, and the answer back: 0, or one byte. So it is read one byte at a time, all of it with a
  * check of its own ('k': a step may be changed here meanwhile), and written a pattern at a time or everything at once.
  *   the bytes: the patterns (rows of 16 bits, the low byte first), LENGTH, track 1, track 2, the kit's TUNE, DECAY, LEVEL
+ *              (128 more in the first of those: KIT is HARD)
  *   'r' at          the byte at `at`                       'k' i             byte i of their CRC-32, taken at 'k' 0
  *   'w' at bytes..  written, all of them or none           'p' n             pattern n is the chosen one
  * Errors: 1 what cannot be, 2 it is recording, 3 not a message of these. A byte that was asked for has 256 added to it. */
@@ -1521,9 +1524,9 @@ static uint8_t rh_get(uint32_t i)
     if (i < RH_LEN) return (uint8_t)(jp_pat[i / 2u / DR_ROWS][i / 2u % DR_ROWS] >> (i & 1u) * 8u);
     if (i == RH_LEN) return jp_g[G_SEQLEN];
     if (i < RH_KIT) return i < RH_SEQ + JP_STEPS ? jp_seq[i - RH_SEQ] : jp_seq2[i - RH_SEQ - JP_STEPS];
-    return jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N];
+    return (uint8_t)(jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N] | (i == RH_KIT && jp_hard ? 128u : 0u));
 }
-static int rh_can(uint32_t i, uint32_t v) { return i < RH_LEN || (i == RH_LEN ? v < JP_STEPS : i < RH_KIT ? v < 128u || v >= SEQ_TIE : i < RH_N && v < 128u); }
+static int rh_can(uint32_t i, uint32_t v) { return i < RH_LEN || (i == RH_LEN ? v < JP_STEPS : i < RH_KIT ? v < 128u || v >= SEQ_TIE : i == RH_KIT || (i < RH_N && v < 128u)); }
 static void rh_set(uint32_t i, uint32_t v)
 {
     if (i < RH_LEN) {
@@ -1532,7 +1535,10 @@ static void rh_set(uint32_t i, uint32_t v)
     } else if (i == RH_LEN) jp_g[G_SEQLEN] = (uint8_t)v;
     else if (i < RH_SEQ + JP_STEPS) jp_seq[i - RH_SEQ] = (uint8_t)v;
     else if (i < RH_KIT) jp_seq2[i - RH_SEQ - JP_STEPS] = (uint8_t)v;
-    else jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N] = (uint8_t)v;
+    else {
+        if (i == RH_KIT && (v >> 7) != jp_hard) jp_g[G_KIT] = (uint8_t)((v >> 7) + 1u);
+        jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N] = (uint8_t)(v & 127u);
+    }
 }
 static uint32_t rh_crc(void)
 {

@@ -113,7 +113,7 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 <p><b>Sound editor</b>, in the browser and over USB:<br><b>jollybob66.github.io/uranus16/editor.html</b></p></div></div>
 <h2 style="margin-top:3mm">Drum machine: press <kbd>SEQ</kbd> twice, then the keys are the steps</h2>
 <div class="kb">{kb}</div>
-<p>White keys switch steps 1–16 for the drum you chose. Black keys choose the drum: {", ".join(f"{d} {FULL[d]}" for d in DR)}. DRUM KIT has TUNE, DECAY and LEVEL for each.</p>
+<p>White keys switch steps 1–16 for the drum you chose. Black keys choose the drum: {", ".join(f"{d} {FULL[d]}" for d in DR)}. DRUM KIT: KIT is SOFT or HARD; TUNE, DECAY and LEVEL for each drum.</p>
 <footer>Play it in the browser: jollybob66.github.io/uranus16. Source and manual: github.com/JollyBob66/uranus16. An independent project, not affiliated with M-VAVE or any synth maker.</footer></section>
 </body></html>
 '''

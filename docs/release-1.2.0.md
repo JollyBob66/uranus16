@@ -4,6 +4,7 @@
 - **The screen**: every page has a picture of what it does, such as the wave, the filter's curve or the envelope, and it moves as you turn. The four values are larger, and small squares show where you are among a button's pages.
 - **The [sound editor](https://jollybob66.github.io/uranus16/editor.html)** has tabs in the order a sound is built, with the same pictures. **Everything** still shows the whole panel.
 - **Rhythm**, a new tab in the editor: make drum patterns and a 16-step sequence, hear them in the browser or on the FM-1, and send them to it. **Put back** brings back what the FM-1 had.
+- **A second drum kit**, HARD: a punchier set of the same eight drums. SEQ three times to DRUM KIT, then KIT. SOFT is the kit as it was. The instrument is chosen with the black keys, as before; the INST knob made room for KIT.
 - **Back up FM-1** now takes the drum patterns, the sequence and the DRUM KIT knobs too. Older backups still open.
 - **Lock the sequence's sound**: hold PLAY for a second while the sequence runs, and it keeps its sound while you choose and play another. Hold PLAY again, or stop, and it follows PRESETS as before. PLAY therefore stops a running sequence when you let go of the button, not when you press it.
 - **Move the sequence an octave**: hold PLAY and press OCT− or OCT+.

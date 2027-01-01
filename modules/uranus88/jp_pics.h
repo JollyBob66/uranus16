@@ -465,7 +465,9 @@ static void pic_kit(uint16_t c)                 /* the drum by itself, from its 
         for (i = 0; i < PIC_W; i++) {
             if (!noise) v = pic_sin((float)i * (3.0f + (float)tune * (17.0f / 127.0f)) * (1.0f / (float)PIC_W));
             else if (i % hold == 0) v = pic_noise();
-            pic_y[i] = v * lev * jp_exp2(-4.0f * (float)i / len);
+            v *= jp_exp2(-4.0f * (float)i / len);
+            if (jp_hard) { v *= 2.2f; if (v > 1.0f) v = 1.0f; if (v < -1.0f) v = -1.0f; }      /* HARD: driven flat */
+            pic_y[i] = v * lev;
         }
         pic_line(8, PIC_W, 39, 20.0f, c);
     }

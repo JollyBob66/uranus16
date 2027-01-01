@@ -123,6 +123,9 @@ Nothing a knob or a button does changes, and no sound does, but for a flanger or
 - **PLAY held locks the sequence's sound (built; the owner has tried it)**, their wish of 1 January 2027: SPLIT was too complicated for it. Inside the engine it is a key mode of its own, `KM_LOCK`: both tracks on layer 1 with
   a copy of the sound in `jp_p2`, 8 + 8 voices, and no note is let go when it comes or goes. Nothing of it is stored. A press that may become a hold stops when it is let go. `tests/host.c seqlock`. PLAY held with OCT-, OCT+ moves the notes of both tracks for good (`seq_octave`), all or none,
   and takes back a lock that the same press made. Both are in commits of their own. On the FM-1 "it seems to work well", and the most CPU the owner saw was about 60%, with the sequence, the drums and as many keys as they could press.
+- **A second drum kit, HARD (built; the owner has not heard it yet)**, their wish of 1 January 2027, in the manner of a 909 (say so nowhere on the device or the site). KIT has the place INST had on DRUM KIT: the black keys
+  choose the instrument, on both drum pages. The settings' 240 bytes are all used, so it is in `G_KIT`, a byte that had no knob since before 1.0 and holds 1 or 0 there: 2 is HARD. By USB and in a `.hbk` it is 128 more in the kit's first byte (177),
+  so a file from before it is SOFT. SOFT is sample for sample what it was. `tests/host.c kit`. The editor has no button for it yet.
 - **ENV-3 to the filter (built; the owner has not heard it yet)**, their wish while testing 1.1: the fourth choice of ENV in VCF MODULATION, and ENV-3 is on the editor's Filter tab too.
 - The player on the web shows the same screen, so the owner can judge it there first.
 

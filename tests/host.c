@@ -242,6 +242,36 @@ int main(int argc, char **argv)
         ALL(now); CHECK_Q(!memcmp(now, was, N));
         if (bad) return 1;
         fprintf(stderr, "rhythm ok\n");
+    } else if (!strcmp(argv[1], "kit")) {       /* DRUM KIT > KIT: SOFT, as it always was, and HARD */
+        static const int NOTE[8] = {36, 38, 41, 39, 37, 56, 42, 46};
+        static int32_t o[512]; static uint8_t m[8];
+        int fails = 0; uint32_t h[2][8];
+        float pk[2][8];
+        #define KK (&PAGES[PG_KIT].k[0])
+        #define PAUSE() do { for (int q = 0; q < 1000; q++) { block(); hb_module.draw(0); } } while (0)
+        for (int old = 0; old < 2; old++) { jp_g[G_KIT] = (uint8_t)old; CHECK(valget(KK) == 0, "what an older version stored (%d) is SOFT", old); }
+        for (int k = 0; k < 2; k++) for (int d = 0; d < 8; d++) {
+            valset(KK, k); dr_nz = 1; h[k][d] = 5381; pk[k][d] = 0;
+            hb_module.midi(0x99, NOTE[d], 127);
+            for (int b = 0; b < 700; b++) { memset(o, 0, sizeof o); hb_module.render(o, 256);
+                for (int i = 0; i < 512; i++) { float v = jp_absf((float)o[i]); h[k][d] = h[k][d] * 33u ^ (uint32_t)o[i]; if (v > pk[k][d]) pk[k][d] = v; } }
+            CHECK(!dr[d].on, "drum %d of kit %d comes to its end", d, k);
+        }
+        for (int d = 0; d < 8; d++) { CHECK(h[0][d] != h[1][d], "drum %d is another in HARD", d); CHECK(pk[1][d] > 0.5f * pk[0][d] && pk[1][d] < 2.0f * pk[0][d], "and about as loud (%.0f, %.0f)", pk[0][d], pk[1][d]); }
+        /* every knob at its ends, all at once: nothing runs away */
+        for (int e = 0; e < 8; e++) { float top = 0; for (int i = 0; i < 24; i++) jp_dk[i / 8][i % 8] = e >> i / 8 & 1 ? 127 : 0;
+            for (int d = 0; d < 8; d++) hb_module.midi(0x99, NOTE[d], 127);
+            for (int b = 0; b < 300; b++) { block(); for (uint32_t i = 0; i < JP_MAXN; i++) { float v = jp_absf(dbufL[i]); if (!(v < 1e9f)) v = 1e9f; if (v > top) top = v; } }
+            CHECK(top < 8.0f, "TUNE, DECAY, LEVEL at their ends (%d): %.2f", e, top); }
+        drums_defaults();
+        /* turned on the page, stored in the pause, there after a start; sent to the computer and back */
+        valset(KK, 0); PAUSE(); saves = 0; page = PG_KIT; hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, 1); CHECK(valget(KK) == 1, "KNOB 1: HARD"); PAUSE(); CHECK(saves == 1, "stored once (%d)", saves);
+        memcpy(ld_buf, &set_last, sizeof set_last); ld_len = (int32_t)sizeof set_last; hb_module.init(&HOST); NOSPLASH(); ld_len = -1; CHECK(valget(KK) == 1, "HARD after a start");
+        m[0] = 'r'; m[1] = 177; CHECK(hb_module.data(m, 2) == 256 + 128 + jp_dk[0][0], "the computer is told");
+        m[0] = 'w'; m[2] = 20; CHECK(!hb_module.data(m, 3) && valget(KK) == 0 && jp_dk[0][0] == 20, "SOFT and its TUNE from the computer");
+        m[2] = 128 + 30; CHECK(!hb_module.data(m, 3) && valget(KK) == 1 && jp_dk[0][0] == 30, "HARD and its TUNE");
+        printf("%s\n", fails ? "KIT TESTS FAILED" : "all kit tests ok");
+        return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "store")) {     /* 1.1's storage: what is new beside the banks that every version since 1.0 reads */
         int fails = 0;
         static uint8_t snap[4][HB_BANK_MAX]; static int32_t snap_len[4];
