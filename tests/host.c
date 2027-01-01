@@ -520,22 +520,22 @@ int main(int argc, char **argv)
         enum { BN = 256 };
         static float a[2][BN], in[BN]; uint32_t rs = 1; float ph = 0;
         #define FLSET(m_, r_, d_, f_) do { jp_p[P_FLMODE] = (m_); jp_p[P_FLRATE] = (r_); jp_p[P_FLDEPTH] = (d_); jp_p[P_FLFB] = (f_); } while (0)
-        #define FLOFF() do { FLSET(0, 44, 90, 96); for (int b_ = 0; b_ < 20; b_++) { memset(a, 0, sizeof a); flanger(a[0], a[1], BN); } } while (0)
+        #define FLOFF() do { FLSET(0, 44, 90, 96); for (int b_ = 0; b_ < 20; b_++) { memset(a, 0, sizeof a); flanger(0, a[0], a[1], BN); } } while (0)
         #define NOISE() do { for (int k_ = 0; k_ < BN; k_++) { rs = rs * 1664525u + 1013904223u; in[k_] = (float)(int32_t)rs / 2147483648.0f * 0.5f; } } while (0)
         #define SINE(f_) do { for (int k_ = 0; k_ < BN; k_++) { in[k_] = 0.5f * sinf(6.2831853f * ph); ph += (float)(f_) / 44100.0f; if (ph >= 1) ph -= 1; } } while (0)
-        #define RUN() do { memcpy(a[0], in, sizeof in); memcpy(a[1], in, sizeof in); flanger(a[0], a[1], BN); } while (0)
+        #define RUN() do { memcpy(a[0], in, sizeof in); memcpy(a[1], in, sizeof in); flanger(0, a[0], a[1], BN); } while (0)
         /* OFF, before and after: what goes in comes out */
         NOISE(); RUN(); CHECK(!memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "OFF: bit for bit");
         for (m = 1; m < 3; m++) {
             const char *N = N_FL[m]; float g[2];
             FLSET(m, 60, 100, 110); for (i = 0; i < 100; i++) { NOISE(); RUN(); } CHECK(memcmp(a[0], in, sizeof in) && memcmp(a[0], a[1], sizeof in), "%s: heard, and in stereo from one side's sound", N);
-            FLSET(0, 60, 100, 110); for (i = 0; i < 6; i++) { NOISE(); RUN(); } CHECK(!fl_on && !memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "%s: turned off, bit for bit again", N);
+            FLSET(0, 60, 100, 110); for (i = 0; i < 6; i++) { NOISE(); RUN(); } CHECK(!fl[0].on && !memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "%s: turned off, bit for bit again", N);
             /* standing still, without feedback: a notch where it should be, and none beside it */
             for (i = 0; i < 2; i++) { double e = 0, e0 = 0; float f = m == 1 ? 0.5f * 44100.0f / (0.00035f * 44100.0f * powf(2, 2.16f)) : 700.0f; FLOFF(); FLSET(m, 0, 0, 64); f *= i ? 2.0f : 1.0f; if (m == 2 && i) f = 700.0f * 1.73f;
                 for (int b = 0; b < 200; b++) { SINE(f); RUN(); if (b > 60) for (int k = 0; k < BN; k++) { e += a[0][k] * a[0][k]; e0 += in[k] * in[k]; } } g[i] = (float)(10 * log10(e / e0)); }
             CHECK(g[0] < -25.0f && g[1] > 1.0f && g[1] < 3.5f, "%s: %.0f dB in the notch, %+.1f dB beside it", N, g[0], g[1]);
             /* the sweep keeps the time RATE says */
-            for (i = 0; i < 2; i++) { float lo = 1e9f, hi = -1e9f, was = 0; int up = 0, n = 0; FLOFF(); FLSET(m, i ? 127 : 64, 127, 64); for (int b = 0; b < 172 * 12; b++) { NOISE(); RUN(); if (fl_c[0] < lo) lo = fl_c[0]; if (fl_c[0] > hi) hi = fl_c[0]; if (b && (fl_c[0] > was) != up) { up = !up; n++; } was = fl_c[0]; }
+            for (i = 0; i < 2; i++) { float lo = 1e9f, hi = -1e9f, was = 0; int up = 0, n = 0; FLOFF(); FLSET(m, i ? 127 : 64, 127, 64); for (int b = 0; b < 172 * 12; b++) { NOISE(); RUN(); if (fl[0].c[0] < lo) lo = fl[0].c[0]; if (fl[0].c[0] > hi) hi = fl[0].c[0]; if (b && (fl[0].c[0] > was) != up) { up = !up; n++; } was = fl[0].c[0]; }
                 float hz = (float)n / 2 / 12, want = 0.03f * powf(2, (i ? 127 : 64) * 8.06f / 127); CHECK(fabsf(hz - want) < 0.13f + want * 0.03f && (m == 1 ? lo > 14 && lo < 18 && hi > 270 && hi < 312 : lo > -0.98f && lo < -0.95f && hi > -0.70f && hi < -0.60f), "%s: RATE %d is %.2f Hz (%.2f), from %.2f to %.2f", N, i ? 127 : 64, hz, want, lo, hi); }
             /* every corner: no howl, no DC, about as loud as without, and quiet soon after */
             { float worst = 0, dc = 0, lo = 9, hi = 0, tail = 0; int tiny = 0;
@@ -543,7 +543,7 @@ int main(int argc, char **argv)
                   for (int b = 0; b < 350; b++) { NOISE(); RUN(); for (int k = 0; k < BN; k++) for (int q = 0; q < 2; q++) { float v = a[q][k]; if (fabsf(v) > worst) worst = fabsf(v); e += v * v; e0 += in[k] * in[k]; s += v; n++; } }
                   dc = fmaxf(dc, (float)fabs(s / n)); lo = fminf(lo, (float)sqrt(e / e0)); hi = fmaxf(hi, (float)sqrt(e / e0));
                   memset(in, 0, sizeof in); for (int b = 0; b < 1000; b++) { RUN(); if (b == 170) for (int k = 0; k < BN; k++) if (fabsf(a[0][k]) > tail) tail = fabsf(a[0][k]); }
-                  for (int q = 0; q < 2; q++) { for (int k = 0; k < (int)FL_N; k++) if (m == 1 && fpclassify(fl_line[q][k]) == FP_SUBNORMAL) tiny++; for (int k = 0; k < 6; k++) if (fpclassify(fl_ap[q][k]) == FP_SUBNORMAL) tiny++; } }
+                  for (int q = 0; q < 2; q++) { for (int k = 0; k < (int)FL_N; k++) if (m == 1 && fpclassify(fl[0].line[q][k]) == FP_SUBNORMAL) tiny++; for (int k = 0; k < 6; k++) if (fpclassify(fl[0].ap[q][k]) == FP_SUBNORMAL) tiny++; } }
               CHECK(worst < 3.0f && dc < 0.01f, "%s, every corner: no howl (at most %.2f for 0.50 in), no DC (%.4f)", N, worst, dc); CHECK(lo > 0.75f && hi < 1.35f, "%s: %.2f to %.2f times as loud as without", N, lo, hi);
               CHECK(tail < 1e-5f && !tiny, "%s: quiet a second after (%.1e), no numbers too small to be numbers", N, tail); }
         }
@@ -558,7 +558,7 @@ int main(int argc, char **argv)
         { float steady = 0, turn_ = 0, was = 0; FLOFF(); FLSET(1, 30, 40, 100); for (i = 0; i < 1200; i++) { jp_p[P_FLFB] = (uint8_t)(i < 300 ? 100 : i < 600 ? 28 : i < 800 ? 63 : 65); SINE(200); RUN(); for (int k = 0; k < BN; k++) { float d = fabsf(a[0][k] - was); was = a[0][k]; int q = i < 300 ? i : i < 600 ? i - 300 : i < 800 ? i - 600 : i - 800; if (i < 20) continue; if (q < 20) { if (d > turn_) turn_ = d; } else if (d > steady) steady = d; } }
           CHECK(turn_ < 1.3f * steady, "F.BACK turned past its middle does not click (steps of %.3f, by itself %.3f)", turn_, steady); }
         /* a knob turned to its middle or its end gets there: not nearer and nearer for ever, in numbers too small to be numbers */
-        for (m = 1; m < 3; m++) { FLOFF(); FLSET(m, 44, 90, 127); for (i = 0; i < 20; i++) { NOISE(); RUN(); } FLSET(m, 44, 0, 64); for (i = 0; i < 1500; i++) { NOISE(); RUN(); } CHECK(fl_fb == 0.0f && fl_dep == 0.0f, "%s: F.BACK 0 and DEPTH 0 are 0 (%g, %g)", N_FL[m], fl_fb, fl_dep); }
+        for (m = 1; m < 3; m++) { FLOFF(); FLSET(m, 44, 90, 127); for (i = 0; i < 20; i++) { NOISE(); RUN(); } FLSET(m, 44, 0, 64); for (i = 0; i < 1500; i++) { NOISE(); RUN(); } CHECK(fl[0].fb == 0.0f && fl[0].dep == 0.0f, "%s: F.BACK 0 and DEPTH 0 are 0 (%g, %g)", N_FL[m], fl[0].fb, fl[0].dep); }
         /* turned on, changed and turned off in the middle of a note: no step in the wave larger than it has by itself */
         { static const uint8_t SEQ_[6] = {1, 0, 2, 1, 2, 0}; float steady = 0, change = 0, was = 0; int b = 0; FLOFF(); jp_p[P_FLRATE] = 30; jp_p[P_FLFB] = 120;
           for (i = 0; i < 6; i++) { jp_p[P_FLMODE] = SEQ_[i]; for (int q = 0; q < 170; q++, b++) { SINE(200); RUN(); for (int k = 0; k < BN; k++) { float d = fabsf(a[0][k] - was); was = a[0][k]; if (b < 2) continue; if (q < 12) { if (d > change) change = d; } else if (d > steady) steady = d; } } }
@@ -1054,6 +1054,25 @@ int main(int argc, char **argv)
             patch_load(B); jp_p[P_ASSIGN] = AS[b]; jp_p[P_VDEPTH] = 100; jp_p[P_R2] = 10; RUNS(400); on(74, 100); RUNS(400); two += GATED(0) > 0; if (!KEYS_ON(74)) lost++; off(74); off(70); RUNS(200); if (GATED(0)) hang++;
             on(74, 100); RUNS(100); HOLD(); RUNS(300); if (!KEYS_ON(74) && AS[b] != AS_SOLO && AS[b] != AS_UNISON) lost++; off(74); RUNS(1000); if (GATED(1)) hang++; TAP(); RUNS(1500); if (GATED(0) || GATED(1)) hang++; }
           CHECK(!hang && !lost && two == 16, "POLY, UNISON, SOLO and CHORD against each other: %d hang, %d lost", hang, lost); }
+        /* it keeps its effects too, and the keys have their own */
+        { float e[3][2]; int ends = 0;
+          #define RING(line, n) ({ float y_ = 0; for (uint32_t i_ = 0; i_ < (n); i_++) y_ += jp_absf((float)(line)[i_]); y_ / (float)(n); })
+          for (int w = 0; w < 3; w++) for (int q = 0; q < 2; q++) {       /* w: nobody has any, the sequence has, the keys' sound has (only the sequence plays) */
+            jp_g[G_REVTYPE] = RV_HALL; jp_g[G_REVTIME] = 20; jp_g[G_DLYFB] = 20; jp_g[G_PLAYMODE] = PM_SEQ;
+            patch_load(A); jp_p[P_REVSEND] = !q && w == 1 ? 110 : 0; jp_p[P_DLYSEND] = q && w == 1 ? 110 : 0; jp_p[P_CHMODE] = w == 1 ? CH_II : CH_OFF; jp_p[P_FLMODE] = w == 1 ? FL_PHASER : FL_OFF; TAP(); RUNS(300); HOLD();
+            patch_load(B); jp_p[P_REVSEND] = !q && w == 2 ? 110 : 0; jp_p[P_DLYSEND] = q && w == 2 ? 110 : 0; jp_p[P_CHMODE] = w == 2 ? CH_II : CH_OFF; jp_p[P_FLMODE] = w == 2 ? FL_PHASER : FL_OFF; RUNS(5000);
+            e[w][q] = q ? RING(dl_line, DL_LN) / 16000.0f : RING(rv_line[0], RV_LN); CHECK(fx_two && fl[1].on == (w == 1 ? FL_PHASER : FL_OFF) && fl[0].on == (w == 2 ? FL_PHASER : FL_OFF), "flanger and phaser: each its own (%d, %d)", fl[1].on, fl[0].on);
+            TAP(); RUNS(6000); ends += !fx_two; }
+          for (int q = 0; q < 2; q++) CHECK(e[1][q] > 1e-4f && e[1][q] > 100.0f * e[0][q] && e[1][q] > 100.0f * e[2][q], "%s: the locked sound's, not the keys' (%g; %g, %g)", q ? "echo" : "reverb", e[1][q], e[0][q], e[2][q]);
+          CHECK(ends == 6, "stopped and rung out: as before the lock (%d)", ends); jp_g[G_PLAYMODE] = PM_BOTH; }
+        /* locked, and nothing chosen since: as loud, and no click, when it comes and goes */
+        { float rms[2], top[2]; static int32_t o[2 * JP_MAXN];
+          patch_load(A); jp_p[P_CHMODE] = CH_I; jp_p[P_REVSEND] = 60; jp_p[P_DLYSEND] = 60; TAP(); RUNS(4000);
+          for (int w = 0; w < 2; w++) { double sq = 0; int n = 0; top[w] = 0; int32_t was_ = 0; if (w) { play_hold = PH_WAIT; seq_lock(); play_hold = PH_UP; }
+            for (int b = 0; b < 1400; b++) { memset(o, 0, sizeof o); hb_module.render(o, JP_MAXN); now_ms += 6; for (uint32_t i = 0; i < JP_MAXN; i++) { sq += (double)o[2 * i] * o[2 * i]; n++; float d = jp_absf((float)(o[2 * i] - was_)); if (b && d > top[w]) top[w] = d; was_ = o[2 * i]; } }
+            rms[w] = sqrtf((float)(sq / n)); }
+          CHECK(jp_seqlock && rms[1] / rms[0] > 0.85f && rms[1] / rms[0] < 1.18f && top[1] < 1.3f * top[0], "the same sound locked: as loud (%.0f, %.0f), no step (%.0f, %.0f)", rms[0], rms[1], top[0], top[1]);
+          TAP(); RUNS(3000); }
         /* PLAY held and OCT-, OCT+: the notes move, and nothing else does */
         { uint8_t s1[JP_STEPS], s2[JP_STEPS]; uint8_t oct = octave; int ok = 1;
           #define SHIFT(b) do { DOWN(b); RUNS(60); UP(b); } while (0)
