@@ -44,7 +44,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 1–256, with its own octave.
 - **Two sequencer tracks**: track 1 plays like the keys (through the split), track 2 always plays the LOWER sound. REC records track 1, REC again track 2.
 - **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). MIDI channel 10 plays the drums.
-- **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 33 of URANUS 16's own, and 175 slots of your own on 82–256 (see *The sounds* below). Turn PRESETS fast to jump. Sounds saved with an earlier version stay as they were. Should you go back to an earlier version, your sounds are still there, without what that version doesn't know. Back them up first: a SAVE there can take away for good what came later, in other sounds too.
+- **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 37 of URANUS 16's own, and 171 slots of your own on 86–256 (see *The sounds* below). Turn PRESETS fast to jump. Sounds saved with an earlier version stay as they were. Should you go back to an earlier version, your sounds are still there, without what that version doesn't know. Back them up first: a SAVE there can take away for good what came later, in other sounds too.
 - **Knobs that follow your hand**: one click is one step where a control has steps (waves, ranges, modes). Where it is stepless, slow turns are fine and quick ones cover the whole range in about a turn.
 - **Smooth knobs**: cutoff, resonance, PW, mixer, level and more glide over about 30 ms instead of stepping, from the panel and over MIDI.
 - **Aftertouch**: a hard press gives a gentle vibrato of its own (5.5 Hz, up to 20 cents). Normal playing leaves the pitch alone.
@@ -65,7 +65,8 @@ Every factory sound was programmed for URANUS 16. 1–48 are imitations of the k
 | 69–72 | Arpeggio | ARP PLUCK, ARP BLIP, RANDOM BLIPS, SEQ OCTAVE |
 | 73–76 | Atmosphere | DEEP SPACE, DARK DRONE, OCEAN, MOVIE TITLES |
 | 77–81 | 80s | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD, EYES BASS |
-| 82–256 | USER | your own (start as INIT) |
+| 82–85 | Flanger & phaser | JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS (new in 1.2; in a slot where you already have a sound of your own, yours stays) |
+| 86–256 | USER | your own (start as INIT) |
 
 Updating never overwrites sounds of your own: a new factory sound only goes into a slot that is still empty.
 

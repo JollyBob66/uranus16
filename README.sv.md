@@ -44,7 +44,7 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
 - **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
-- **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 33 av URANUS 16:s egna och 175 egna platser på 82–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa. Ljud som är sparade med en tidigare version är som de var. Går du tillbaka till en tidigare version finns dina ljud kvar, men utan det som den versionen inte känner till. Säkerhetskopiera dem först: om du sparar ett ljud där kan det som kommit senare försvinna för gott, också ur andra ljud.
+- **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 37 av URANUS 16:s egna och 171 egna platser på 86–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa. Ljud som är sparade med en tidigare version är som de var. Går du tillbaka till en tidigare version finns dina ljud kvar, men utan det som den versionen inte känner till. Säkerhetskopiera dem först: om du sparar ett ljud där kan det som kommit senare försvinna för gott, också ur andra ljud.
 - **Rattar som följer handen**: ett klick är ett steg där reglaget har steg (vågformer, lägen). Där det är steglöst ger långsam vridning finlir, och snabb vridning tar hela området på ungefär ett varv.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
 - **Eftertryck**: ett hårt tryck på tangenten ger ett eget mjukt vibrato (5,5 Hz, upp till 20 cent). Vanligt spel påverkar inte tonhöjden.
@@ -65,7 +65,8 @@ Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de 
 | 69–72 | Arpeggio | ARP PLUCK, ARP BLIP, RANDOM BLIPS, SEQ OCTAVE |
 | 73–76 | Atmosfär | DEEP SPACE, DARK DRONE, OCEAN, MOVIE TITLES |
 | 77–81 | 80-tal | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD, EYES BASS |
-| 82–256 | USER | dina egna (börjar som INIT) |
+| 82–85 | Flanger och phaser | JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS (nya i 1.2; har du redan ett eget ljud på platsen ligger ditt kvar) |
+| 86–256 | USER | dina egna (börjar som INIT) |
 
 En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs bara på en plats som fortfarande är tom.
 

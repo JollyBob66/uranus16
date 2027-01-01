@@ -65,7 +65,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - Not in the file: sounds that were never saved, and the settings. The drum patterns, the sequence and the kit are, from 1.2.
 - Known and left: a SAVE or a restore cut off by the power, and the very next one cut off too, can cost one slot what it had new in 1.1 (never its 50 values or its name).
 - Known and left: with two FM-1s connected only the first can be used; when all nine bank places are taken, a new bank takes the place of one whose synth is
-  no longer installed (as SAVE does); on 1.0 to 1.0.2 the list shows slot 81 as 1.0.3 would.
+  no longer installed (as SAVE does); on 1.0 to 1.0.2 the list shows slot 81 as 1.0.3 would, and on all before 1.2 an empty 82 to 85 as 1.2 would.
 - Tests: `tests/editor/backup.py` (and `backup.py lost`) against the simulated device, and against a finished `.fwsc` in fm1-emu:
   `node tests/emulator/backup.mjs FM1-LIVE FILE.fwsc` (about 20 s; run it on every released file when `fm1bank.js` changes).
 - With 1.1 a file can hold four banks. A restore writes the store first, then the halves (`storeFor` in `editor.html`, `jp_merge` in `web/wasm.c`, which is the
@@ -90,6 +90,8 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 - 29 values fit in a record and 11 are used, so **18 are free**. A new one: last in the enum in `jp_params.h`, its default last in `NEW0`, its CC last in `P_CC`, on a page that is
   last in `PAGES` (the settings store the page's number; `make.py` puts it in its place on the web). In a record saved before it came its place holds 0 and not the
   default, so either 0 means "as before" or `store_load` has to know the difference.
+- The factory sounds from 82 on (1.2: JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS) are the first with something new of their own: `FACTORY_X`. An untouched one has no record: `plain_x` gives it its
+  flanger wherever a sound without a record is loaded, and SAVE writes a record as soon as the sound differs from that (the flanger turned off, too). On a 1.1 they sound without it.
 - CC 119: `4` from the editor asks what the synth knows: `6` is 1.1's yes, and 1.2 says `7` too. An older synth says nothing, and the editor then says once that it does not hear the new controls.
 - ENV-3 as the filter's envelope (1.2) is a value of its own, `P_VCFE3` with CC 92, but on the screen and in the editor it is the fourth choice of ENV in VCF MODULATION (`env_knob`, `knob_max`; `VCFE3` in `editor.html`).
   `P_VCFENV` is set to ENV-1 beside it, for older versions, and CC 85 turns it off: so 92 always comes after 85. One SAVE on a 1.1 drops it **from every sound**, since the whole store is written with 1.1's ten values: both READMEs say to back up before going back.
@@ -97,6 +99,7 @@ with every version since 1.0 and needs nothing of the firmware. A `.hbk` is fm1-
 ## What the owner has decided
 - Few but really good sounds in each group, the classics first, numbered straight through. Few *effect* sounds (that is not about chorus, delay or flanger).
 - Of the three EYES sounds only EYES BASS stays (sound 81). EYES HIT and EYES BLIP do not come back.
+- Four sounds that show the flanger and the phaser (82 to 85, 1 January 2027), on empty slots: the owner listens and says which of them stay. They have not yet.
 - From 1.2 it stands on its own: "a polysynth of its own". The Roland Jupiter-8 is named once as the inspiration, in each README and in the hub card (so that a search for it finds this), not in a headline. It stays the same synth, with the same identity: never a second one. The editor has to be easy to find everywhere.
 - 1.1 was released on 31 December 2026, after the owner had tested it on their FM-1: everything went well, and the most CPU they saw was about 50%.
 - **Keep the editor simple: not many people will dig into everything** (31 December 2026). One button for one thing, names that cannot be mixed up, and what is seldom needed under More. They said yes to one tab for volume and keys, no Import (Open file does it),
