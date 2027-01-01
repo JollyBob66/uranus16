@@ -6,6 +6,7 @@
 - **Rhythm**, a new tab in the editor: make drum patterns and a 16-step sequence, hear them in the browser or on the FM-1, and send them to it. **Put back** brings back what the FM-1 had.
 - **Back up FM-1** now takes the drum patterns, the sequence and the DRUM KIT knobs too. Older backups still open.
 - **Lock the sequence's sound**: hold PLAY for a second while the sequence runs, and it keeps its sound while you choose and play another. Hold PLAY again, or stop, and it follows PRESETS as before. PLAY therefore stops a running sequence when you let go of the button, not when you press it.
+- **Move the sequence an octave**: hold PLAY and press OCT− or OCT+.
 - **ENV-3 can move the filter**: the last choice of ENV on the VCF MOD page.
 - **Four new sounds**, 82 to 85: JET STRINGS, RIPPER LEAD, PHASE PIANO and METAL BASS. They only go into slots that are still empty.
 

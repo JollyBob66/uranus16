@@ -14,7 +14,7 @@
  *   SAVE         SAVE, turn PRESETS to the slot, SAVE again (any other button: cancel)
  *   SEQ          SEQUENCER > DRUM MACHINE > DRUM KIT. On the two drum pages the keys are a step sequencer's: the 16 white
  *                keys the steps of the instrument chosen, the black keys choose it (BD SD LT CP RS CB CH OH AC)
- *   PLAY         runs the sequencer and the drums; held while they run: the sequence keeps its sound
+ *   PLAY         runs the sequencer and the drums; held while they run: the sequence keeps its sound; held with OCT-, OCT+: its notes an octave away
  *   OCT- / OCT+  the keys' octave                   HOME       the first page (held: fm1-dock's menu)
  *   GLO          ASSIGN > GLOBAL > KEY MODE > LIGHTS (the screen's brightness, the buttons' glow, the keys' LEDs,
  *                dimming when nothing is touched) */
@@ -358,38 +358,68 @@ static void key_leds(void)                      /* held keys lit; on the sequenc
 }
 
 /* PLAY held while the sequence plays: its sound is locked, and PRESETS and the knobs are the keys' alone, until PLAY is held again or the sequence
- * stops. So a press that may become a hold stops only when it is let go; a start is at once. */
+ * stops. So a press that may become a hold stops only when it is let go; a start is at once. PLAY held and OCT-, OCT+: the sequence's notes an
+ * octave down or up, for good, and the press is then neither a lock nor a stop. */
 #define HOLD_MS 700u
-static uint8_t play_hold, lock_told;            /* 1: PLAY is down and may stop or lock, 2: it has locked; PRESETS has said so */
+enum { PH_UP, PH_WAIT, PH_DONE, PH_LOCKED };    /* PLAY: not down; it may stop or lock; it has done what it does; it has locked or freed */
+static uint8_t play_hold, lock_told;            /* (PRESETS has said that it is locked) */
 static uint32_t play_t0, lock_no;               /* the locked sound's number, 0: one from the editor, in no slot */
+static uint8_t lock_p[NP];                      /* the locked sound (jp_p2 is LOWER's again when it is free) */
+static void lock_set(void)
+{
+    uint32_t j;
+    for (j = 0; j < NP; j++) jp_p2[j] = lock_p[j];
+    lock_told = 0;
+    jp_seqlock = 1;
+}
 static void seq_lock(void)
 {
     uint32_t j;
-    play_hold = 2;
+    play_hold = PH_DONE;
     if (jp_g[G_KEYMODE] != KM_WHOLE) { say("NOT IN SPLIT OR DUAL", 2000); return; }    /* (both layers are taken) */
+    play_hold = PH_LOCKED;
     if (jp_seqlock) { jp_seqlock = 0; say("SEQ FOLLOWS PRESETS", 2000); return; }
-    for (j = 0; j < NP; j++) jp_p2[j] = jp_p[j];    /* as it sounds now, saved or not */
+    for (j = 0; j < NP; j++) lock_p[j] = jp_p[j];   /* as it sounds now, saved or not */
     lock_no = ed_new ? 0u : cur + 1u;
-    lock_told = 0;
-    jp_seqlock = 1;
+    lock_set();
     say("SEQ SOUND LOCKED", 2000);
+}
+static char *put(char *b, const char *s);
+static char *put_note(char *b, uint32_t v);
+static void seq_octave(int32_t up)              /* both tracks, all of it or nothing: so the way back is always there */
+{
+    static char text[32];
+    volatile uint8_t *const T[2] = {jp_seq, jp_seq2};
+    uint32_t t, i, lo = 128, hi = 0;
+    char *e;
+    if (play_hold == PH_LOCKED) { if (jp_seqlock) jp_seqlock = 0; else lock_set(); }   /* PLAY was down long enough to lock: that was not meant */
+    play_hold = PH_DONE;
+    for (t = 0; t < 2u; t++) for (i = 0; i < JP_STEPS; i++) if (T[t][i] < 128u) { if (T[t][i] < lo) lo = T[t][i]; if (T[t][i] > hi) hi = T[t][i]; }
+    if (lo > 127u) { say("SEQ IS EMPTY", 1500); return; }
+    if (up ? hi > 115u : lo < 24u) { say(up ? "SEQ: NO HIGHER" : "SEQ: NO LOWER", 1500); return; }
+    for (t = 0; t < 2u; t++) for (i = 0; i < JP_STEPS; i++) if (T[t][i] < 128u) T[t][i] = (uint8_t)(up ? T[t][i] + 12u : T[t][i] - 12u);
+    e = put_note(put(text, up ? "SEQ UP: " : "SEQ DOWN: "), up ? lo + 12u : lo - 12u);
+    if (hi != lo) put_note(put(e, " TO "), up ? hi + 12u : hi - 12u);
+    say(text, 2000);
+    settings_due = H->ms() + 2000u;
 }
 static void play_down(void)
 {
-    if (jp_seq_play && jp_g[G_PLAYMODE] != PM_DRUMS) { play_hold = 1; play_t0 = H->ms(); }
-    else jp_seq_play = !jp_seq_play;
+    if (jp_seq_play && jp_g[G_PLAYMODE] != PM_DRUMS) { play_hold = PH_WAIT; play_t0 = H->ms(); return; }
+    jp_seq_play = !jp_seq_play;
+    play_hold = PH_DONE;
 }
 static void play_up(void)
 {
-    if (play_hold == 1u) { if (H->ms() - play_t0 >= HOLD_MS) seq_lock(); else jp_seq_play = 0; }
-    play_hold = 0;
+    if (play_hold == PH_WAIT) { if (H->ms() - play_t0 >= HOLD_MS) seq_lock(); else jp_seq_play = 0; }
+    play_hold = PH_UP;
 }
 static void lock_poll(uint32_t now)             /* (draw) */
 {
     uint32_t i, busy = 0;
-    if (!jp_seq_play || jp_g[G_PLAYMODE] == PM_DRUMS) { jp_seqlock = 0; play_hold = 0; }     /* stopped, by whatever it was */
+    if (!jp_seq_play || jp_g[G_PLAYMODE] == PM_DRUMS) { jp_seqlock = 0; if (play_hold) play_hold = PH_DONE; }     /* stopped, by whatever it was */
     if (jp_g[G_KEYMODE] != KM_WHOLE) jp_seqlock = 0;
-    if (play_hold == 1u && now - play_t0 >= HOLD_MS) seq_lock();
+    if (play_hold == PH_WAIT && now - play_t0 >= HOLD_MS) seq_lock();
     if (jp_g[G_KEYMODE] == KM_WHOLE) {          /* the locked sound stays till its last note is gone */
         busy = jp_seqlock;
         for (i = 0; i < JP_NV; i++) if ((jv[i].layer && jv[i].st2) || (jv[i].llayer && jv[i].lgate)) busy = 1;
@@ -459,7 +489,8 @@ static void button(uint32_t id)
     if (jp_seq_rec && id == HB_BTN_EDIT) { rec_write(SEQ_TIE); return; }
     switch (id) {
     case HB_BTN_EDIT: case HB_BTN_SEL: case HB_BTN_ENV: case HB_BTN_LFO: case HB_BTN_FX: case HB_BTN_GLO: case HB_BTN_SEQ: row_next(id); break;
-    case HB_BTN_HOME:                           /* home: the first page (held 1.5 s, the host opens its menu) */
+    case HB_BTN_HOME:                           /* home: the first page (held 1.5 s, the host opens its menu, and keeps PLAY's way up to itself) */
+        play_hold = PH_UP;
         if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); }
         page_go(PG_VCO1);
         if (!msg || H->ms() >= msg_until) say("HOME  (HOLD: MENU)", 1200);
@@ -470,7 +501,7 @@ static void button(uint32_t id)
         say(jp_arp_on ? "ARPEGGIO ON" : "ARPEGGIO OFF", 900);
         break;
     case HB_BTN_PLAY:
-        if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); jp_seq_play = !jp_seq_play; }
+        if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); jp_seq_play = !jp_seq_play; play_hold = PH_DONE; }
         else play_down();
         break;
     case HB_BTN_REC: seq_rec_toggle(); break;
@@ -488,8 +519,8 @@ static void button(uint32_t id)
             settings_due = H->ms() + 500u;
         }
         break;
-    case HB_BTN_OCT_DOWN: if (octave > 0u) octave--; settings_due = H->ms() + 2000u; break;
-    case HB_BTN_OCT_UP: if (octave < 4u) octave++; settings_due = H->ms() + 2000u; break;
+    case HB_BTN_OCT_DOWN: if (play_hold) { seq_octave(0); break; } if (octave > 0u) octave--; settings_due = H->ms() + 2000u; break;
+    case HB_BTN_OCT_UP: if (play_hold) { seq_octave(1); break; } if (octave < 4u) octave++; settings_due = H->ms() + 2000u; break;
     default: break;
     }
 }
@@ -832,6 +863,12 @@ static char *put_u(char *b, uint32_t v)
     *b = 0;
     return b;
 }
+static char *put_note(char *b, uint32_t v)      /* C0 = 12 */
+{
+    static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    b = put(b, NN[v % 12u]);
+    return v >= 12u ? put_u(b, v / 12u - 1u) : b;
+}
 
 static void val_text(const jp_knob_t *k, uint8_t v, char *b)
 {
@@ -845,12 +882,7 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
     case K_INT1: put_u(b, v + 1u); break;
     case K_INT0: put_u(b, v); break;
     case K_PATCH: put_u(b, v + 1u); break;
-    case K_NOTE: {
-        static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-        b = put(b, NN[v % 12u]);
-        if (v >= 12u) put_u(b, v / 12u - 1u);
-        break;
-    }
+    case K_NOTE: put_note(b, v); break;
     case K_VDEPTH: {                            /* what VOICE DEPTH does in this KEY ASSIGN mode */
         uint32_t m = as_base(jp_p[P_ASSIGN]);
         if (m == AS_CHORD) { put(b, N_CHORD[(uint32_t)v * 14u / 128u]); break; }

@@ -1024,6 +1024,24 @@ int main(int argc, char **argv)
             patch_load(B); jp_p[P_ASSIGN] = AS[b]; jp_p[P_VDEPTH] = 100; jp_p[P_R2] = 10; RUNS(400); on(74, 100); RUNS(400); two += GATED(0) > 0; if (!KEYS_ON(74)) lost++; off(74); off(70); RUNS(200); if (GATED(0)) hang++;
             on(74, 100); RUNS(100); HOLD(); RUNS(300); if (!KEYS_ON(74) && AS[b] != AS_SOLO && AS[b] != AS_UNISON) lost++; off(74); RUNS(1000); if (GATED(1)) hang++; TAP(); RUNS(1500); if (GATED(0) || GATED(1)) hang++; }
           CHECK(!hang && !lost && two == 16, "POLY, UNISON, SOLO and CHORD against each other: %d hang, %d lost", hang, lost); }
+        /* PLAY held and OCT-, OCT+: the notes move, and nothing else does */
+        { uint8_t s1[JP_STEPS], s2[JP_STEPS]; uint8_t oct = octave; int ok = 1;
+          #define SHIFT(b) do { DOWN(b); RUNS(60); UP(b); } while (0)
+          #define MOVED(k) ({ int y_ = 1; for (int i_ = 0; i_ < (int)JP_STEPS; i_++) y_ &= jp_seq[i_] == (s1[i_] < 128 ? s1[i_] + 12 * (k) : s1[i_]) && jp_seq2[i_] == (s2[i_] < 128 ? s2[i_] + 12 * (k) : s2[i_]); y_; })
+          for (int i = 0; i < (int)JP_STEPS; i++) { s1[i] = jp_seq[i]; s2[i] = jp_seq2[i]; }
+          patch_load(A); RUNS(50); CHECK(!jp_seq_play, "(stopped)"); DOWN(HB_BTN_PLAY); RUNS(150); SHIFT(HB_BTN_OCT_DOWN); CHECK(MOVED(-1) && octave == oct, "from stopped: both tracks an octave down, rests and ties as they were, the keys too"); printf("      %s\n", msg);
+          UP(HB_BTN_PLAY); RUNS(50); CHECK(jp_seq_play, "PLAY has started it, and it plays on");
+          DOWN(HB_BTN_PLAY); RUNS(200); SHIFT(HB_BTN_OCT_UP); SHIFT(HB_BTN_OCT_UP); CHECK(MOVED(1), "twice up while it plays"); printf("      %s\n", msg); RUNS(1500); UP(HB_BTN_PLAY); CHECK(jp_seq_play && !jp_seqlock, "then PLAY neither locks nor stops");
+          DOWN(HB_BTN_PLAY); RUNS(900); CHECK(jp_seqlock, "(too slow: locked)"); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); RUNS(50); CHECK(!jp_seqlock && MOVED(0), "the lock is taken back");
+          HOLD(); patch_load(B); RUNS(300); DOWN(HB_BTN_PLAY); RUNS(900); CHECK(!jp_seqlock, "(too slow when locked: free)"); RUNS(3000); SHIFT(HB_BTN_OCT_UP); UP(HB_BTN_PLAY); RUNS(50); CHECK(jp_seqlock && jp_p2[P_CUTOFF] == lib[A].p[P_CUTOFF] && jp_p2[P_RES] == lib[A].p[P_RES], "locked again, with its own sound"); CHECK(MOVED(1), "(moved)");
+          for (int i = 0; i < 12; i++) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_UP); UP(HB_BTN_PLAY); } CHECK(!strcmp(msg, "SEQ: NO HIGHER"), "the top: %s", msg);
+          for (int i = 0; i < (int)JP_STEPS; i++) if (jp_seq[i] < 128 && (jp_seq[i] - s1[i]) % 12) ok = 0;
+          int n = 0; while (!MOVED(0) && n++ < 20) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); } CHECK(ok && MOVED(0) && n > 2, "and all the way back (%d): every note is there", n);
+          for (int i = 0; i < 12; i++) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); } CHECK(!strcmp(msg, "SEQ: NO LOWER"), "the bottom: %s", msg); n = 0; while (!MOVED(0) && n++ < 20) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_UP); UP(HB_BTN_PLAY); } CHECK(MOVED(0) && n > 1, "and back (%d)", n);
+          SHIFT(HB_BTN_OCT_UP); CHECK(octave == oct + 1 && MOVED(0), "OCT+ alone: the keys"); SHIFT(HB_BTN_OCT_DOWN); DOWN(HB_BTN_PLAY); DOWN(HB_BTN_HOME); SHIFT(HB_BTN_OCT_UP); CHECK(octave == oct + 1, "PLAY whose way up is lost in the menu: OCT is the keys' again"); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY);
+          /* stored */
+          DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); TAP(); saves = 0; RUNS(9000); for (int i = 0; i < (int)JP_STEPS; i++) { jp_seq[i] = set_last.seq[i]; jp_seq2[i] = set_last.seq2[i]; } CHECK(saves == 1 && MOVED(-1), "stopped: it is stored, once, as it was moved (%d)", saves);
+          for (int i = 0; i < (int)JP_STEPS; i++) { jp_seq[i] = s1[i]; jp_seq2[i] = s2[i]; } }
         for (int i = 0; i < JP_STEPS; i++) jp_seq2[i] = SEQ_REST;
         /* the screen */
         patch_load(77); TAP(); HOLD(); patch_load(203); jp_p[P_ASSIGN] = AS_UNISON; jp_arp_on = 1; RUNS(50); msg = "SEQ SOUND LOCKED"; msg_until = H->ms() + 9999; hb_module.draw(1); snprintf(path, sizeof path, "%s/seqlock_1.ppm", argv[2]); ppm(path);

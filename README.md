@@ -44,6 +44,7 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 1–256, with its own octave.
 - **Two sequencer tracks**: track 1 plays like the keys (through the split), track 2 always plays the LOWER sound. REC records track 1, REC again track 2.
 - **Lock the sequence's sound** (from 1.2): hold PLAY for a second while it runs, and the sequence keeps its sound while you choose and play another. The screen shows its number, such as `SEQ 53`. Hold PLAY again, or stop, and it follows PRESETS as before. While it is locked each sound has eight voices, and chorus, flanger, delay and reverb are those of the sound you play. Not in SPLIT or DUAL.
+- **Move the sequence an octave** (from 1.2): hold PLAY and press OCT− or OCT+. All its notes move and stay there, and the keys keep their own octave. If the sequence is stopped, PLAY starts it.
 - **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). MIDI channel 10 plays the drums.
 - **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 37 of URANUS 16's own, and 171 slots of your own on 86–256 (see *The sounds* below). Turn PRESETS fast to jump. Sounds saved with an earlier version stay as they were. Should you go back to an earlier version, your sounds are still there, without what that version doesn't know. Back them up first: a SAVE there can take away for good what came later, in other sounds too.
 - **Knobs that follow your hand**: one click is one step where a control has steps (waves, ranges, modes). Where it is stepless, slow turns are fine and quick ones cover the whole range in about a turn.
@@ -135,7 +136,7 @@ The screen, from the top:
 | GLO | KEY ASSIGN › GLOBAL (voices, tuning, the sequencer's key mode, stereo width) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER sound, split point, octave) › LIGHTS (screen, buttons, keys, dimming) |
 | ARP | arpeggiator on/off |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. On the drum pages the 16 white keys are steps and the black keys choose the instrument (BD SD LT CP RS CB CH OH AC). |
-| PLAY | starts/stops the drum machine and sequencer; held while the sequence runs, it locks the sequence's sound, or frees it (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
+| PLAY | starts/stops the drum machine and sequencer; held while the sequence runs, it locks the sequence's sound, or frees it; held with OCT− or OCT+, it moves the sequence an octave (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
 | REC | step recording of track 1, REC again track 2, REC again stores: the keys write steps, SEL a rest, EDIT a tie |
 | SAVE | press SAVE, choose a slot with PRESETS, press SAVE again. Any other button cancels. A new sound from the editor starts at the first free slot. |
 | OCT− / OCT+ | octave |
