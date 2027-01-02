@@ -674,6 +674,10 @@ assert len(set(SLOTS)) == len(SLOTS) <= 128 and all(i != x for i, x in enumerate
 LIST_AT = [(1 + sum(len(x) for _, x in LIST[:i]), g) for i, (g, _) in enumerate(LIST)]
 # (old_rules clears two sounds of a test build out of the slots 82 and 83 by these hashes)
 assert not {0x6F2A, 0xB53D} & {old_hash(n, {k: x for k, x in d.items() if k in INIT}) for n, d in MOVING}
+# (and 1.1, which may read the new list after going back, gives way to none of it: the hashes of what it mends, slot by slot)
+FIXED = {57: 0xF7EA, 59: 0x1AAE, 63: 0xA626, 77: 0x0C6C, 80: 0x14DD}
+for _i, _x in enumerate(SLOTS[:LIST_1_1]):
+    assert old_hash(*P[_x]) not in {FIXED.get(_i), old_hash(*BEFORE[_i])} | {h for i, h in BEFORE_UNI if i == _i}, (_i, P[_x][0])
 assert not DELAYS, DELAYS
 assert not TOUCH_OF, TOUCH_OF
 assert len({n for n, _ in P}) == NF
@@ -727,6 +731,17 @@ def main():
             + ", ".join(f"{{{i}, 0x{h:04X}}}" for i, h in BEFORE_UNI) + "};"]
     out += ["", "static const jp_patch_t INIT_PATCH = " + row("INIT", {})[4:-1] + ";", "", "#endif", ""]
     Path(__file__).resolve().parent.parent.joinpath("modules/uranus88/jp_presets.h").write_text("\n".join(out))
+    from phrases import NAMES, packed          # a phrase for each sound of the list, which PLAY plays
+    at, data = [0], []
+    for n, _ in P:
+        data += packed(n) if n in NAMES else []; at.append(len(data))
+    rows = lambda v, k: ["    " + ", ".join(map(str, v[i:i + k])) + "," for i in range(0, len(v), k)]
+    Path(__file__).resolve().parent.parent.joinpath("modules/uranus88/jp_phrases.h").write_text("\n".join([
+        "/* SPDX-License-Identifier: GPL-3.0-only */", "/* URANUS 16: a phrase for each sound of the list (tools/make_presets.py writes this file from tools/phrases.py) */",
+        "#ifndef JP_PHRASES_H", "#define JP_PHRASES_H", '#include "jp_presets.h"', "",
+        "/* FACTORY[i]'s is PHRASE[PHRASE_AT[i]] up to PHRASE_AT[i + 1]; none when they are the same. First bars (1, 2, 4) and velocity, then three bytes a note, in the order",
+        " * of their steps: the step (sixteenths from the start), the length in quarters of a step, and the note, + 128 when it is louder (velocity + 22, 127 at most) */",
+        "static const uint16_t PHRASE_AT[JP_FACTORY + 1u] = {", *rows(at, 24), "};", "static const uint8_t PHRASE[] = {", *rows(data, 36), "};", "", "#endif", ""]))
 
 
 if __name__ == "__main__":

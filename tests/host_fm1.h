@@ -82,7 +82,8 @@ static uint32_t f_rand(void) { return (uint32_t)rand(); }
 static uint8_t ld_buf[240]; static int32_t ld_len = -1;   /* a stored settings record, for the migration test */
 static int f_load(void *p, uint32_t n) { if ((int32_t)n != ld_len || n > sizeof ld_buf) return -1; memcpy(p, ld_buf, n); return 0; }
 static int saves;                               /* how many settings writes */
-static void f_save(const void *p, uint32_t n) { (void)p; saves++; fprintf(stderr, "settings saved (%u B)\n", n); }
+static int sv_keep;                             /* 1: what is saved is what is loaded at the next start */
+static void f_save(const void *p, uint32_t n) { if (sv_keep && n <= sizeof ld_buf) { memcpy(ld_buf, p, n); ld_len = (int32_t)n; } saves++; fprintf(stderr, "settings saved (%u B)\n", n); }
 static uint32_t out_st, out_d1, out_d2, out_n;  /* the last message the module sent */
 static uint8_t out_log[4096][2]; static uint32_t out_ln;     /* the CCs, all of them */
 static void f_midi_send(uint32_t a, uint32_t b, uint32_t c) { out_st = a; out_d1 = b; out_d2 = c; out_n++; if (out_ln < 4096u) { out_log[out_ln][0] = (uint8_t)b; out_log[out_ln++][1] = (uint8_t)c; } }

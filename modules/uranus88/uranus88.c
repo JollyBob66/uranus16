@@ -1267,6 +1267,7 @@ static void old_slot(uint32_t i, const uint8_t *v, int32_t rev, const uint8_t *n
     if (i < OLD_FACTORY && h == OLD_HASH[i] && (rev < 0 || rev == OLD_REV[i])) return;
     if (i < JP_LIST_1_1) for (to = JP_FACTORY; to < JP_PATCHES && !slot_free(to); to++) { }
     if (to >= JP_PATCHES) for (to = JP_FACTORY - 1u; to >= JP_LIST_1_1 && !slot_free(to) && !patch_eq(&lib[to], &FACTORY[to]); to--) { }
+    if (to != i && to < JP_LIST_1_1) return;
     for (k = 0; k < NP_PREV; k++) lib[to].p[k] = v[k];
     for (k = 0; k < NX; k++) libx[to][k] = NEW0[k];
     lib[to].p[P_REVSEND] = (uint8_t)(rev < 0 ? 0 : rev);
@@ -1495,10 +1496,12 @@ static void settings_old(const uint8_t *r, uint32_t ng, uint32_t renumbered)
     if (renumbered) { cur = 0; jp_g[G_LOWER] = JP_LOWER0; }   /* the sounds have other numbers now */
 }
 
+static uint8_t set_moved;                       /* settings_load gave the sounds other numbers: that has to be stored, or the next start would not know */
 static void settings_load(void)
 {
     static union { jp_settings_t s; uint8_t b[240]; } u;
     uint32_t i, is = 0;
+    set_moved = 0;
     if (H->load(&u.s, sizeof u.s) == 0) {
         if (u.s.magic == SET_MAGIC) {
             for (i = 0; i < NG; i++) jp_g[i] = u.s.g[i];
@@ -1514,7 +1517,7 @@ static void settings_load(void)
         else if (u.s.magic == SET_MAGIC_PREV) settings_old(u.b, NG_PREV, 1);
     }
     if (list_new && (!is || (!lib_have && is < 2u))) {     /* the numbers are the old list's: the same sounds where they are now, or the first */
-        if (is) cur = (uint8_t)list_slot(cur, 0);
+        if (is) { cur = (uint8_t)list_slot(cur, 0); set_moved = 1; }
         jp_g[G_LOWER] = (uint8_t)list_slot(jp_g[G_LOWER], JP_LOWER1);
     }
     if (octave > 4u) octave = 2;
@@ -1533,6 +1536,7 @@ static int init(const hb_host_t *h)
     settings_due = 0;
     settings_build(&set_last);                  /* what is stored now (or the defaults): no write until it changes */
     touched = H->ms();
+    if (set_moved) { set_last.magic = 0; settings_due = touched + 2000u; }
 #ifdef JP_SPLASH
     splash_at = splash_touched = touched; splash_on = 1;
 #endif

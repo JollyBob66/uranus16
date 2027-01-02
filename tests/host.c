@@ -474,7 +474,10 @@ int main(int argc, char **argv)
           NONE(); settings_build(&o); CHECK(o.g[G_KIT] & KIT_12, "what 1.2 stores says so"); o.g[G_KIT] = 1; o.cur = (uint8_t)k; o.g[G_LOWER] = JP_LOWER0; memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o; REAL();
           CHECK(ISNEW(-1) && cur == to && jp_g[G_LOWER] == list_slot(JP_LOWER0, JP_LOWER1) && jp_g[G_KIT] == 1, "1.1 with settings and no sound saved: the same sounds where they are now, or the first and a bass");
           patch_load(17); jp_g[G_LOWER] = 12; settings_build(&o); memcpy(ld_buf, &o, sizeof o); REAL(); CHECK(cur == 17 && jp_g[G_LOWER] == 12 && !(jp_g[G_KIT] & KIT_12), "1.2's own: as they are");
-          jp_p[P_CUTOFF] ^= 1; PUT(17); o.g[G_KIT] = 0; memcpy(ld_buf, &o, sizeof o); REAL(); CHECK(list_new && cur == 17 && jp_g[G_LOWER] == 12, "and with the new list saved, also when a 1.1 has been there in between"); ld_len = -1; }
+          jp_p[P_CUTOFF] ^= 1; PUT(17); o.g[G_KIT] = 0; memcpy(ld_buf, &o, sizeof o); REAL(); CHECK(list_new && cur == 17 && jp_g[G_LOWER] == 12, "and with the new list saved, also when a 1.1 has been there in between");
+          NONE(); settings_build(&o); o.g[G_KIT] = 1; o.cur = (uint8_t)k; o.g[G_LOWER] = JP_LOWER0; memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o; sv_keep = 1; REAL(); k = cur;
+          for (int i = 0; i < 300; i++) { run_ms(18); hb_module.draw(0); }
+          jp_p[P_CUTOFF] ^= 1; PUT(cur); REAL(); sv_keep = 0; CHECK(list_new && lib_have && cur == k && jp_g[G_LOWER] == list_slot(JP_LOWER0, JP_LOWER1), "the new numbers are stored: a SAVE and a start later they are the same"); ld_len = -1; }
         printf("%s\n", fails ? "LIST TESTS FAILED" : "all list tests ok");
         return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "pw")) {        /* PULSE WIDTH: VCO-2's own */
@@ -1246,7 +1249,8 @@ int main(int argc, char **argv)
     } else if (!strcmp(argv[1], "editor")) {    /* the web editor: the sound's name in, SAVE's slot, the chosen sound out */
         int fails = 0;
         #define EDCC(v) hb_module.midi(0xB0, 119, (uint32_t)(v))
-        #define EDNAME(s, end) do { EDCC(0); for (const char *c_ = (s); *c_; c_++) EDCC(*c_); EDCC(end); } while (0)
+        uint32_t lim_ = 16;                     /* (a name of 12 letters in the list has no 0 after it) */
+        #define EDNAME(s, end) do { EDCC(0); const char *s_ = (s); for (uint32_t n_ = 0; n_ < lim_ && s_[n_]; n_++) EDCC(s_[n_]); EDCC(end); } while (0)
         #define EDVALS(P) do { for (uint32_t i_ = 0; i_ < NS; i_++)   /* (as an editor page from before 1.1: 50 values) */ \
             hb_module.midi(0xB0, P_CC[i_], (uint32_t)(P)[i_] * 127u / knob_of(i_)->max); } while (0)
         uint8_t v[NP];
@@ -1254,11 +1258,11 @@ int main(int argc, char **argv)
         for (int i = 0; i < 100; i++) { run_ms(18); hb_module.draw(0); }
         CHECK(out_ln == 0, "no editor there: nothing is sent (%u)", out_ln);
         for (uint32_t i = 0; i < JP_LIST_1_1; i += 7) {
-            patch_load(2); EDVALS(FACTORY[i].p); EDNAME(FACTORY[i].name, 1);
+            patch_load(2); EDVALS(FACTORY[i].p); lim_ = 12; EDNAME(FACTORY[i].name, 1); lim_ = 16;
             if (cur != i || edited || ed_named || memcmp((const void *)jp_p, FACTORY[i].p, NS) || memcmp((const void *)&jp_p[NS], NEW0, NX)) CHECK(0, "factory %u from the editor -> slot %u", i, cur);
         }
         for (uint32_t i = JP_LIST_1_1; i < JP_FACTORY; i++) {
-            patch_load(2); for (uint32_t i_ = 0; i_ < NP; i_++) hb_module.midi(0xB0, P_CC[i_], ((uint32_t)slot_val(i, i_) * 127u + knob_of(i_)->max - 1u) / knob_of(i_)->max); EDNAME(FACTORY[i].name, 1);
+            patch_load(2); for (uint32_t i_ = 0; i_ < NP; i_++) hb_module.midi(0xB0, P_CC[i_], ((uint32_t)slot_val(i, i_) * 127u + knob_of(i_)->max - 1u) / knob_of(i_)->max); lim_ = 12; EDNAME(FACTORY[i].name, 1); lim_ = 16;
             int same = 1; for (uint32_t i_ = 0; i_ < NP; i_++) if (jp_p[i_] != slot_val(i, i_)) same = 0;
             if (cur != i || edited || ed_named || !same) CHECK(0, "factory %u, with its flanger, from the editor -> slot %u (%d)", i, cur, same);
         }

@@ -6,13 +6,15 @@ from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 b64 = lambda p: base64.b64encode((R / p).read_bytes()).decode()
 S = (R / "modules/uranus88/jp_presets.h").read_text()
-NF = re.search(r"JP_FACTORY (\d+)u", S)[1]
-groups = re.search(r"/\* (1 CLASSICS.*?) \*/", S)[1]
-groups = [[int(a), {"CLASSICS": "Classics", "80S": "80s", "KEYS & BELLS": "Keys & bells"}.get(n, n.capitalize())]
-          for a, n in (g.split(" ", 1) for g in groups.split(", "))]
+# the two lists of factory sounds: what a browser without saved sounds has, and one that had some before 1.2 (LIST in uranus88.c): headings, how many, names
+sounds = [m[1] for m in re.finditer(r'\}, "([^"]+)"\},', S)][:int(re.search(r"JP_FACTORY (\d+)u", S)[1])]
+LIST = [int(x) for x in re.findall(r"\d+", re.search(r"LIST\[JP_LIST\] = \{(.*?)\};", S, re.S)[1])]
+def groups(which): return [[int(a), {"80S": "80s", "KEYS & BELLS": "Keys & bells", "NEW IN 1.2": "New in 1.2"}.get(n, n.capitalize())]
+                           for a, n in (g.split(" ", 1) for g in re.search(which + r" list: (.*?) \*/", S)[1].split(", "))]
+LISTS = [{"groups": groups("new"), "names": [sounds[i] for i in LIST]}, {"groups": groups("old"), "names": sounds}]
 C = (R / "modules/uranus88/uranus88.c").read_text(); H = (R / "modules/uranus88/jp_params.h").read_text()
 FONTS = {"__MICHROMA__": b64("web/fonts/michroma-latin-400-normal.woff2"), "__BARLOW400__": b64("web/fonts/barlow-condensed-latin-400-normal.woff2"),
-         "__BARLOW600__": b64("web/fonts/barlow-condensed-latin-600-normal.woff2"), "__WASM__": b64("build/uranus88.wasm"), "__GROUPS__": json.dumps(groups), "__NF__": NF}
+         "__BARLOW600__": b64("web/fonts/barlow-condensed-latin-600-normal.woff2"), "__WASM__": b64("build/uranus88.wasm"), "__LISTS__": json.dumps(LISTS)}
 
 
 def page(src, dst, more):

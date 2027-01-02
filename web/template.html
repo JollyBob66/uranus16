@@ -46,6 +46,7 @@ h1 { font: 400 clamp(21px, 4.2vw, 33px)/1.1 var(--display); letter-spacing: .16e
 .pads button::before { content: ""; height: 26px; border-radius: 3px; background: var(--c); box-shadow: 0 3px 0 rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.3); }
 .pads button:active::before { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.6); }
 .pads button[aria-pressed=true] { color: var(--ink); }
+.pads button:disabled { opacity: .35; cursor: default; }
 .pads button[aria-pressed=true]::before { box-shadow: 0 0 0 2px var(--deck), 0 0 0 4px var(--ink); }
 @media (min-width: 821px) { .pads button:nth-child(4n+1):not(:first-child) { margin-left: 4px; } }
 
@@ -189,10 +190,12 @@ registerProcessor("uranus", Uranus);
   const $ = id => document.getElementById(id);
   const bytes = Uint8Array.from(atob("__WASM__"), c => c.charCodeAt(0));
   const DOWN = 0x01000000, UP = 0x02000000, ENC = 0x03000000, KDOWN = 0x04000000, KUP = 0x05000000;
-  /* the sixteen: number in the list, a short label */
-  const PADS = [[49, "Arena"], [21, "Low brass"], [52, "Stab"], [77, "Hero"], [12, "Mellow EP"], [9, "Clav"], [25, "Organ"], [65, "Glass bells"],
-                [54, "Strings"], [53, "Poly sweep"], [31, "Choir"], [73, "Deep space"], [58, "Square"], [57, "Unison"], [69, "Arp pluck"], [78, "Italo bass"]];
-  const GROUPS = __GROUPS__, NF = __NF__;
+  /* the sixteen: the sound, a short label. One that the list in this browser does not have is greyed out */
+  const PADS = [["FINAL FLIGHT", "Arena brass"], ["BLADE CITY", "Low brass"], ["JUMP START", "Big chords"], ["HAMBURG NITE", "Stab"], ["POWER BALLAD", "Mellow EP"], ["TOKYO GLASS", "Glass bells"], ["BERLIN METAL", "Metal"], ["ENOUGH PLUCK", "Pluck"],
+                ["WIEN STRINGS", "Strings"], ["CAR STRINGS", "High strings"], ["MERSEY CHOIR", "Choir"], ["URANUS RISE", "Sweep"], ["MONTREAL 83", "Lead"], ["LYON LASER", "Laser lead"], ["MIAMI NIGHTS", "Arp pluck"], ["MUNICH DISCO", "Disco bass"]];
+  /* which of the two lists of factory sounds these slots have: as list_is_new in uranus88.c */
+  const LISTS = __LISTS__; let GROUPS = LISTS[0].groups, NF = LISTS[0].names.length;
+  const whichList = () => { const n = LISTS.map(l => l.names.filter((s, i) => i < (l === LISTS[1] ? 85 : 128) && names[i] === s).length), l = LISTS[n[0] > n[1] ? 0 : 1]; GROUPS = l.groups; NF = l.names.length; };
   const COL = ["--red", "--yellow", "--green", "--blue"];
 
   let x = null, ctx = null, node = null, script = null, cur = -1, picked = -1, starting = null;
@@ -222,17 +225,17 @@ registerProcessor("uranus", Uranus);
   }
   let names = [];
   function list() {
-    const s = $("sound"); s.textContent = "";
+    const s = $("sound"); s.textContent = ""; whichList();
     const add = (label, from, to) => { const o = document.createElement("optgroup"); o.label = label;
       for (let i = from; i < to; i++) if (i < NF || !/^USER \d+$/.test(names[i])) { const e = document.createElement("option"); e.value = i; e.textContent = (i + 1) + "  " + names[i]; o.append(e); }
       if (o.children.length) s.append(o); };
     GROUPS.forEach(([at, n], i) => add(n, at - 1, i + 1 < GROUPS.length ? GROUPS[i + 1][0] - 1 : NF));
-    add("Your own", NF, 256); show(cur, true);
+    add("Your own", NF, 256); [...$("pads").children].forEach((b, i) => { b.disabled = !names.includes(PADS[i][0]); }); show(cur, true);
   }
   function show(c, force) {
     if (c === cur && !force) return;
     cur = c; $("sound").value = String(c);
-    [...$("pads").children].forEach((b, i) => b.setAttribute("aria-pressed", String(PADS[i][0] - 1 === c)));
+    [...$("pads").children].forEach((b, i) => b.setAttribute("aria-pressed", String(names[c] === PADS[i][0])));
   }
   const demoShown = d => document.querySelectorAll(".demo").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.d === d)));
   function got(m) {
@@ -284,7 +287,7 @@ registerProcessor("uranus", Uranus);
 
   PADS.forEach(([n, label], i) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.style.setProperty("--c", `var(${COL[i >> 2]})`);
-    b.addEventListener("click", async () => { await start(); call("jp_sound", n - 1); }); $("pads").append(b);
+    b.addEventListener("click", async () => { await start(); const i = names.indexOf(n); if (i >= 0) call("jp_sound", i); }); $("pads").append(b);
   });
   $("sound").addEventListener("change", e => { call("jp_sound", +e.target.value); e.target.blur(); });
   document.querySelectorAll(".demo").forEach(b => b.addEventListener("click", async () => { const on = b.getAttribute("aria-pressed") === "true"; await start(); call("jp_demo", on ? 0 : +b.dataset.d); }));

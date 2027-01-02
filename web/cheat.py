@@ -40,14 +40,13 @@ for btn, l in WAY:
     for i, p in enumerate(l):
         c, ks = P[p]
         rows += f'<tr class="{c}{" first" if not i else ""}">' + (f'<th class="btn" rowspan="{len(l)}"><kbd>{btn}</kbd></th>' if not i else "") + f"<th>{e(p.replace('  ', ' '))}</th>" + "".join(cell(k) for k in ks) + "</tr>"
-snd = [m[1] for m in re.finditer(r'\}, "([^"]+)"\},', S)]
-NF = int(re.search(r"JP_FACTORY (\d+)u", S)[1]); snd = snd[:NF]
-grp = [(int(a), {"CLASSICS": "Classics", "80S": "80s", "KEYS & BELLS": "Keys & bells"}.get(n, n.capitalize())) for a, n in (g.split(" ", 1) for g in re.search(r"/\* (1 CLASSICS.*?) \*/", S)[1].split(", "))]
+fac = [m[1] for m in re.finditer(r'\}, "([^"]+)"\},', S)]
+snd = [fac[int(i)] for i in re.findall(r"\d+", re.search(r"LIST\[JP_LIST\] = \{(.*?)\};", S, re.S)[1])]; NF = len(snd)     # the list of an FM-1 without saved sounds
+grp = [(int(a), {"80S": "80s"}.get(n, n.capitalize())) for a, n in (g.split(" ", 1) for g in re.search(r"new list: (.*?) \*/", S)[1].split(", "))]
 sounds = ""
 for i, (a, n) in enumerate(grp):
     z = grp[i + 1][0] if i + 1 < len(grp) else NF + 1
     sounds += f'<div class="g{" big" if z - a > 10 else ""}"><h3>{e(n)}</h3><ol start="{a}">' + "".join(f'<li value="{j}">{e(snd[j - 1])}</li>' for j in range(a, z)) + "</ol></div>"
-assert len(snd) == NF
 DR = names["N_DRI"]; FULL = dict(BD="bass drum", SD="snare", LT="low tom", CP="clap", RS="rim shot", CB="cowbell", CH="closed hat", OH="open hat", AC="accent")
 W = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}; BK = [int(x) for x in re.search(r"BLACK_KEY\[DR_ROWS\] = \{([^}]*)\}", C)[1].split(",")]
 kb, w = "", 0

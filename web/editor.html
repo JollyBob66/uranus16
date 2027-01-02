@@ -250,11 +250,14 @@ __RHYTHM__
   const $ = id => document.getElementById(id);
   const bytes = Uint8Array.from(atob("__WASM__"), c => c.charCodeAt(0));
   /* read out of the firmware's source by web/make.py: the pages with a sound's controls, the CCs, the list's groups */
-  const SECS = __SECS__, PAR = __PAR__, GROUPS = __GROUPS__, NF = __NF__, CHORD = __CHORD__;
+  const SECS = __SECS__, PAR = __PAR__, CHORD = __CHORD__;
   const NP = PAR.length, IX = Object.fromEntries(PAR.map((p, i) => [p.id, i]));
   const say = t => { $("st").textContent = t; };
 
   let x = null, ctx = null, node = null, script = null, starting = null, names = [];
+  /* which of the two lists of factory sounds these slots have: as list_is_new in uranus88.c */
+  const LISTS = __LISTS__; let GROUPS = LISTS[0].groups, NF = LISTS[0].names.length;
+  const whichList = () => { const n = LISTS.map(l => l.names.filter((s, i) => i < (l === LISTS[1] ? 85 : 128) && names[i] === s).length), l = LISTS[n[0] > n[1] ? 0 : 1]; GROUPS = l.groups; NF = l.names.length; };
   let S = { v: new Array(NP).fill(0), o: new Array(NP).fill(0), name: "", slot: 0, lib: null, r: Rhythm.first, g: { kind: "Bass", key: 0, scale: "Minor", notes: 55, leaps: 35, odd: 25, seed: 1, made: false } };    /* the values, the sound as it was loaded; the rhythm, and how its sequence is made */
   let rp = 0, playing = 0, rsent = null, view = null;                        /* the pattern that is shown; 1 the drums play, 2 the sequence */
   let had = {};                                     /* what the FM-1 had where something was sent (a pattern 0..7, 8 the sequence): [its bytes, what was sent] */
@@ -839,7 +842,7 @@ __RHYTHM__
     x = r.instance.exports;
     [1, 2, 3, 4].forEach(w => { try { const v = localStorage.getItem("uranus16." + w); if (v) { const u = Uint8Array.from(atob(v), c => c.charCodeAt(0)); new Uint8Array(x.memory.buffer, x.jp_store(w), u.length).set(u); x.jp_store_set_n(w, u.length); } } catch (e) { /* nothing kept */ } });
     x.jp_init(); blankOf = [...new Uint8Array(x.memory.buffer, x.jp_blank(), NP)];
-    for (let i = 0; i < 256; i++) names.push(nameOf(x, i));
+    for (let i = 0; i < 256; i++) names.push(nameOf(x, i)); whichList();
     list(); load(48);
     try { const k = JSON.parse(localStorage.getItem("uranus16.edit")), r = k && k.r && Rhythm.unpack(Rhythm.pack(k.r)); if (r) { S.r = r; const g = { ...S.g, ...k.g }; if (Rhythm.KINDS.includes(g.kind) && Rhythm.SCALES[g.scale] && Rhythm.KEYS[g.key]) S.g = g; } } catch (e) { /* none, or not one */ }
     rhythm(); if (!fromLink()) try { const k = JSON.parse(localStorage.getItem("uranus16.edit")); if (k) { delete k.r; delete k.g; } const full = a => Array.isArray(a) && a.length <= NP && a.length >= 50 ? blankOf.map((b, i) => a[i] ?? b) : null; if (k && full(k.v) && full(k.o)) { whole({ ...k, v: full(k.v), o: full(k.o) }); say("Your last sound is back. Press a key to start."); } } catch (e) { /* none */ }
