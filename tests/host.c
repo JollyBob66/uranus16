@@ -187,7 +187,7 @@ int main(int argc, char **argv)
         hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_OCT_DOWN, 0);
         IDLE(10000);
         CHECK(saves == 0, "sequencer running 10 s after OCT-: no write (%d)", saves);
-        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_PLAY, 0);
+        hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_PLAY, 0); hb_module.ui(HB_EV_BTN_UP | HB_BTN_PLAY, 0);
         IDLE(8000);
         CHECK(saves == 1, "stopped: one write (%d)", saves);
         saves = 0;
@@ -242,6 +242,40 @@ int main(int argc, char **argv)
         ALL(now); CHECK_Q(!memcmp(now, was, N));
         if (bad) return 1;
         fprintf(stderr, "rhythm ok\n");
+    } else if (!strcmp(argv[1], "kit")) {       /* DRUM KIT > KIT: SOFT, as it always was, and HARD */
+        static const int NOTE[8] = {36, 38, 41, 39, 37, 56, 42, 46};
+        static int32_t o[512]; static uint8_t m[8];
+        int fails = 0; uint32_t h[2][8];
+        float pk[2][8];                          /* how much there is of it in the first 60 ms */
+        #define KK (&PAGES[PG_KIT].k[0])
+        #define PAUSE() do { for (int q = 0; q < 1000; q++) { block(); hb_module.draw(0); } } while (0)
+        for (int old = 0; old < 2; old++) { jp_g[G_KIT] = (uint8_t)old; CHECK(valget(KK) == 0, "what an older version stored (%d) is SOFT", old); }
+        for (int k = 0; k < 2; k++) for (int d = 0; d < 8; d++) {
+            valset(KK, k); dr_nz = 1; h[k][d] = 5381; pk[k][d] = 0;
+            hb_module.midi(0x99, NOTE[d], 127);
+            for (int b = 0; b < 700; b++) { memset(o, 0, sizeof o); hb_module.render(o, 256);
+                for (int i = 0; i < 512; i++) { float v = jp_absf((float)o[i]); h[k][d] = h[k][d] * 33u ^ (uint32_t)o[i]; if (b < 10) pk[k][d] += v * v; } }
+            CHECK(!dr[d].on, "drum %d of kit %d comes to its end", d, k);
+        }
+        for (int d = 0; d < 8; d++) { CHECK(h[0][d] != h[1][d], "drum %d is another in HARD", d); { float l = sqrtf(pk[1][d] / pk[0][d]); CHECK(l > 0.6f && l < 2.5f, "and about as loud (%.2f times)", l); } }
+        /* HARD's rim shot is overdriven at first only, and ends as a tone: a square to the end buzzes (the owner heard it) */
+        { float step = 0, top = 0, was_ = 0; valset(KK, 1); dr_trigger(DR_RS, 1.0f, 0); drums_render(512); drums_render(352); was_ = dbufL[351];
+          for (int b = 0; b < 4; b++) { drums_render(128); for (int i = 0; i < 128; i++) { float v = dbufL[i], st = jp_absf(v - was_); if (jp_absf(v) > top) top = jp_absf(v); if (st > step) step = st; was_ = v; } }
+          CHECK(step < 0.08f * top, "RS, 20 to 30 ms in: smooth (%.3f)", step / top); }
+        /* every knob at its ends, all at once: nothing runs away */
+        for (int e = 0; e < 8; e++) { float top = 0; for (int i = 0; i < 24; i++) jp_dk[i / 8][i % 8] = e >> i / 8 & 1 ? 127 : 0;
+            for (int d = 0; d < 8; d++) hb_module.midi(0x99, NOTE[d], 127);
+            for (int b = 0; b < 300; b++) { block(); for (uint32_t i = 0; i < JP_MAXN; i++) { float v = jp_absf(dbufL[i]); if (!(v < 1e9f)) v = 1e9f; if (v > top) top = v; } }
+            CHECK(top < 8.0f, "TUNE, DECAY, LEVEL at their ends (%d): %.2f", e, top); }
+        drums_defaults();
+        /* turned on the page, stored in the pause, there after a start; sent to the computer and back */
+        valset(KK, 0); PAUSE(); saves = 0; page = PG_KIT; hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, 1); CHECK(valget(KK) == 1, "KNOB 1: HARD"); PAUSE(); CHECK(saves == 1, "stored once (%d)", saves);
+        memcpy(ld_buf, &set_last, sizeof set_last); ld_len = (int32_t)sizeof set_last; hb_module.init(&HOST); NOSPLASH(); ld_len = -1; CHECK(valget(KK) == 1, "HARD after a start");
+        m[0] = 'r'; m[1] = 177; CHECK(hb_module.data(m, 2) == 256 + 128 + jp_dk[0][0], "the computer is told");
+        m[0] = 'w'; m[2] = 20; CHECK(!hb_module.data(m, 3) && valget(KK) == 0 && jp_dk[0][0] == 20, "SOFT and its TUNE from the computer");
+        m[2] = 128 + 30; CHECK(!hb_module.data(m, 3) && valget(KK) == 1 && jp_dk[0][0] == 30, "HARD and its TUNE");
+        printf("%s\n", fails ? "KIT TESTS FAILED" : "all kit tests ok");
+        return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "store")) {     /* 1.1's storage: what is new beside the banks that every version since 1.0 reads */
         int fails = 0;
         static uint8_t snap[4][HB_BANK_MAX]; static int32_t snap_len[4];
@@ -490,22 +524,22 @@ int main(int argc, char **argv)
         enum { BN = 256 };
         static float a[2][BN], in[BN]; uint32_t rs = 1; float ph = 0;
         #define FLSET(m_, r_, d_, f_) do { jp_p[P_FLMODE] = (m_); jp_p[P_FLRATE] = (r_); jp_p[P_FLDEPTH] = (d_); jp_p[P_FLFB] = (f_); } while (0)
-        #define FLOFF() do { FLSET(0, 44, 90, 96); for (int b_ = 0; b_ < 20; b_++) { memset(a, 0, sizeof a); flanger(a[0], a[1], BN); } } while (0)
+        #define FLOFF() do { FLSET(0, 44, 90, 96); for (int b_ = 0; b_ < 20; b_++) { memset(a, 0, sizeof a); flanger(0, a[0], a[1], BN); } } while (0)
         #define NOISE() do { for (int k_ = 0; k_ < BN; k_++) { rs = rs * 1664525u + 1013904223u; in[k_] = (float)(int32_t)rs / 2147483648.0f * 0.5f; } } while (0)
         #define SINE(f_) do { for (int k_ = 0; k_ < BN; k_++) { in[k_] = 0.5f * sinf(6.2831853f * ph); ph += (float)(f_) / 44100.0f; if (ph >= 1) ph -= 1; } } while (0)
-        #define RUN() do { memcpy(a[0], in, sizeof in); memcpy(a[1], in, sizeof in); flanger(a[0], a[1], BN); } while (0)
+        #define RUN() do { memcpy(a[0], in, sizeof in); memcpy(a[1], in, sizeof in); flanger(0, a[0], a[1], BN); } while (0)
         /* OFF, before and after: what goes in comes out */
         NOISE(); RUN(); CHECK(!memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "OFF: bit for bit");
         for (m = 1; m < 3; m++) {
             const char *N = N_FL[m]; float g[2];
             FLSET(m, 60, 100, 110); for (i = 0; i < 100; i++) { NOISE(); RUN(); } CHECK(memcmp(a[0], in, sizeof in) && memcmp(a[0], a[1], sizeof in), "%s: heard, and in stereo from one side's sound", N);
-            FLSET(0, 60, 100, 110); for (i = 0; i < 6; i++) { NOISE(); RUN(); } CHECK(!fl_on && !memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "%s: turned off, bit for bit again", N);
+            FLSET(0, 60, 100, 110); for (i = 0; i < 6; i++) { NOISE(); RUN(); } CHECK(!fl[0].on && !memcmp(a[0], in, sizeof in) && !memcmp(a[1], in, sizeof in), "%s: turned off, bit for bit again", N);
             /* standing still, without feedback: a notch where it should be, and none beside it */
             for (i = 0; i < 2; i++) { double e = 0, e0 = 0; float f = m == 1 ? 0.5f * 44100.0f / (0.00035f * 44100.0f * powf(2, 2.16f)) : 700.0f; FLOFF(); FLSET(m, 0, 0, 64); f *= i ? 2.0f : 1.0f; if (m == 2 && i) f = 700.0f * 1.73f;
                 for (int b = 0; b < 200; b++) { SINE(f); RUN(); if (b > 60) for (int k = 0; k < BN; k++) { e += a[0][k] * a[0][k]; e0 += in[k] * in[k]; } } g[i] = (float)(10 * log10(e / e0)); }
             CHECK(g[0] < -25.0f && g[1] > 1.0f && g[1] < 3.5f, "%s: %.0f dB in the notch, %+.1f dB beside it", N, g[0], g[1]);
             /* the sweep keeps the time RATE says */
-            for (i = 0; i < 2; i++) { float lo = 1e9f, hi = -1e9f, was = 0; int up = 0, n = 0; FLOFF(); FLSET(m, i ? 127 : 64, 127, 64); for (int b = 0; b < 172 * 12; b++) { NOISE(); RUN(); if (fl_c[0] < lo) lo = fl_c[0]; if (fl_c[0] > hi) hi = fl_c[0]; if (b && (fl_c[0] > was) != up) { up = !up; n++; } was = fl_c[0]; }
+            for (i = 0; i < 2; i++) { float lo = 1e9f, hi = -1e9f, was = 0; int up = 0, n = 0; FLOFF(); FLSET(m, i ? 127 : 64, 127, 64); for (int b = 0; b < 172 * 12; b++) { NOISE(); RUN(); if (fl[0].c[0] < lo) lo = fl[0].c[0]; if (fl[0].c[0] > hi) hi = fl[0].c[0]; if (b && (fl[0].c[0] > was) != up) { up = !up; n++; } was = fl[0].c[0]; }
                 float hz = (float)n / 2 / 12, want = 0.03f * powf(2, (i ? 127 : 64) * 8.06f / 127); CHECK(fabsf(hz - want) < 0.13f + want * 0.03f && (m == 1 ? lo > 14 && lo < 18 && hi > 270 && hi < 312 : lo > -0.98f && lo < -0.95f && hi > -0.70f && hi < -0.60f), "%s: RATE %d is %.2f Hz (%.2f), from %.2f to %.2f", N, i ? 127 : 64, hz, want, lo, hi); }
             /* every corner: no howl, no DC, about as loud as without, and quiet soon after */
             { float worst = 0, dc = 0, lo = 9, hi = 0, tail = 0; int tiny = 0;
@@ -513,7 +547,7 @@ int main(int argc, char **argv)
                   for (int b = 0; b < 350; b++) { NOISE(); RUN(); for (int k = 0; k < BN; k++) for (int q = 0; q < 2; q++) { float v = a[q][k]; if (fabsf(v) > worst) worst = fabsf(v); e += v * v; e0 += in[k] * in[k]; s += v; n++; } }
                   dc = fmaxf(dc, (float)fabs(s / n)); lo = fminf(lo, (float)sqrt(e / e0)); hi = fmaxf(hi, (float)sqrt(e / e0));
                   memset(in, 0, sizeof in); for (int b = 0; b < 1000; b++) { RUN(); if (b == 170) for (int k = 0; k < BN; k++) if (fabsf(a[0][k]) > tail) tail = fabsf(a[0][k]); }
-                  for (int q = 0; q < 2; q++) { for (int k = 0; k < (int)FL_N; k++) if (m == 1 && fpclassify(fl_line[q][k]) == FP_SUBNORMAL) tiny++; for (int k = 0; k < 6; k++) if (fpclassify(fl_ap[q][k]) == FP_SUBNORMAL) tiny++; } }
+                  for (int q = 0; q < 2; q++) { for (int k = 0; k < (int)FL_N; k++) if (m == 1 && fpclassify(fl[0].line[q][k]) == FP_SUBNORMAL) tiny++; for (int k = 0; k < 6; k++) if (fpclassify(fl[0].ap[q][k]) == FP_SUBNORMAL) tiny++; } }
               CHECK(worst < 3.0f && dc < 0.01f, "%s, every corner: no howl (at most %.2f for 0.50 in), no DC (%.4f)", N, worst, dc); CHECK(lo > 0.75f && hi < 1.35f, "%s: %.2f to %.2f times as loud as without", N, lo, hi);
               CHECK(tail < 1e-5f && !tiny, "%s: quiet a second after (%.1e), no numbers too small to be numbers", N, tail); }
         }
@@ -528,7 +562,7 @@ int main(int argc, char **argv)
         { float steady = 0, turn_ = 0, was = 0; FLOFF(); FLSET(1, 30, 40, 100); for (i = 0; i < 1200; i++) { jp_p[P_FLFB] = (uint8_t)(i < 300 ? 100 : i < 600 ? 28 : i < 800 ? 63 : 65); SINE(200); RUN(); for (int k = 0; k < BN; k++) { float d = fabsf(a[0][k] - was); was = a[0][k]; int q = i < 300 ? i : i < 600 ? i - 300 : i < 800 ? i - 600 : i - 800; if (i < 20) continue; if (q < 20) { if (d > turn_) turn_ = d; } else if (d > steady) steady = d; } }
           CHECK(turn_ < 1.3f * steady, "F.BACK turned past its middle does not click (steps of %.3f, by itself %.3f)", turn_, steady); }
         /* a knob turned to its middle or its end gets there: not nearer and nearer for ever, in numbers too small to be numbers */
-        for (m = 1; m < 3; m++) { FLOFF(); FLSET(m, 44, 90, 127); for (i = 0; i < 20; i++) { NOISE(); RUN(); } FLSET(m, 44, 0, 64); for (i = 0; i < 1500; i++) { NOISE(); RUN(); } CHECK(fl_fb == 0.0f && fl_dep == 0.0f, "%s: F.BACK 0 and DEPTH 0 are 0 (%g, %g)", N_FL[m], fl_fb, fl_dep); }
+        for (m = 1; m < 3; m++) { FLOFF(); FLSET(m, 44, 90, 127); for (i = 0; i < 20; i++) { NOISE(); RUN(); } FLSET(m, 44, 0, 64); for (i = 0; i < 1500; i++) { NOISE(); RUN(); } CHECK(fl[0].fb == 0.0f && fl[0].dep == 0.0f, "%s: F.BACK 0 and DEPTH 0 are 0 (%g, %g)", N_FL[m], fl[0].fb, fl[0].dep); }
         /* turned on, changed and turned off in the middle of a note: no step in the wave larger than it has by itself */
         { static const uint8_t SEQ_[6] = {1, 0, 2, 1, 2, 0}; float steady = 0, change = 0, was = 0; int b = 0; FLOFF(); jp_p[P_FLRATE] = 30; jp_p[P_FLFB] = 120;
           for (i = 0; i < 6; i++) { jp_p[P_FLMODE] = SEQ_[i]; for (int q = 0; q < 170; q++, b++) { SINE(200); RUN(); for (int k = 0; k < BN; k++) { float d = fabsf(a[0][k] - was); was = a[0][k]; if (b < 2) continue; if (q < 12) { if (d > change) change = d; } else if (d > steady) steady = d; } } }
@@ -979,8 +1013,111 @@ int main(int argc, char **argv)
         }
         printf("%s\n", fails ? "DELAY TESTS FAILED" : "all delay tests ok");
         return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "seqlock")) {   /* PLAY held: the sequence keeps its sound, and PRESETS is the keys' alone */
+        int fails = 0;
+        #define DOWN(b) hb_module.ui(HB_EV_BTN_DOWN | (b), 0)
+        #define UP(b) hb_module.ui(HB_EV_BTN_UP | (b), 0)
+        #define RUNS(ms) do { for (int q_ = 0; q_ < (ms); q_ += 10) { run_ms(10); hb_module.draw(0); } } while (0)
+        #define TAP() do { DOWN(HB_BTN_PLAY); RUNS(120); UP(HB_BTN_PLAY); } while (0)
+        #define HOLD() do { DOWN(HB_BTN_PLAY); RUNS(900); UP(HB_BTN_PLAY); } while (0)
+        #define GATED(L) ({ int n_ = 0; for (int v_ = 0; v_ < (int)JP_NV; v_++) n_ += jv[v_].lgate && (int)jv[v_].llayer == (L); n_; })
+        #define KEYS_ON(n) ({ int n_ = 0; for (int v_ = 0; v_ < (int)JP_NV; v_++) n_ += jv[v_].lgate && !jv[v_].llayer && (int)jv[v_].lkey == (n); n_; })
+        uint32_t A = (uint32_t)pn("ITALO BASS"), B = (uint32_t)pn("GLASS BELLS"); uint8_t was[NP]; int seen[2], wrong;
+        jp_g[G_VOICES] = VO_16; patch_load(A); RUNS(50);
+        /* the press itself */
+        DOWN(HB_BTN_PLAY); CHECK(jp_seq_play, "PLAY: it starts at once"); RUNS(900); UP(HB_BTN_PLAY); CHECK(jp_seq_play && !jp_seqlock, "held from the start: it plays, and nothing is locked");
+        DOWN(HB_BTN_PLAY); RUNS(120); CHECK(jp_seq_play, "a press while it plays: not yet"); UP(HB_BTN_PLAY); CHECK(!jp_seq_play && !jp_seqlock, "let go: it stops");
+        RUNS(300); TAP(); CHECK(jp_seq_play, "and starts again");
+        /* locked: what has been turned, too */
+        jp_p[P_CUTOFF] = 77; edited = 1; for (int j = 0; j < (int)NP; j++) was[j] = jp_p[j];
+        DOWN(HB_BTN_PLAY); RUNS(500); CHECK(!jp_seqlock, "half a second: not yet"); RUNS(300); CHECK(jp_seqlock && !strcmp(msg, "SEQ SOUND LOCKED"), "0.8 s: locked"); UP(HB_BTN_PLAY); RUNS(50); CHECK(jp_seq_play && jp_seqlock, "let go: it plays on");
+        hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); CHECK(!strcmp(msg, "SEQ LOCKED  HOLD PLAY: FREE"), "another sound: the screen says so"); msg = 0; hb_module.ui(HB_EV_ENC | HB_ENC_PRESETS, 1); CHECK(!msg, "once");
+        patch_load(B); RUNS(200); on(72, 100); on(36, 100);
+        for (int q = 0, same = 1; q < 300; q++) { run_ms(10); hb_module.draw(0); if (!q) { seen[0] = seen[1] = wrong = 0; }
+            for (int v = 0; v < (int)JP_NV; v++) if (jv[v].lgate) { seen[jv[v].llayer]++; if (!jv[v].llayer && jv[v].lkey != 72 && jv[v].lkey != 36) wrong++; if (jv[v].llayer && jv[v].lkey == 36) wrong++; }
+            for (int j = 0; j < (int)NP; j++) same &= jp_p2[j] == was[j];
+            if (q == 299) CHECK(same, "its sound is as it was, the turned knob too"); }
+        CHECK(seen[0] && seen[1] && !wrong, "the keys play the new sound, high and low, the sequence the old (%d, %d, %d)", seen[0], seen[1], wrong);
+        CHECK(LA[0].nv == 8 && LA[1].nv == 8, "8 + 8 voices"); off(72); off(36);
+        /* free again: nothing hangs, a key that is held goes on */
+        on(67, 100); RUNS(100); HOLD(); CHECK(!jp_seqlock && jp_seq_play && !strcmp(msg, "SEQ FOLLOWS PRESETS"), "held again: free, and it plays on"); CHECK(KEYS_ON(67) >= 1, "the held key sounds through it");
+        RUNS(1500); CHECK(!GATED(1) && LA[0].nv == 16 && jp_p2[P_CUTOFF] == lib[jp_g[G_LOWER]].p[P_CUTOFF], "then the sequence has the keys' sound and LOWER is LOWER again");
+        HOLD(); CHECK(jp_seqlock && KEYS_ON(67) >= 1, "locked with a key held: it sounds on"); off(67);
+        /* every way to stop */
+        TAP(); RUNS(50); CHECK(!jp_seq_play && !jp_seqlock, "a short press stops and unlocks"); RUNS(3000); CHECK(!GATED(0) && !GATED(1), "nothing hangs");
+        TAP(); HOLD(); hb_module.midi(0xFC, 0, 0); RUNS(50); CHECK(!jp_seq_play && !jp_seqlock, "a MIDI Stop too");
+        TAP(); HOLD(); jp_g[G_PLAYMODE] = PM_DRUMS; RUNS(50); CHECK(jp_seq_play && !jp_seqlock, "and PLAY = DRUMS"); DOWN(HB_BTN_PLAY); CHECK(!jp_seq_play, "with the drums alone a press stops at once, as before"); UP(HB_BTN_PLAY); jp_g[G_PLAYMODE] = PM_BOTH;
+        TAP(); HOLD(); CHECK(jp_seqlock, "(locked)"); jp_g[G_KEYMODE] = KM_SPLIT; RUNS(50); CHECK(!jp_seqlock && jp_seq_play && jp_p2[P_CUTOFF] == lib[jp_g[G_LOWER]].p[P_CUTOFF], "SPLIT: free, and LOWER is its own");
+        HOLD(); CHECK(!jp_seqlock && jp_seq_play && !strcmp(msg, "NOT IN SPLIT OR DUAL"), "no lock in SPLIT"); jp_g[G_KEYMODE] = KM_WHOLE; TAP(); RUNS(2000);
+        TAP(); DOWN(HB_BTN_REC); UP(HB_BTN_REC); RUNS(50); DOWN(HB_BTN_PLAY); CHECK(!jp_seq_rec && !jp_seq_play, "while it records PLAY is as before"); UP(HB_BTN_PLAY); CHECK(!jp_seq_play, "(and when let go)");
+        /* each way of playing, for the sequence and the keys, with a key held through both: never a voice that hangs */
+        { static const uint8_t AS[4] = {AS_POLY1, AS_UNISON, AS_SOLO, AS_CHORD}; int hang = 0, lost = 0, two = 0;
+          for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) {
+            jp_seq2[2] = 64; jp_seq2[3] = SEQ_TIE; jp_seq2[9] = 67;
+            patch_load(A); jp_p[P_ASSIGN] = AS[a]; jp_p[P_VDEPTH] = 100; jp_p[P_R2] = 10; on(70, 100); TAP(); RUNS(400); HOLD();
+            patch_load(B); jp_p[P_ASSIGN] = AS[b]; jp_p[P_VDEPTH] = 100; jp_p[P_R2] = 10; RUNS(400); on(74, 100); RUNS(400); two += GATED(0) > 0; if (!KEYS_ON(74)) lost++; off(74); off(70); RUNS(200); if (GATED(0)) hang++;
+            on(74, 100); RUNS(100); HOLD(); RUNS(300); if (!KEYS_ON(74) && AS[b] != AS_SOLO && AS[b] != AS_UNISON) lost++; off(74); RUNS(1000); if (GATED(1)) hang++; TAP(); RUNS(1500); if (GATED(0) || GATED(1)) hang++; }
+          CHECK(!hang && !lost && two == 16, "POLY, UNISON, SOLO and CHORD against each other: %d hang, %d lost", hang, lost); }
+        /* it keeps its effects too, and the keys have their own */
+        { float e[3][2]; int ends = 0;
+          #define RING(line, n) ({ float y_ = 0; for (uint32_t i_ = 0; i_ < (n); i_++) y_ += jp_absf((float)(line)[i_]); y_ / (float)(n); })
+          for (int w = 0; w < 3; w++) for (int q = 0; q < 2; q++) {       /* w: nobody has any, the sequence has, the keys' sound has (only the sequence plays) */
+            jp_g[G_REVTYPE] = RV_HALL; jp_g[G_REVTIME] = 20; jp_g[G_DLYFB] = 20; jp_g[G_PLAYMODE] = PM_SEQ;
+            patch_load(A); jp_p[P_REVSEND] = !q && w == 1 ? 110 : 0; jp_p[P_DLYSEND] = q && w == 1 ? 110 : 0; jp_p[P_CHMODE] = w == 1 ? CH_II : CH_OFF; jp_p[P_FLMODE] = w == 1 ? FL_PHASER : FL_OFF; TAP(); RUNS(300); HOLD();
+            patch_load(B); jp_p[P_REVSEND] = !q && w == 2 ? 110 : 0; jp_p[P_DLYSEND] = q && w == 2 ? 110 : 0; jp_p[P_CHMODE] = w == 2 ? CH_II : CH_OFF; jp_p[P_FLMODE] = w == 2 ? FL_PHASER : FL_OFF; RUNS(5000);
+            e[w][q] = q ? RING(dl_line, DL_LN) / 16000.0f : RING(rv_line[0], RV_LN); CHECK(fx_two && fl[1].on == (w == 1 ? FL_PHASER : FL_OFF) && fl[0].on == (w == 2 ? FL_PHASER : FL_OFF), "flanger and phaser: each its own (%d, %d)", fl[1].on, fl[0].on);
+            TAP(); RUNS(6000); ends += !fx_two; }
+          for (int q = 0; q < 2; q++) CHECK(e[1][q] > 1e-4f && e[1][q] > 100.0f * e[0][q] && e[1][q] > 100.0f * e[2][q], "%s: the locked sound's, not the keys' (%g; %g, %g)", q ? "echo" : "reverb", e[1][q], e[0][q], e[2][q]);
+          CHECK(ends == 6, "stopped and rung out: as before the lock (%d)", ends); jp_g[G_PLAYMODE] = PM_BOTH; }
+        /* locked, and nothing chosen since: as loud, and no click, when it comes and goes */
+        { float rms[2], top[2]; static int32_t o[2 * JP_MAXN];
+          patch_load(A); jp_p[P_CHMODE] = CH_I; jp_p[P_REVSEND] = 60; jp_p[P_DLYSEND] = 60; TAP(); RUNS(4000);
+          for (int w = 0; w < 2; w++) { double sq = 0; int n = 0; top[w] = 0; int32_t was_ = 0; if (w) { play_hold = PH_WAIT; seq_lock(); play_hold = PH_UP; }
+            for (int b = 0; b < 1400; b++) { memset(o, 0, sizeof o); hb_module.render(o, JP_MAXN); now_ms += 6; for (uint32_t i = 0; i < JP_MAXN; i++) { sq += (double)o[2 * i] * o[2 * i]; n++; float d = jp_absf((float)(o[2 * i] - was_)); if (b && d > top[w]) top[w] = d; was_ = o[2 * i]; } }
+            rms[w] = sqrtf((float)(sq / n)); }
+          CHECK(jp_seqlock && rms[1] / rms[0] > 0.85f && rms[1] / rms[0] < 1.18f && top[1] < 1.3f * top[0], "the same sound locked: as loud (%.0f, %.0f), no step (%.0f, %.0f)", rms[0], rms[1], top[0], top[1]);
+          TAP(); RUNS(3000); }
+        /* PLAY held and OCT-, OCT+: the notes move, and nothing else does */
+        { uint8_t s1[JP_STEPS], s2[JP_STEPS]; uint8_t oct = octave; int ok = 1;
+          #define SHIFT(b) do { DOWN(b); RUNS(60); UP(b); } while (0)
+          #define MOVED(k) ({ int y_ = 1; for (int i_ = 0; i_ < (int)JP_STEPS; i_++) y_ &= jp_seq[i_] == (s1[i_] < 128 ? s1[i_] + 12 * (k) : s1[i_]) && jp_seq2[i_] == (s2[i_] < 128 ? s2[i_] + 12 * (k) : s2[i_]); y_; })
+          for (int i = 0; i < (int)JP_STEPS; i++) { s1[i] = jp_seq[i]; s2[i] = jp_seq2[i]; }
+          patch_load(A); RUNS(50); CHECK(!jp_seq_play, "(stopped)"); DOWN(HB_BTN_PLAY); RUNS(150); SHIFT(HB_BTN_OCT_DOWN); CHECK(MOVED(-1) && octave == oct, "from stopped: both tracks an octave down, rests and ties as they were, the keys too"); printf("      %s\n", msg);
+          UP(HB_BTN_PLAY); RUNS(50); CHECK(jp_seq_play, "PLAY has started it, and it plays on");
+          DOWN(HB_BTN_PLAY); RUNS(200); SHIFT(HB_BTN_OCT_UP); SHIFT(HB_BTN_OCT_UP); CHECK(MOVED(1), "twice up while it plays"); printf("      %s\n", msg); RUNS(1500); UP(HB_BTN_PLAY); CHECK(jp_seq_play && !jp_seqlock, "then PLAY neither locks nor stops");
+          DOWN(HB_BTN_PLAY); RUNS(900); CHECK(jp_seqlock, "(too slow: locked)"); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); RUNS(50); CHECK(!jp_seqlock && MOVED(0), "the lock is taken back");
+          HOLD(); patch_load(B); RUNS(300); DOWN(HB_BTN_PLAY); RUNS(900); CHECK(!jp_seqlock, "(too slow when locked: free)"); RUNS(3000); SHIFT(HB_BTN_OCT_UP); UP(HB_BTN_PLAY); RUNS(50); CHECK(jp_seqlock && jp_p2[P_CUTOFF] == lib[A].p[P_CUTOFF] && jp_p2[P_RES] == lib[A].p[P_RES], "locked again, with its own sound"); CHECK(MOVED(1), "(moved)");
+          for (int i = 0; i < 12; i++) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_UP); UP(HB_BTN_PLAY); } CHECK(!strcmp(msg, "SEQ: NO HIGHER"), "the top: %s", msg);
+          for (int i = 0; i < (int)JP_STEPS; i++) if (jp_seq[i] < 128 && (jp_seq[i] - s1[i]) % 12) ok = 0;
+          int n = 0; while (!MOVED(0) && n++ < 20) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); } CHECK(ok && MOVED(0) && n > 2, "and all the way back (%d): every note is there", n);
+          for (int i = 0; i < 12; i++) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); } CHECK(!strcmp(msg, "SEQ: NO LOWER"), "the bottom: %s", msg); n = 0; while (!MOVED(0) && n++ < 20) { DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_UP); UP(HB_BTN_PLAY); } CHECK(MOVED(0) && n > 1, "and back (%d)", n);
+          SHIFT(HB_BTN_OCT_UP); CHECK(octave == oct + 1 && MOVED(0), "OCT+ alone: the keys"); SHIFT(HB_BTN_OCT_DOWN); DOWN(HB_BTN_PLAY); DOWN(HB_BTN_HOME); SHIFT(HB_BTN_OCT_UP); CHECK(octave == oct + 1, "PLAY whose way up is lost in the menu: OCT is the keys' again"); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY);
+          /* stored */
+          DOWN(HB_BTN_PLAY); SHIFT(HB_BTN_OCT_DOWN); UP(HB_BTN_PLAY); TAP(); saves = 0; RUNS(9000); for (int i = 0; i < (int)JP_STEPS; i++) { jp_seq[i] = set_last.seq[i]; jp_seq2[i] = set_last.seq2[i]; } CHECK(saves == 1 && MOVED(-1), "stopped: it is stored, once, as it was moved (%d)", saves);
+          for (int i = 0; i < (int)JP_STEPS; i++) { jp_seq[i] = s1[i]; jp_seq2[i] = s2[i]; } }
+        for (int i = 0; i < JP_STEPS; i++) jp_seq2[i] = SEQ_REST;
+        /* the screen */
+        patch_load(77); TAP(); HOLD(); patch_load(203); jp_p[P_ASSIGN] = AS_UNISON; jp_arp_on = 1; RUNS(50); msg = "SEQ SOUND LOCKED"; msg_until = H->ms() + 9999; hb_module.draw(1); snprintf(path, sizeof path, "%s/seqlock_1.ppm", argv[2]); ppm(path);
+        msg = "SEQ LOCKED  HOLD PLAY: FREE"; msg_until = H->ms() + 9999; jp_arp_on = 0; DOWN(HB_BTN_REC); msg = "SEQ LOCKED  HOLD PLAY: FREE"; patch_load(3); lock_no = 256; hb_module.draw(1); snprintf(path, sizeof path, "%s/seqlock_2.ppm", argv[2]); ppm(path);
+        CHECK(H->text_w(0, "SEQ LOCKED  HOLD PLAY: FREE") <= 236, "the text fits: %d", (int)H->text_w(0, "SEQ LOCKED  HOLD PLAY: FREE"));
+        printf("%s\n", fails ? "SEQLOCK TESTS FAILED" : "all seqlock tests ok");
+        return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "voices")) {    /* 16 voices: a 16-note chord, split 8 + 8, DUO / TRIO, unison level */
         int fails = 0;
+        /* the CPU figure: calm, and never less than the most there was. Every block takes something else, 30 to 40 % */
+        { uint32_t was, changes = 0, k, seed = 1; uint8_t nv = (uint8_t)eng_nv;
+          #define LOAD(pc) eng_load(((pc) * 256u + 99u) / 100u, 256)
+          for (k = 0; k < 400; k++) LOAD(40u);
+          was = jp_cpu; CHECK(was == 40, "a steady load is shown as it is (%u)", was);
+          for (k = 0; k < 1723; k++) { seed = seed * 1103515245u + 12345u; LOAD(30u + (seed >> 16) % 11u); if (jp_cpu != was) { changes++; was = jp_cpu; } }
+          CHECK(!changes && was == 40, "ten seconds of 30 to 40 %%: the figure stands still (%u changes, %u)", changes, was);
+          LOAD(77u); for (k = 0; k < 87; k++) LOAD(30u);
+          CHECK(jp_cpu == 77, "one block of 77 %%: shown within half a second (%u)", jp_cpu);
+          for (k = 0; k < 172; k++) LOAD(30u);
+          CHECK(jp_cpu == 77, "and still there a second later (%u)", jp_cpu);
+          for (k = 0; k < 172; k++) LOAD(30u);
+          CHECK(jp_cpu == 30, "then what is there now (%u)", jp_cpu);
+          eng_nv = nv; }
         patch_load(pn("SPACE STRING"));                         /* SPACE STRING (62) */
         jp_g[G_VOICES] = VO_16;
         for (int k = 0; k < 16; k++) on(40 + k * 3, 100);
@@ -1069,7 +1206,7 @@ int main(int argc, char **argv)
         jp_p[P_VCFE3] = 1; EDVALS(v); hb_module.midi(0xB0, P_CC[P_VCFE3], 127); EDNAME("My Own 1", 1); CHECK(jp_p[P_VCFE3], "ENV-3 for the filter comes with a sound from 1.2");
         EDVALS(v); hb_module.midi(0xB0, 3, 55); hb_module.midi(0xB0, 9, 127); EDNAME("My Own 1", 1);
         CHECK(jp_p[P_PW2] == 55 && jp_p[P_PWM2] == 3, "one that sends them: they stay");
-        out_ln = 0; EDCC(4); hb_module.draw(0); hb_module.draw(0); CHECK(out_ln == 2 && out_log[0][0] == 119 && out_log[0][1] == 6 && out_log[1][0] == 119 && out_log[1][1] == 7, "asked what it knows: what came with 1.1 (6) and with 1.2 (7), once");
+        out_ln = 0; EDCC(4); hb_module.draw(0); hb_module.draw(0); CHECK(out_ln == 3 && out_log[0][0] == 119 && out_log[0][1] == 6 && out_log[1][0] == 119 && out_log[1][1] == 7 && out_log[2][0] == 119 && out_log[2][1] == 8, "asked what it knows: what came with 1.1 (6) and with 1.2 (7), and that KIT is SOFT (8), once");
         EDNAME("My Own 1", 5); CHECK(jp_p[P_PW2] == 55, "and a new name takes nothing away");
         EDVALS(v); EDNAME("My Own 1", 1);
         bad_text = 0; hb_module.draw(1); CHECK(!bad_text, "and it draws");
@@ -1102,6 +1239,18 @@ int main(int argc, char **argv)
         run_ms(6000); hb_module.draw(0); patch_load(9); out_ln = 0; for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); }
         CHECK(out_ln == 0, "the editor is gone: silent again");
         EDCC(3); for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); } CHECK(out_ln > NP, "and back: it hears what was chosen meanwhile");
+        /* the drum kit: 8 SOFT, 9 HARD, both ways, and never back to the one who said it */
+        { const jp_knob_t *kit = &PAGES[PG_KIT].k[0];
+          #define HEARD(v) (out_ln == 1 && out_log[0][0] == 119 && out_log[0][1] == (v))
+          #define POLL() do { EDCC(3); out_ln = 0; for (int i_ = 0; i_ < 20; i_++) { run_ms(18); hb_module.draw(0); } } while (0)
+          POLL(); saves = 0; EDCC(9); CHECK(valget(kit) == 1, "9 from the editor: HARD"); POLL(); CHECK(out_ln == 0, "not sent back (%u)", out_ln);
+          for (int i = 0; i < 300; i++) { run_ms(18); hb_module.draw(0); } CHECK(saves == 1, "and stored in the pause (%d)", saves);
+          EDCC(3); hb_module.draw(0); out_ln = 0; EDCC(4); hb_module.draw(0); CHECK(out_ln == 3 && out_log[2][1] == 9, "asked: it is HARD (9)");
+          page = PG_KIT; hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, -1); POLL(); CHECK(valget(kit) == 0 && HEARD(8), "turned here: the editor hears of it, once (%u)", out_ln);
+          { uint8_t w[3] = {'w', 177, (uint8_t)(128 + jp_dk[0][0])}; hb_module.data(w, 3); } POLL(); CHECK(HEARD(9), "written by USB: that too");
+          EDCC(0); EDCC(65); EDCC(8); EDCC(66); EDCC(5); CHECK(valget(kit) == 0 && !strcmp(name_now(), "AB"), "in the middle of a name: both come right ('%s')", name_now());
+          run_ms(6000); hb_module.draw(0); hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, 1); out_ln = 0; for (int i = 0; i < 20; i++) { run_ms(18); hb_module.draw(0); } CHECK(out_ln == 0, "no editor there: nothing is said");
+          POLL(); CHECK(HEARD(9), "and when one comes it is told (%u)", out_ln); }
         printf("%s\n", fails ? "EDITOR TESTS FAILED" : "all editor tests ok");
         return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "midi")) {      /* MIDI clock, CC in and out, the knobs' glide */

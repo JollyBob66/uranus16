@@ -202,7 +202,8 @@ static void voice_event(jp_voice_t *v, const jp_vev_t *e)
 }
 
 /* one voice over n frames into L/R (n a multiple of JP_SUB, sb0 = the first control step's index) */
-static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
+/* L1, R1: where layer 1 plays while the sequence has effects of its own; otherwise L0, R0 */
+static void voice_render(jp_voice_t *v, float *L0, float *R0, float *L1, float *R1, uint32_t n)
 {
     const float inc0 = 440.0f / JP_SR;
     uint32_t sb, nsb = n / JP_SUB, ei = 0;
@@ -215,11 +216,13 @@ static void voice_render(jp_voice_t *v, float *L, float *R, uint32_t n)
     for (sb = 0; sb < nsb; sb++) {
         float lfo, kf, a1, d1, r1, a2, d2, r2, a3, d3, r3, semi, n1, n2, inc1, inc2, pw, pw2, oct, fc, g, G, b, G2, G3, G4;
         float k, inv, amp_to, damp, comp, tmp;
+        float *L, *R;
         uint32_t i;
         while (ei < v->nev && v->ev[ei].sb <= sb)
             voice_event(v, &v->ev[ei++]);
         if (v->clean) { v->clean = 0; p1 = v->p1; p2 = v->p2; s1 = s2 = s3 = s4 = hpz = 0.0f; }
         c = &jcl[v->layer];
+        L = v->layer ? L1 : L0; R = v->layer ? R1 : R0;
         if (!v->st2 && amp < 0.00001f) {       /* silent: skip the rest of this block's audio */
             amp = 0.0f;
             continue;
@@ -425,7 +428,7 @@ static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel, uint
             int32_t n = (int32_t)note - 12 * (int32_t)i;
             float lv = i == 0u ? 1.0f : i == 1u ? (d * 2.0f > 1.0f ? 1.0f : d * 2.0f) : d * 2.0f - 1.0f;
             if (n < 0) n += 12;
-            vev2(v, L, sb, v->lgate ? on : EV_ON, (uint8_t)n, vel, note, 0.0f, lv);
+            vev2(v, L, sb, v->lgate && v->llayer == L ? on : EV_ON, (uint8_t)n, vel, note, 0.0f, lv);
         }
         for (; i < a->nv; i++)                  /* subs turned down: their voices let go */
             if (jv[a->vl[i]].lgate) vev(&jv[a->vl[i]], L, sb, EV_OFF, jv[a->vl[i]].lnote, 0);
@@ -437,7 +440,7 @@ static void la_mono_play(uint32_t L, uint8_t sb, uint8_t note, uint8_t vel, uint
         for (i = 0; i < nv; i++) {
             jp_voice_t *v = &jv[a->vl[i]];
             float u = nv > 1u ? d * 0.5f * ((float)i - 0.5f * (float)(nv - 1u)) / (0.5f * (float)(nv - 1u)) : 0.0f;
-            vev2(v, L, sb, v->lgate ? on : EV_ON, note, vel, note, u, lv);
+            vev2(v, L, sb, v->lgate && v->llayer == L ? on : EV_ON, note, vel, note, u, lv);
         }
     }
 }
@@ -571,6 +574,7 @@ static void as_off(uint8_t note, uint8_t sb)
 }
 
 /* the sequencer's second track: the LOWER layer (WHOLE: the only one), its octave too */
+#define KM_LOCK 3u                               /* (below: jp_seqlock) */
 static void as_on_lower(uint8_t note, uint8_t vel, uint8_t sb)
 {
     int32_t lo = (int32_t)note + (int32_t)as_lowoff;
@@ -580,7 +584,7 @@ static void as_on_lower(uint8_t note, uint8_t vel, uint8_t sb)
 static void as_off_lower(uint8_t note, uint8_t sb)
 {
     int32_t lo = (int32_t)note + (int32_t)as_lowoff;
-    if (as_km == KM_WHOLE) la_off(0, note, sb);
+    if (as_km == KM_WHOLE || as_km == KM_LOCK) la_off(0, note, sb);
     else if (lo >= 0 && lo < 128) la_off(1, (uint8_t)lo, sb);
 }
 
@@ -623,6 +627,24 @@ static volatile uint8_t jp_seq_pos_shown = 255;
 static volatile int8_t jp_transpose;
 static uint8_t ar_list[16], ar_n, ar_phys, ar_note = 255, ar_pos, ar_vel = 100, ar_was;
 static uint8_t sq_n[2] = {255, 255}, sq_tie[2], sq_step, sq_was;
+/* The sequence's sound, locked (PLAY held, uranus88.c): WHOLE, but both tracks play the sound in jp_p2, on a layer of their own. KM_LOCK is that,
+ * inside the engine only. Nothing is let go when it comes or goes: each note ends on the layer it began on. */
+static volatile uint8_t jp_seqlock;
+static uint8_t sq_lk[2];                        /* the track's note is on the locked layer */
+static void sq_on(uint32_t t, uint8_t sb)
+{
+    sq_lk[t] = as_km == KM_LOCK;
+    if (sq_lk[t]) la_on(1, sq_n[t], 100, sb);
+    else if (t) as_on_lower(sq_n[t], 100, sb);
+    else as_on(sq_n[t], 100, sb);
+}
+static void sq_off(uint32_t t, uint8_t sb)
+{
+    if (sq_lk[t]) la_off(1, sq_n[t], sb);
+    else if (t) as_off_lower(sq_n[t], sb);
+    else as_off(sq_n[t], sb);
+    sq_n[t] = 255;
+}
 static float ck_pos, ck_len = 1.0f, ck_gate = 1.0f;
 static uint8_t ck_gated, ck_restart;
 /* MIDI clock (USB / BLE): 24 ticks a quarter, six a sixteenth. While it comes (jp_ext, the main loop's), the steps
@@ -722,13 +744,13 @@ static void clock_step(uint8_t sb)
         for (t = 0; t < 2u; t++) {
             const volatile uint8_t *q = t ? jp_seq2 : jp_seq;
             uint8_t s = q[sq_step];
-            if (s != SEQ_TIE && sq_n[t] != 255u) { if (t) as_off_lower(sq_n[t], sb); else as_off(sq_n[t], sb); sq_n[t] = 255; }
+            if (s != SEQ_TIE && sq_n[t] != 255u) sq_off(t, sb);
             if (s < 128u) {
                 int32_t n = (int32_t)s + jp_transpose;
                 if (n < 0) n = 0;
                 if (n > 127) n = 127;
                 sq_n[t] = (uint8_t)n;
-                if (t) as_on_lower(sq_n[t], 100, sb); else as_on(sq_n[t], 100, sb);
+                sq_on(t, sb);
             }
             sq_tie[t] = q[(sq_step + 1u) % len] == SEQ_TIE;   /* tied on: no gate off */
             if (sq_n[t] != 255u && !sq_tie[t]) ck_gated = 0;
@@ -752,8 +774,8 @@ static void clock_step(uint8_t sb)
 static void clock_gate_off(uint8_t sb)
 {
     if (eng_seq_on) {
-        if (sq_n[0] != 255u && !sq_tie[0]) { as_off(sq_n[0], sb); sq_n[0] = 255; }
-        if (sq_n[1] != 255u && !sq_tie[1]) { as_off_lower(sq_n[1], sb); sq_n[1] = 255; }
+        if (sq_n[0] != 255u && !sq_tie[0]) sq_off(0, sb);
+        if (sq_n[1] != 255u && !sq_tie[1]) sq_off(1, sb);
     } else if (ar_note != 255u) { as_off(ar_note, sb); ar_note = 255; }
 }
 
@@ -764,68 +786,73 @@ static void clock_gate_off(uint8_t sb)
  * turned over too, from 1.2 on: the right way up it all but undid what the feedback did (at 0.71 exactly, for the phaser). A change of MODE
  * fades out what is there and then fades the next in, what goes into it too (its delay would else begin with a step). OFF does nothing at all. */
 #define FL_N 512u
-static float fl_line[2][FL_N], fl_ap[2][6], fl_y[2];    /* per side: the delay, the all-passes, what comes back */
-static float fl_c[2];                           /* the delay in samples, or the all-passes' coefficient */
-static float fl_ph, fl_m, fl_dep, fl_fb, fl_up; /* the sweep; how much of it is heard (the fades); DEPTH, FEEDBACK, gliding; which way up (1, -1) */
-static uint32_t fl_w;
-static uint8_t fl_on;                           /* what is sounding: FL_ */
+typedef struct {
+    float line[2][FL_N], ap[2][6], y[2];        /* per side: the delay, the all-passes, what comes back */
+    float c[2];                                 /* the delay in samples, or the all-passes' coefficient */
+    float ph, m, dep, fb, up;                   /* the sweep; how much of it is heard (the fades); DEPTH, FEEDBACK, gliding; which way up (1, -1) */
+    uint32_t w;
+    uint8_t on;                                 /* what is sounding: FL_ */
+} jp_fl_t;
+static jp_fl_t fl[2];                           /* the sound's, and the locked sequence's (fx_two, below) */
 
-static float fl_to(uint32_t s)                  /* where side s's sweep is now: a rounded triangle, the right a quarter after the left */
+static float fl_to(const jp_fl_t *F, uint32_t s)               /* where side s's sweep is now: a rounded triangle, the right a quarter after the left */
 {
-    float p = fl_ph + 0.25f * (float)s, t, x;
+    float p = F->ph + 0.25f * (float)s, t, x;
     if (p >= 1.0f) p -= 1.0f;
     t = 4.0f * jp_absf(p - 0.5f) - 1.0f;
-    x = t * (1.5f - 0.5f * t * t) * fl_dep;
-    if (fl_on == FL_FLANGER) return 0.00035f * JP_SR * jp_exp2(2.16f + 2.16f * x);
+    x = t * (1.5f - 0.5f * t * t) * F->dep;
+    if (F->on == FL_FLANGER) return 0.00035f * JP_SR * jp_exp2(2.16f + 2.16f * x);
     t = jp_tan(3.14159265f * 700.0f * jp_exp2(2.0f * x) / JP_SR);
     return (t - 1.0f) / (t + 1.0f);
 }
 
-static void flanger(float *L, float *R, uint32_t n)
+static void flanger(uint32_t u, float *L, float *R, uint32_t n)
 {
-    uint32_t want = jp_p[P_FLMODE] > FL_PHASER ? FL_OFF : jp_p[P_FLMODE], i, j, s, k;
-    float inc = 0.03f * (float)JP_SUB / JP_SR * jp_exp2((float)jp_p[P_FLRATE] * (8.06f / 127.0f));      /* 0.03 .. 8 Hz */
-    float dep = (float)jp_p[P_FLDEPTH] * (1.0f / 127.0f), fb = ((float)jp_p[P_FLFB] - 64.0f) * (0.9f / 63.0f), up = fb < 0.0f ? -1.0f : 1.0f;
+    jp_fl_t *F = &fl[u];
+    const volatile uint8_t *p = lay_p(u);
+    uint32_t want = p[P_FLMODE] > FL_PHASER ? FL_OFF : p[P_FLMODE], i, j, s, k;
+    float inc = 0.03f * (float)JP_SUB / JP_SR * jp_exp2((float)p[P_FLRATE] * (8.06f / 127.0f));      /* 0.03 .. 8 Hz */
+    float dep = (float)p[P_FLDEPTH] * (1.0f / 127.0f), fb = ((float)p[P_FLFB] - 64.0f) * (0.9f / 63.0f), up = fb < 0.0f ? -1.0f : 1.0f;
     if (fb < -0.9f) fb = -0.9f;
-    if (!fl_on) {
+    if (!F->on) {
         if (want == FL_OFF) return;
-        fl_on = (uint8_t)want; fl_m = fl_ph = 0.0f; fl_dep = dep; fl_fb = fb; fl_up = up;
+        F->on = (uint8_t)want; F->m = F->ph = 0.0f; F->dep = dep; F->fb = fb; F->up = up;
         for (s = 0; s < 2u; s++) {
-            for (i = 0; i < FL_N; i++) fl_line[s][i] = 0.0f;
-            for (i = 0; i < 6u; i++) fl_ap[s][i] = 0.0f;
-            fl_y[s] = 0.0f; fl_c[s] = fl_to(s);
+            for (i = 0; i < FL_N; i++) F->line[s][i] = 0.0f;
+            for (i = 0; i < 6u; i++) F->ap[s][i] = 0.0f;
+            F->y[s] = 0.0f; F->c[s] = fl_to(F, s);
         }
     }
     for (i = 0; i < n; i += JP_SUB) {
-        float dm = want == fl_on ? 1.0f / (0.015f * JP_SR) : -1.0f / (0.015f * JP_SR), m = fl_m, wet;
-        fl_ph += inc; if (fl_ph >= 1.0f) fl_ph -= 1.0f;
-        if (jp_absf(dep - fl_dep) > 1e-4f) fl_dep += (dep - fl_dep) * 0.03f; else fl_dep = dep;      /* (there, and not nearer and nearer: towards 0 */
-        if (jp_absf(fb - fl_fb) > 1e-4f) fl_fb += (fb - fl_fb) * 0.03f; else fl_fb = fb;             /* that ends in numbers too small to be numbers) */
-        if (jp_absf(up - fl_up) > 1e-4f) fl_up += (up - fl_up) * 0.03f; else fl_up = up;
-        wet = fl_up * jp_sqrt1(1.0f - fl_fb * fl_fb);    /* what rings is as strong as what goes in, whatever FEEDBACK is */
-        if (fl_on == FL_FLANGER)
+        float dm = want == F->on ? 1.0f / (0.015f * JP_SR) : -1.0f / (0.015f * JP_SR), m = F->m, wet;
+        F->ph += inc; if (F->ph >= 1.0f) F->ph -= 1.0f;
+        if (jp_absf(dep - F->dep) > 1e-4f) F->dep += (dep - F->dep) * 0.03f; else F->dep = dep;      /* (there, and not nearer and nearer: towards 0 */
+        if (jp_absf(fb - F->fb) > 1e-4f) F->fb += (fb - F->fb) * 0.03f; else F->fb = fb;             /* that ends in numbers too small to be numbers) */
+        if (jp_absf(up - F->up) > 1e-4f) F->up += (up - F->up) * 0.03f; else F->up = up;
+        wet = F->up * jp_sqrt1(1.0f - F->fb * F->fb);    /* what rings is as strong as what goes in, whatever FEEDBACK is */
+        if (F->on == FL_FLANGER)
             for (s = 0; s < 2u; s++) {
-                float *b = s ? R : L, *l = fl_line[s], c = fl_c[s], dc = (fl_to(s) - c) * (1.0f / (float)JP_SUB), y = fl_y[s];
-                m = fl_m;
+                float *b = s ? R : L, *l = F->line[s], c = F->c[s], dc = (fl_to(F, s) - c) * (1.0f / (float)JP_SUB), y = F->y[s];
+                m = F->m;
                 for (j = 0; j < JP_SUB; j++) {
                     float x = b[i + j], f;
-                    uint32_t w = (fl_w + j) & (FL_N - 1u), d;
+                    uint32_t w = (F->w + j) & (FL_N - 1u), d;
                     m += dm; if (m > 1.0f) m = 1.0f; else if (m < 0.0f) m = 0.0f;
                     c += dc; d = (uint32_t)c; f = c - (float)d;
-                    l[w] = m * x + fl_fb * y + 1e-15f;      /* (never quite 0: numbers too small to be numbers are slow) */
+                    l[w] = m * x + F->fb * y + 1e-15f;      /* (never quite 0: numbers too small to be numbers are slow) */
                     y = l[(w - d) & (FL_N - 1u)] * (1.0f - f) + l[(w - d - 1u) & (FL_N - 1u)] * f;
                     b[i + j] = x + m * (0.7071f * (x + wet * y) - x);
                 }
-                fl_c[s] = c; fl_y[s] = y;
+                F->c[s] = c; F->y[s] = y;
             }
         else {                                  /* both sides at once: each filter has to wait for the one before it */
-            float *z = fl_ap[0], *q = fl_ap[1], c = fl_c[0], e = fl_c[1], dc = (fl_to(0) - c) * (1.0f / (float)JP_SUB), de = (fl_to(1) - e) * (1.0f / (float)JP_SUB);
-            float y = fl_y[0], v = fl_y[1];
+            float *z = F->ap[0], *q = F->ap[1], c = F->c[0], e = F->c[1], dc = (fl_to(F, 0) - c) * (1.0f / (float)JP_SUB), de = (fl_to(F, 1) - e) * (1.0f / (float)JP_SUB);
+            float y = F->y[0], v = F->y[1];
             for (j = 0; j < JP_SUB; j++) {
                 float x = L[i + j], u = R[i + j];
                 m += dm; if (m > 1.0f) m = 1.0f; else if (m < 0.0f) m = 0.0f;
                 c += dc; e += de;
-                y = m * x + fl_fb * y + 1e-15f; v = m * u + fl_fb * v + 1e-15f;
+                y = m * x + F->fb * y + 1e-15f; v = m * u + F->fb * v + 1e-15f;
                 for (k = 0; k < 6u; k++) {
                     float a = c * y + z[k], b = e * v + q[k];
                     z[k] = y - c * a; q[k] = v - e * b;
@@ -834,58 +861,85 @@ static void flanger(float *L, float *R, uint32_t n)
                 L[i + j] = x + m * (0.7071f * (x + wet * y) - x);
                 R[i + j] = u + m * (0.7071f * (u + wet * v) - u);
             }
-            fl_c[0] = c; fl_c[1] = e; fl_y[0] = y; fl_y[1] = v;
+            F->c[0] = c; F->c[1] = e; F->y[0] = y; F->y[1] = v;
         }
-        fl_m = m; fl_w += JP_SUB;
-        if (m <= 0.0f && want != fl_on) { fl_on = FL_OFF; return; }     /* (the rest of the block as it is) */
+        F->m = m; F->w += JP_SUB;
+        if (m <= 0.0f && want != F->on) { F->on = FL_OFF; return; }     /* (the rest of the block as it is) */
     }
 }
 
 /* ------------------------------------------------------------------------------------------------ chorus */
 #define CH_N 1024u
-static float ch_buf[CH_N];
-static uint32_t ch_w;
-static float ch_ph, ch_lpL, ch_lpR;
+typedef struct { float buf[CH_N], ph, lpL, lpR; uint32_t w; } jp_ch_t;
+static jp_ch_t ch[2];
+static float dl_send, rv_send;                  /* DELAY and REVERB AMOUNT, gliding */
 
-static void chorus(float *L, float *R, uint32_t n)
+static void chorus(uint32_t u, float *L, float *R, uint32_t n)
 {
+    jp_ch_t *C = &ch[u];
+    const volatile uint8_t *p = lay_p(u);
     static const float RATE[4] = {0.0f, 0.513f, 0.863f, 9.75f};
     static const float DEPTH[4] = {0.0f, 1.0f, 1.0f, 0.18f};
-    uint8_t mode = jp_p[P_CHMODE];
+    uint8_t mode = p[P_CHMODE];
     float rate, depth, mix, dry, base = 0.0035f * JP_SR, inc, a;
     uint32_t i;
     if (mode > 3u) mode = 3;
     if (mode == CH_OFF) {                       /* keep the line filled, so turning it on does not pop */
-        for (i = 0; i < n; i++) { ch_buf[ch_w] = 0.5f * (L[i] + R[i]); ch_w = (ch_w + 1u) & (CH_N - 1u); }
+        for (i = 0; i < n; i++) { C->buf[C->w] = 0.5f * (L[i] + R[i]); C->w = (C->w + 1u) & (CH_N - 1u); }
         return;
     }
-    rate = RATE[mode] * jp_exp2(((float)jp_p[P_CHRATE] - 64.0f) * (1.0f / 32.0f));
-    depth = DEPTH[mode] * (float)jp_p[P_CHDEPTH] * (1.0f / 127.0f) * 0.0019f * JP_SR;
-    mix = (float)jp_p[P_CHMIX] * (1.0f / 127.0f);
+    rate = RATE[mode] * jp_exp2(((float)p[P_CHRATE] - 64.0f) * (1.0f / 32.0f));
+    depth = DEPTH[mode] * (float)p[P_CHDEPTH] * (1.0f / 127.0f) * 0.0019f * JP_SR;
+    mix = (float)p[P_CHMIX] * (1.0f / 127.0f);
     dry = 1.0f - 0.35f * mix;
     inc = rate / JP_SR;
     a = 0.62f;                                  /* the BBD's darkness: a one-pole at ~7 kHz */
     for (i = 0; i < n; i++) {
         float tri, dl, dr, fl, fr, xl, xr, rl, rr;
         uint32_t il, ir;
-        ch_buf[ch_w] = 0.5f * (L[i] + R[i]);
-        ch_ph += inc;
-        if (ch_ph >= 1.0f) ch_ph -= 1.0f;
-        tri = 4.0f * jp_absf(ch_ph - 0.5f) - 1.0f;
+        C->buf[C->w] = 0.5f * (L[i] + R[i]);
+        C->ph += inc;
+        if (C->ph >= 1.0f) C->ph -= 1.0f;
+        tri = 4.0f * jp_absf(C->ph - 0.5f) - 1.0f;
         dl = base + depth * tri;
         dr = base - depth * tri;
         il = (uint32_t)dl; fl = dl - (float)il;
         ir = (uint32_t)dr; fr = dr - (float)ir;
-        xl = ch_buf[(ch_w - il) & (CH_N - 1u)] * (1.0f - fl) + ch_buf[(ch_w - il - 1u) & (CH_N - 1u)] * fl;
-        xr = ch_buf[(ch_w - ir) & (CH_N - 1u)] * (1.0f - fr) + ch_buf[(ch_w - ir - 1u) & (CH_N - 1u)] * fr;
-        ch_lpL += (xl - ch_lpL) * a;
-        ch_lpR += (xr - ch_lpR) * a;
-        rl = L[i] * dry + ch_lpL * mix * 0.9f;
-        rr = R[i] * dry + ch_lpR * mix * 0.9f;
+        xl = C->buf[(C->w - il) & (CH_N - 1u)] * (1.0f - fl) + C->buf[(C->w - il - 1u) & (CH_N - 1u)] * fl;
+        xr = C->buf[(C->w - ir) & (CH_N - 1u)] * (1.0f - fr) + C->buf[(C->w - ir - 1u) & (CH_N - 1u)] * fr;
+        C->lpL += (xl - C->lpL) * a;
+        C->lpR += (xr - C->lpR) * a;
+        rl = L[i] * dry + C->lpL * mix * 0.9f;
+        rr = R[i] * dry + C->lpR * mix * 0.9f;
         L[i] = rl; R[i] = rr;
-        ch_w = (ch_w + 1u) & (CH_N - 1u);
+        C->w = (C->w + 1u) & (CH_N - 1u);
     }
 }
+
+/* ------------------------------------------------------------------------------------- the locked sequence's own effects */
+/* While the sequence's sound is locked (KM_LOCK), and until its last note has rung out, its voices go a way of their own: a flanger and a chorus of its
+ * sound, and its own amounts into the delay and the reverb, of which there is only one each. Their echoes come back mixed (fx_el), so what the reverb
+ * gets of them is between the two sounds' amounts, as the two have sent into the delay. In all other modes nothing of this runs. */
+static uint8_t fx_two;
+static uint32_t fx_left;                        /* frames it goes on after the last voice: what the flanger rings */
+static float fx_l[2][JP_MAXN], fx_r[2][JP_MAXN];        /* the voices of layer 1, from each core */
+static float fx_el[JP_MAXN], fx_er[JP_MAXN], fx_in[JP_MAXN];    /* the echoes; what goes into the delay or the reverb, in mono */
+static float fx_dly, fx_rev, fx_erev;           /* its amounts, and the echoes', gliding */
+
+static void fx_begin(void)                      /* as the keys' sound has it just now: the two are the same when it is locked */
+{
+    uint32_t i, k;
+    for (k = 0; k < 2u; k++) for (i = 0; i < FL_N; i++) fl[1].line[k][i] = 0.0f;
+    for (k = 0; k < 2u; k++) {
+        for (i = 0; i < 6u; i++) fl[1].ap[k][i] = 0.0f;
+        fl[1].y[k] = 0.0f; fl[1].c[k] = fl[0].c[k];
+    }
+    fl[1].ph = fl[0].ph; fl[1].m = fl[0].m; fl[1].dep = fl[0].dep; fl[1].fb = fl[0].fb; fl[1].up = fl[0].up; fl[1].w = fl[0].w; fl[1].on = fl[0].on;
+    for (i = 0; i < CH_N; i++) ch[1].buf[i] = 0.0f;
+    ch[1].ph = ch[0].ph; ch[1].w = ch[0].w; ch[1].lpL = ch[1].lpR = 0.0f;
+    fx_dly = dl_send; fx_rev = fx_erev = rv_send;
+}
+static float fx_amount(uint32_t u, uint32_t i) { float t = (float)lay_p(u)[i] * (1.0f / 127.0f); return t * (0.35f + 0.65f * t); }
 
 /* ------------------------------------------------------------------------------------------------- delay */
 /* Not on the original either: an echo in time with TEMPO (or the MIDI clock), between the chorus and the reverb.
@@ -899,7 +953,7 @@ static uint32_t dl_w, dl_t, dl_new, dl_still = DL_LN;   /* dl_still: how long th
 static float dl_z[4];                           /* the input filter: Butterworth, 4th order, 6 kHz at 44.1 kHz */
 static const float DL_B[2] = {0.10125608f, 0.13333802f}, DL_A1[2] = {-0.77349497f, -1.01856889f}, DL_A2[2] = {0.17851927f, 0.55192098f};
 static float dl_hl[4], dl_hr[4];                /* the last four taps, for the way back to the full rate */
-static float dl_send, dl_lp1, dl_lp2, dl_hp, dl_xf;
+static float dl_lp1, dl_lp2, dl_hp, dl_xf;
 
 /* the tempo the echoes keep. A MIDI clock's: held until it has been another for a while (0.5 % off for a second, or
  * 6 % for a sixth of one), since each new time is a cross-fade in the sound */
@@ -946,12 +1000,12 @@ static inline float dl_mid(float *h, float x)   /* takes a tap in; h[1] is the o
     return 0.5625f * (h[1] + h[2]) - 0.0625f * (h[0] + h[3]);
 }
 
-static void delay(float *L, float *R, uint32_t n)
+static void delay(float *L, float *R, uint32_t n)       /* (fx_two: it takes fx_in, and L and R are for the echoes alone) */
 {
     float target = (float)jp_p[P_DLYSEND] * (1.0f / 127.0f), ds, fb = (float)jp_g[G_DLYFB] * (0.9f / 127.0f), fbl;
     uint32_t i, want, pong = jp_g[G_DLYMODE] == DL_PONG;
     target *= 0.35f + 0.65f * target;           /* AMOUNT: the reverb's curve */
-    if (target == 0.0f && dl_send < 1e-4f && dl_still >= DL_LN) { dl_send = 0.0f; return; }   /* the line is empty: no work */
+    if (target == 0.0f && dl_send < 1e-4f && !(fx_two && (fx_dly > 1e-4f || lay_p(1)[P_DLYSEND])) && dl_still >= DL_LN) { dl_send = 0.0f; return; }   /* the line is empty: no work */
     ds = (target - dl_send) / (float)n;
     want = dl_time();
     if (!dl_t || dl_still >= DL_LN) { dl_t = dl_new = want; dl_xf = 0.0f; }
@@ -964,8 +1018,8 @@ static void delay(float *L, float *R, uint32_t n)
         float a, b, l, r, x, v;
         int32_t q;
         dl_send += 2.0f * ds;
-        dl_in(0.5f * (L[i] + R[i]) * dl_send + 1e-12f);     /* every other output is the line's */
-        x = dl_in(0.5f * (L[i + 1u] + R[i + 1u]) * dl_send + 1e-12f);
+        dl_in((fx_two ? fx_in[i] : 0.5f * (L[i] + R[i]) * dl_send) + 1e-12f);     /* every other output is the line's */
+        x = dl_in((fx_two ? fx_in[i + 1u] : 0.5f * (L[i + 1u] + R[i + 1u]) * dl_send) + 1e-12f);
         a = dl_tap(dl_t); b = pong ? dl_tap(2u * dl_t) : a;
         if (dl_new != dl_t) {
             float a2 = dl_tap(dl_new), b2 = pong ? dl_tap(2u * dl_new) : a2;
@@ -997,7 +1051,7 @@ static void delay(float *L, float *R, uint32_t n)
 #define RV_LN 4096u                             /* a loop line: 93 ms */
 #define RV_AN 1024u                             /* a diffuser */
 #define RV_PN 4096u                             /* the pre-delay */
-static float rv_line[4][RV_LN], rv_ap[4][RV_AN], rv_pre[RV_PN], rv_lp[4], rv_send;
+static float rv_line[4][RV_LN], rv_ap[4][RV_AN], rv_pre[RV_PN], rv_lp[4];
 static uint32_t rv_w, rv_aw[4], rv_pw;
 static float rv_ph[2];
 
@@ -1034,7 +1088,7 @@ static void reverb(float *L, float *R, uint32_t n)
         float x, d[4], m, w0, w1, f0, f1, ol, orr;
         uint32_t i0, i1;
         rv_send += ds;
-        x = 0.5f * (L[i] + R[i]) * rv_send + 1e-12f;   /* a whisper of DC: the loops never sink to denormals */
+        x = (fx_two ? fx_in[i] : 0.5f * (L[i] + R[i]) * rv_send) + 1e-12f;   /* a whisper of DC: the loops never sink to denormals */
         rv_pre[rv_pw] = x;
         x = rv_pre[(rv_pw - pre) & (RV_PN - 1u)];
         rv_pw = (rv_pw + 1u) & (RV_PN - 1u);
@@ -1181,8 +1235,9 @@ static void voices_core(uint32_t half, uint32_t n)
     uint32_t v, i;
     float *L = bufL[half], *R = bufR[half];
     for (i = 0; i < n; i++) L[i] = R[i] = 0.0f;
+    if (fx_two) for (i = 0; i < n; i++) fx_l[half][i] = fx_r[half][i] = 0.0f;
     for (v = half * (JP_NV / 2u); v < (half + 1u) * (JP_NV / 2u); v++)
-        voice_render(&jv[v], L, R, n);
+        voice_render(&jv[v], L, R, fx_two ? fx_l[half] : L, fx_two ? fx_r[half] : R, n);
 }
 
 static void eng_init(void)
@@ -1203,7 +1258,7 @@ static uint32_t eng_prologue(uint32_t n)
 {
     uint32_t nsb = n / JP_SUB, sb, i, L;
     uint8_t mode = as_base(jp_p[P_ASSIGN]), km = jp_g[G_KEYMODE] <= KM_DUAL ? jp_g[G_KEYMODE] : KM_WHOLE;
-    uint8_t nv;
+    uint8_t nv, locks = 0;
 
     /* the voices allowed: the setting, or (AUTO) what the load allows */
     switch (jp_g[G_VOICES]) {
@@ -1214,11 +1269,20 @@ static uint32_t eng_prologue(uint32_t n)
     }
     jp_nv_now = nv;
     /* the layers: a change of key mode, split or octave lets every note go first */
+    if (km == KM_WHOLE && jp_seqlock) km = KM_LOCK;
+    if (km == KM_LOCK && as_km == KM_WHOLE) { as_km = KM_LOCK; locks = 1; sm_ok[1] = 0; }
+    else if (km == KM_WHOLE && as_km == KM_LOCK) as_km = KM_WHOLE;
     if (km != as_km || jp_g[G_SPLIT] != as_split || (int8_t)(12 * ((int32_t)jp_g[G_LOWOCT] - 2)) != as_lowoff) {
         as_all_off(0);
         as_km = km;
         as_split = jp_g[G_SPLIT];
         as_lowoff = (int8_t)(12 * ((int32_t)jp_g[G_LOWOCT] - 2));
+    }
+    if (km == KM_LOCK) { if (!fx_two) fx_begin(); fx_two = 1; fx_left = (uint32_t)(0.5f * JP_SR); }
+    else if (fx_two) {                          /* free: until the last of its notes is gone */
+        for (i = 0; i < JP_NV; i++) if (jv[i].layer && (jv[i].st2 || jv[i].amp > 0.00001f)) fx_left = (uint32_t)(0.5f * JP_SR);
+        fx_left = fx_left > n ? fx_left - n : 0u;
+        if (!fx_left || km != KM_WHOLE) fx_two = 0;
     }
     if (km == KM_WHOLE) {
         LA[0].nv = nv; LA[1].nv = 0;
@@ -1227,6 +1291,9 @@ static uint32_t eng_prologue(uint32_t n)
         LA[0].nv = (uint8_t)((nv + 1u) / 2u); LA[1].nv = (uint8_t)(nv / 2u);
         for (i = 0; i < nv; i++) LA[i & 1u].vl[i / 2u] = ORDER[i];
     }
+    if (locks && (LA[0].mode == AS_UNISON || LA[0].mode == AS_SOLO))    /* the voices that this layer has no more would stay on their note */
+        for (i = 1; i < JP_NV; i += 2u)
+            if (jv[ORDER[i]].lgate) vev(&jv[ORDER[i]], 0, 0, EV_OFF, jv[ORDER[i]].lnote, 0);
     for (L = 0; L < 2u; L++) {
         uint8_t m = as_base(lay_p(L)[P_ASSIGN]);
         LA[L].trig = lay_p(L)[P_ASSIGN] == AS_UNI_TR || lay_p(L)[P_ASSIGN] == AS_SOLO_TR;
@@ -1243,7 +1310,7 @@ static uint32_t eng_prologue(uint32_t n)
     for (i = 0; i < JP_NV; i++) {
         float sp = (i & 1u) ? jcl[0].spread : -jcl[0].spread;
         if (((i >> 1) & 1u)) sp *= 0.5f;
-        if (mode == AS_SOLO && km == KM_WHOLE) sp = 0.0f;   /* one voice: in the middle */
+        if (km == KM_WHOLE ? mode == AS_SOLO : km == KM_LOCK && as_base(lay_p(jv[i].llayer)[P_ASSIGN]) == AS_SOLO) sp = 0.0f;   /* one voice: in the middle */
         jv[i].pan_l = 1.0f - sp;
         jv[i].pan_r = 1.0f + sp;
     }
@@ -1288,8 +1355,8 @@ static uint32_t eng_prologue(uint32_t n)
         sq_was = eng_seq_on;
         if (sq_was) { sq_step = 0; jp_transpose = 0; if (ar_note != 255u) { as_off(ar_note, 0); ar_note = 255; } }
         else {
-            if (sq_n[0] != 255u) { as_off(sq_n[0], 0); sq_n[0] = 255; }
-            if (sq_n[1] != 255u) { as_off_lower(sq_n[1], 0); sq_n[1] = 255; }
+            if (sq_n[0] != 255u) sq_off(0, 0);
+            if (sq_n[1] != 255u) sq_off(1, 0);
             jp_seq_pos_shown = 255;
         }
     }
@@ -1330,13 +1397,21 @@ static uint32_t eng_prologue(uint32_t n)
     return nsb;
 }
 
-/* the voices' load: AUTO voices follow it (busy is the block's time over its budget, x 256) */
-static void eng_load(uint32_t busy)
+/* the voices' load: AUTO voices follow it (busy is the time that a block of n samples took over its budget, x 256). Every block takes something
+ * else, and a figure that shows each one flickers: GLOBAL has the most there was in the last two seconds, looked at twice a second */
+static void eng_load(uint32_t busy, uint32_t n)
 {
-    uint32_t i, act = 0;
+    static uint8_t most[4], at;                 /* of each half second; the one that is going on */
+    static uint32_t gone;
+    uint32_t i, act = 0, pc = busy * 100u >> 8;
     for (i = 0; i < JP_NV; i++) if (jv[i].st2) act++;
     jp_active = (uint8_t)act;
-    jp_cpu = (uint8_t)(busy * 100u >> 8 > 255u ? 255u : busy * 100u >> 8);
+    if (pc > most[at]) most[at] = (uint8_t)(pc > 255u ? 255u : pc);
+    if ((gone += n) >= 22050u) {
+        for (gone = pc = i = 0; i < 4u; i++) if (most[i] > pc) pc = most[i];
+        jp_cpu = (uint8_t)pc;
+        at = (at + 1u) & 3u; most[at] = 0;
+    }
     if (busy > 230u) {                          /* over 90 %: one voice less, now */
         if (eng_nv > 6u) eng_nv--;
         eng_under = 0;
@@ -1381,6 +1456,31 @@ static void low_comp(float *L, float *R, uint32_t n)
     jp_lc_gr = lc_gr;
 }
 
+/* the chorus and what follows it, with the locked sequence beside the keys' sound */
+static void fx_apart(float *L, float *R, uint32_t n)
+{
+    float *A = fx_l[0], *B = fx_r[0], k = 1.0f / (float)n, d0 = dl_send, r0 = rv_send, t, e, dd[2], dr[3];
+    uint32_t i;
+    for (i = 0; i < n; i++) { A[i] += fx_l[1][i]; B[i] += fx_r[1][i]; fx_el[i] = fx_er[i] = 0.0f; }
+    flanger(1, A, B, n);
+    chorus(1, A, B, n);
+    dd[0] = (fx_amount(0, P_DLYSEND) - d0) * k; dd[1] = (fx_amount(1, P_DLYSEND) - fx_dly) * k;
+    for (i = 0; i < n; i++) {
+        d0 += dd[0]; fx_dly += dd[1];
+        fx_in[i] = 0.5f * ((L[i] + R[i]) * d0 + (A[i] + B[i]) * fx_dly);
+    }
+    delay(fx_el, fx_er, n);
+    t = d0 + fx_dly;
+    e = t > 1e-4f ? (d0 * fx_amount(0, P_REVSEND) + fx_dly * fx_amount(1, P_REVSEND)) / t : fx_erev;   /* (nothing goes in: what rings on keeps its own) */
+    dr[0] = (fx_amount(0, P_REVSEND) - r0) * k; dr[1] = (fx_amount(1, P_REVSEND) - fx_rev) * k; dr[2] = (e - fx_erev) * k;
+    for (i = 0; i < n; i++) {
+        r0 += dr[0]; fx_rev += dr[1]; fx_erev += dr[2];
+        fx_in[i] = 0.5f * ((L[i] + R[i]) * r0 + (A[i] + B[i]) * fx_rev + (fx_el[i] + fx_er[i]) * fx_erev);
+        L[i] += A[i] + fx_el[i]; R[i] += B[i] + fx_er[i];
+    }
+    reverb(L, R, n);
+}
+
 /* the mix into the host's Q15 frames (a DC block at ~8 Hz, then the soft clip) */
 static float dc_xl, dc_xr, dc_yl, dc_yr;
 static void eng_out(int32_t *out, uint32_t n, uint32_t both)
@@ -1390,10 +1490,10 @@ static void eng_out(int32_t *out, uint32_t n, uint32_t both)
     float dg = (float)jp_g[G_DRLEVEL] * (1.0f / 127.0f);
     if (both)
         for (i = 0; i < n; i++) { L[i] += bufL[1][i]; R[i] += bufR[1][i]; }
-    flanger(L, R, n);
-    chorus(L, R, n);
-    delay(L, R, n);
-    reverb(L, R, n);
+    flanger(0, L, R, n);
+    chorus(0, L, R, n);
+    if (!fx_two) { delay(L, R, n); reverb(L, R, n); }
+    else fx_apart(L, R, n);
     drums_render(n);                            /* the drums: beside the chorus, not through it */
     dg = dg * dg * 0.8f;
     if (!jp_g[G_LOWCDR]) low_comp(L, R, n);

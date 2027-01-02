@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Drum patterns and sequences for the editor's Rhythm tab: what makes them up, and the bytes they are on the FM-1. No page in it: tests/editor/rhythm.py.
  * A rhythm is { pat: eight patterns of nine rows (bit s: step s), len: LENGTH - 1, a: track 1, b: track 2 (LOWER), kit: TUNE, DECAY and LEVEL of the
- * eight drums }, and never changed in place. A step of a track is a note, REST or TIE. The order of the bytes is uranus88.c's ("the rhythm, by USB"). */
+ * eight drums (128 more in the first: KIT is HARD) }, and never changed in place. A step of a track is a note, REST or TIE. The order of the bytes is uranus88.c's ("the rhythm, by USB"). */
 const Rhythm = (() => {
   "use strict";
   const REST = 255, TIE = 254, factory = __DRUMS__, FIRST = __RHYTHM0__;     /* (web/make.py: out of the firmware's source) */
@@ -100,7 +100,7 @@ const Rhythm = (() => {
   function unpack(b) {                              /* null: not a rhythm */
     if (!b || b.length !== N) return null; const v = Array.from(b), bad = (l, f) => l.some(x => !f(x)), step = x => x < 128 || x >= TIE;
     const r = { pat: Array.from({ length: 8 }, (_, p) => Array.from({ length: 9 }, (_, k) => v[p * 18 + k * 2] | v[p * 18 + k * 2 + 1] << 8)), len: v[144], a: v.slice(145, 161), b: v.slice(161, 177), kit: v.slice(177) };
-    return r.len > 15 || bad(r.a, step) || bad(r.b, step) || bad(r.kit, x => x < 128) ? null : r;
+    return r.len > 15 || bad(r.a, step) || bad(r.b, step) || bad(r.kit.slice(1), x => x < 128) ? null : r;
   }
   return { REST, TIE, N, ROWS, KINDS, KEYS, SCALES, factory, first: unpack(FIRST), rng, beat, varyBeat, seq, varySeq, put, inScale, pack, unpack };
 })();

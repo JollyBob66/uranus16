@@ -102,8 +102,8 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 <p><kbd>OCT −</kbd> <kbd>OCT +</kbd> move the keys. <kbd>HOME</kbd> goes to VCO-1; hold it for the FM-1's menu.</p>
 <p>Press harder for louder and brighter (the two lower key rows). Top right on the screen: the battery.</p></div>
 <div><h2>Playing and recording</h2>
-<p><kbd>ARP</kbd> turns the arpeggiator on and off. <kbd>PLAY</kbd> runs the sequencer and the drums.</p>
-<p><kbd>REC</kbd> records track 1 step by step: a key is a step, <kbd>SEL</kbd> a rest, <kbd>EDIT</kbd> a tie. <kbd>REC</kbd> again: track 2, which plays the LOWER sound. Once more: done.</p>
+<p><kbd>ARP</kbd>: the arpeggiator. <kbd>PLAY</kbd>: the sequencer and the drums. <b>Hold PLAY</b> while they run to lock the sequence's sound or free it. PLAY + <kbd>OCT −</kbd> <kbd>OCT +</kbd> moves its notes.</p>
+<p><kbd>REC</kbd> records track 1: a key is a step, <kbd>SEL</kbd> a rest, <kbd>EDIT</kbd> a tie. <kbd>REC</kbd> again: track 2 (the LOWER sound), then done.</p>
 <p><b>VOICE DEPTH</b> (<kbd>GLO</kbd>, knob 2) fattens the sound. POLY: a 2nd, then a 3rd detuned voice. SOLO: sub octaves. UNISON: wider. CHORD: 14 chords. (TR modes: every key attacks.)</p>
 <p><b>Two sounds:</b> KEY MODE, SPLIT or DUAL, eight voices each.</p></div>
 <div><h2>MIDI</h2>
@@ -113,7 +113,7 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 <p><b>Sound editor</b>, in the browser and over USB:<br><b>jollybob66.github.io/uranus16/editor.html</b></p></div></div>
 <h2 style="margin-top:3mm">Drum machine: press <kbd>SEQ</kbd> twice, then the keys are the steps</h2>
 <div class="kb">{kb}</div>
-<p>White keys switch steps 1–16 for the drum you chose. Black keys choose the drum: {", ".join(f"{d} {FULL[d]}" for d in DR)}. DRUM KIT has TUNE, DECAY and LEVEL for each.</p>
+<p>White keys switch steps 1–16 for the drum you chose. Black keys choose the drum: {", ".join(f"{d} {FULL[d]}" for d in DR)}. DRUM KIT: KIT is SOFT or HARD; TUNE, DECAY and LEVEL for each drum.</p>
 <footer>Play it in the browser: jollybob66.github.io/uranus16. Source and manual: github.com/JollyBob66/uranus16. An independent project, not affiliated with M-VAVE or any synth maker.</footer></section>
 </body></html>
 '''

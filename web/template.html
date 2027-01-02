@@ -53,7 +53,9 @@ h1 { font: 400 clamp(21px, 4.2vw, 33px)/1.1 var(--display); letter-spacing: .16e
 .panel { padding: 20px; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 24px; }
 .screen { position: relative; background: #000; border-radius: 6px; padding: 8px; align-self: start; border: 1px solid var(--edge); }
 canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+.splash { position: absolute; top: 8px; left: 8px; display: block; width: calc(100% - 16px); height: auto; aspect-ratio: 1; } .splash[hidden] { display: none; }
 .power { position: absolute; inset: 8px; display: grid; place-items: center; background: rgba(0,0,0,.62); border: 0; cursor: pointer; }
+.splash:not([hidden]) + .power { place-items: end center; padding: 0 0 3.5%; background: none; }        /* the picture has room for it at the bottom */
 .power[hidden] { display: none; }
 .power span { font: 400 15px/1 var(--display); letter-spacing: .08em; background: var(--led); color: #160402; padding: 17px 24px; border-radius: 4px; }
 .controls { display: grid; gap: 17px; align-content: start; min-width: 0; }
@@ -108,6 +110,7 @@ footer { color: var(--dim); border-top: 1px solid #44474b; padding-top: 14px; fo
       <div class="panel">
         <div class="screen">
           <canvas id="lcd" width="240" height="240" role="img" aria-label="The FM-1's screen"></canvas>
+          <img class="splash" id="splash" src="data:image/png;base64,__SPLASH__" width="240" height="240" alt="">
           <button class="power" id="power" type="button"><span>Start the sound</span></button>
         </div>
         <div class="controls">
@@ -195,8 +198,8 @@ registerProcessor("uranus", Uranus);
   let x = null, ctx = null, node = null, script = null, cur = -1, picked = -1, starting = null;
   const say = t => { $("st").textContent = t; };
 
-  /* to the synth: straight to it before the sound is on, a message to the audio thread after */
-  function call(f, a, b, c) { if (node) node.port.postMessage([f, a, b, c]); else if (x) { x[f](a, b, c); } }
+  /* to the synth: straight to it before the sound is on, a message to the audio thread after. The picture at start goes as on the FM-1: after 2.2 seconds, or when something is touched */
+  function call(f, a, b, c) { if (f !== "jp_midi" || a < 0xF8) $("splash").hidden = true; if (node) node.port.postMessage([f, a, b, c]); else if (x) { x[f](a, b, c); } }
   const ui = (ev, arg) => call("jp_ui", ev >>> 0, arg | 0);
 
   /* what the FM-1 keeps in flash, kept in this browser */
@@ -271,7 +274,7 @@ registerProcessor("uranus", Uranus);
         script.connect(ctx.destination);
       }
       await go;
-      $("power").hidden = true;
+      $("power").hidden = true; setTimeout(() => { $("splash").hidden = true; }, 2200);
       say(ctx.sampleRate === 44100 ? "" : "This browser plays at " + ctx.sampleRate + " Hz, so the pitch is off.");
       window.uranus = { ctx, node, script };
     })();

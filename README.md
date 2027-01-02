@@ -43,7 +43,9 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 - **Step sequencer**: 16 steps recorded from the keys, with rests, ties, gate, swing and transposing from the keys.
 - **Split and dual**, as on the original: KEY MODE (GLO three times) gives WHOLE, SPLIT (the LOWER sound below the split point, the panel's sound above) or DUAL (both on every key), with eight voices per sound. LOWER is a stored sound, 1–256, with its own octave.
 - **Two sequencer tracks**: track 1 plays like the keys (through the split), track 2 always plays the LOWER sound. REC records track 1, REC again track 2.
-- **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). MIDI channel 10 plays the drums.
+- **Lock the sequence's sound** (from 1.2): hold PLAY for a second while it runs, and the sequence keeps its sound while you choose and play another. The screen shows its number, such as `SEQ 53`. Hold PLAY again, or stop, and it follows PRESETS as before. While it is locked each sound has eight voices and keeps its own chorus and flanger and its own amounts of delay and reverb. Not in SPLIT or DUAL.
+- **Move the sequence an octave** (from 1.2): hold PLAY and press OCT− or OCT+. All its notes move and stay there, and the keys keep their own octave. If the sequence is stopped, PLAY starts it.
+- **Early-80s analog-style drum machine**: BD, SD, LT, CP, RS, CB, CH and OH, each with TUNE, DECAY and LEVEL; eight patterns of 16 steps with an accent row, on the same clock as the arpeggiator and sequencer (swing too). Two kits to choose between, SOFT and the punchier HARD (KIT, from version 1.2). MIDI channel 10 plays the drums.
 - **256 sound slots, numbered 1–256**: 48 classics after the kinds of sound the original shipped with, 37 of URANUS 16's own, and 171 slots of your own on 86–256 (see *The sounds* below). Turn PRESETS fast to jump. Sounds saved with an earlier version stay as they were. Should you go back to an earlier version, your sounds are still there, without what that version doesn't know. Back them up first: a SAVE there can take away for good what came later, in other sounds too.
 - **Knobs that follow your hand**: one click is one step where a control has steps (waves, ranges, modes). Where it is stepless, slow turns are fine and quick ones cover the whole range in about a turn.
 - **Smooth knobs**: cutoff, resonance, PW, mixer, level and more glide over about 30 ms instead of stepping, from the panel and over MIDI.
@@ -75,7 +77,7 @@ Updating never overwrites sounds of your own: a new factory sound only goes into
 The [sound editor](https://jollybob66.github.io/uranus16/editor.html) runs in the browser, with nothing to install. It has all 60 controls that a sound is made of, and you hear it there or on your FM-1.
 
 - **The tabs** follow the way a sound is built: Sound source, Filter, Volume & keys, Movement, Effects and Rhythm. Each part of a sound has the same picture as on the FM-1, and it follows the knobs. **Everything** shows the whole panel at once.
-- **Rhythm** makes drum patterns and a sequence, and you hear them while you make them: in the browser, or on the FM-1 when it is connected and **Hear the FM-1** is chosen. Click the steps, or press **New beat** and **Make a new one**. For the sequence you choose the kind (Bass, Arpeggio, Melody, Acid, Slow pads), the key and the scale, how many notes, how large leaps and how much surprise. **Vary** changes a little. **Factory beat** gives a pattern the steps it came with.
+- **Rhythm** makes drum patterns and a sequence, and you hear them while you make them: in the browser, or on the FM-1 when it is connected and **Hear the FM-1** is chosen. Click the steps, or press **New beat** and **Make a new one**. For the sequence you choose the kind (Bass, Arpeggio, Melody, Acid, Slow pads), the key and the scale, how many notes, how large leaps and how much surprise. **Vary** changes a little. **Factory beat** gives a pattern the steps it came with. **SOFT** and **HARD** are the two drum kits: what you choose is heard at once, and changes KIT on a connected FM-1 too (version 1.2).
 - **Send to the FM-1** in Rhythm sends the pattern that is shown and chooses it there, or the sequence, which takes the place of both tracks and LENGTH. Nothing else on the FM-1 changes. **Put back** brings back what the FM-1 had there. **Get both from the FM-1** fetches its patterns and its sequence. This needs version 1.2 on the FM-1, and URANUS 16 chosen there.
 - **More** holds Compare (the sound as it was loaded), Vary, Start from scratch, files and links.
 - **Connect the FM-1** by USB (Chrome or Edge). What you turn on the screen turns on the synth, and the other way round. The name follows too, and a sound you choose with PRESETS opens in the editor.
@@ -134,7 +136,7 @@ The screen, from the top:
 | GLO | KEY ASSIGN › GLOBAL (voices, tuning, the sequencer's key mode, stereo width) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER sound, split point, octave) › LIGHTS (screen, buttons, keys, dimming) |
 | ARP | arpeggiator on/off |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. On the drum pages the 16 white keys are steps and the black keys choose the instrument (BD SD LT CP RS CB CH OH AC). |
-| PLAY | starts/stops the drum machine and sequencer (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
+| PLAY | starts/stops the drum machine and sequencer; held while the sequence runs, it locks the sequence's sound, or frees it; held with OCT− or OCT+, it moves the sequence an octave (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
 | REC | step recording of track 1, REC again track 2, REC again stores: the keys write steps, SEL a rest, EDIT a tie |
 | SAVE | press SAVE, choose a slot with PRESETS, press SAVE again. Any other button cancels. A new sound from the editor starts at the first free slot. |
 | OCT− / OCT+ | octave |
@@ -164,7 +166,7 @@ The browser version and the cheat sheet are built from the same source by `.gith
 
 ## Status
 
-Tested on a real FM-1: played as hard as it goes, with the reverb on, it peaked at 47 % CPU before the delay and LOW COMP were added (the GLOBAL page shows the load). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. The package also starts and plays in fm1-emu with both flash chips the FM-1 comes with. The real unit has the older one: if yours is from late 2026 or later, please tell how it goes.
+Tested on a real FM-1: version 1.2 peaked at about 60 % CPU with the sequence, the drums and as many keys as possible at once (the GLOBAL page shows the load: the highest of the last two seconds). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. The package also starts and plays in fm1-emu with both flash chips the FM-1 comes with. The real unit has the older one: if yours is from late 2026 or later, please tell how it goes.
 
 ## Thanks
 

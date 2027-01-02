@@ -43,7 +43,9 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 - **Stegsekvenser**: 16 steg som spelas in från tangenterna, med paus, bindning, gate, swing och transponering från tangenterna.
 - **Split och dual** som på originalet: KEY MODE (GLO tre gånger) ger WHOLE, SPLIT (LOWER-ljudet under splitpunkten, panelens ljud ovanför) eller DUAL (båda på varje tangent), med åtta röster per ljud. LOWER är ett sparat ljud, 1–256, med egen oktav.
 - **Två sekvensspår**: spår 1 spelas som tangenterna (genom splitten), spår 2 spelar alltid LOWER-ljudet. REC spelar in spår 1, REC igen spår 2.
-- **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Kanal 10 via MIDI spelar trummorna.
+- **Lås sekvensens ljud** (från 1.2): håll in PLAY en sekund medan den spelar, så behåller sekvensen sitt ljud medan du väljer och spelar ett annat. Skärmen visar dess nummer, till exempel `SEQ 53`. Håll in PLAY igen, eller stoppa, så följer den PRESETS som förut. Medan ljudet är låst har varje ljud åtta röster och behåller sin egen chorus och flanger och sin egen mängd delay och reverb. Går inte i SPLIT eller DUAL.
+- **Flytta sekvensen en oktav** (från 1.2): håll in PLAY och tryck OCT− eller OCT+. Alla toner flyttas och stannar där, och tangenterna behåller sin egen oktav. Om sekvensen står still startar PLAY den.
+- **Trummaskin i analog 80-talsstil**: BD, SD, LT, CP, RS, CB, CH och OH med TUNE, DECAY och LEVEL för varje, åtta mönster om 16 steg med accentrad, på samma klocka som arpeggiator och sekvenser (swing också). Två kit att välja mellan, SOFT och det hårdare HARD (KIT, från version 1.2). Kanal 10 via MIDI spelar trummorna.
 - **256 ljudplatser, numrerade 1–256**: 48 klassiker efter de ljudtyper som originalet levererades med, 37 av URANUS 16:s egna och 171 egna platser på 86–256 (se *Ljuden* nedan). Vrid PRESETS snabbt för att hoppa. Ljud som är sparade med en tidigare version är som de var. Går du tillbaka till en tidigare version finns dina ljud kvar, men utan det som den versionen inte känner till. Säkerhetskopiera dem först: om du sparar ett ljud där kan det som kommit senare försvinna för gott, också ur andra ljud.
 - **Rattar som följer handen**: ett klick är ett steg där reglaget har steg (vågformer, lägen). Där det är steglöst ger långsam vridning finlir, och snabb vridning tar hela området på ungefär ett varv.
 - **Mjuka rattar**: cutoff, resonans, PW, mixer, nivå med flera glider över ungefär 30 ms i stället för att hoppa i steg, både från panelen och via MIDI.
@@ -75,7 +77,7 @@ En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs 
 [Ljudeditorn](https://jollybob66.github.io/uranus16/editor.html) körs i webbläsaren, utan att något behöver installeras. Den har alla 60 reglage som ett ljud består av, och du hör ljudet där eller på din FM-1.
 
 - **Flikarna** följer hur ett ljud byggs: Sound source, Filter, Volume & keys, Movement, Effects och Rhythm. Varje del av ett ljud har samma bild som på FM-1, och den följer med när du vrider. **Everything** visar hela panelen på en gång.
-- **Rhythm** gör trumtakter och en sekvens, och du hör dem medan du gör dem: i webbläsaren, eller på FM-1 när den är ansluten och **Hear the FM-1** är valt. Klicka på stegen, eller tryck på **New beat** och **Make a new one**. För sekvensen väljer du sort (Bass, Arpeggio, Melody, Acid, Slow pads), tonart och skala, hur många toner, hur stora hopp och hur mycket överraskning. **Vary** ändrar lite. **Factory beat** ger en takt stegen som den hade från början.
+- **Rhythm** gör trumtakter och en sekvens, och du hör dem medan du gör dem: i webbläsaren, eller på FM-1 när den är ansluten och **Hear the FM-1** är valt. Klicka på stegen, eller tryck på **New beat** och **Make a new one**. För sekvensen väljer du sort (Bass, Arpeggio, Melody, Acid, Slow pads), tonart och skala, hur många toner, hur stora hopp och hur mycket överraskning. **Vary** ändrar lite. **Factory beat** ger en takt stegen som den hade från början. **SOFT** och **HARD** är de två trumkiten: det du väljer hörs direkt, och ändrar KIT också på en ansluten FM-1 (version 1.2).
 - **Send to the FM-1** i Rhythm skickar takten som visas och väljer den där, eller sekvensen, som då ersätter båda spåren och LENGTH. Inget annat ändras på FM-1. **Put back** lägger tillbaka det som FM-1 hade där. **Get both from the FM-1** hämtar dess takter och sekvens. Det kräver version 1.2 på FM-1, och att URANUS 16 är vald där.
 - **More** innehåller Compare (ljudet som det var när det laddades), Vary, Start from scratch, filer och länkar.
 - **Anslut FM-1** med USB och tryck på **Connect the FM-1** (Chrome eller Edge). Det du vrider på skärmen vrids på synten, och tvärtom. Namnet följer med, och ett ljud du väljer med PRESETS öppnas i editorn.
@@ -134,7 +136,7 @@ Skärmen, uppifrån och ner:
 | GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
-| PLAY | startar/stoppar trummaskinen och sekvensern (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
+| PLAY | startar/stoppar trummaskinen och sekvensern; hålls den in medan sekvensen spelar låser den sekvensens ljud, eller släpper det; hålls den in med OCT− eller OCT+ flyttas sekvensen en oktav (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
 | REC | stegsinspelning av spår 1, REC igen spår 2, REC igen sparar: tangenterna skriver steg, SEL ger en paus och EDIT en bindning |
 | SAVE | tryck SAVE, välj plats med PRESETS och tryck SAVE igen. Andra knappar avbryter. Ett nytt ljud från editorn börjar på den första lediga platsen. |
 | OCT− / OCT+ | oktav |
@@ -164,7 +166,7 @@ Webbversionen och fusklappen byggs ur samma källkod av `.github/workflows/pages
 
 ## Status
 
-Testad på en riktig FM-1: när man hamrar på allt vad det går, med reverben på, toppade den på 47 % CPU innan delay och LOW COMP kom till (belastningen syns på GLOBAL-sidan). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Paketet startar och spelar också i fm1-emu med båda flashchippen som finns i FM-1. Den riktiga har det äldre: är din från slutet av 2026 eller senare får du gärna berätta hur det går.
+Testad på en riktig FM-1: version 1.2 toppade på omkring 60 % CPU med sekvensen, trummorna och så många tangenter som möjligt på en gång (belastningen syns på GLOBAL-sidan: den högsta under de senaste två sekunderna). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Paketet startar och spelar också i fm1-emu med båda flashchippen som finns i FM-1. Den riktiga har det äldre: är din från slutet av 2026 eller senare får du gärna berätta hur det går.
 
 ## Tack
 

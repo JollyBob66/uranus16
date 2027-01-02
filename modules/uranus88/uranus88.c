@@ -14,6 +14,7 @@
  *   SAVE         SAVE, turn PRESETS to the slot, SAVE again (any other button: cancel)
  *   SEQ          SEQUENCER > DRUM MACHINE > DRUM KIT. On the two drum pages the keys are a step sequencer's: the 16 white
  *                keys the steps of the instrument chosen, the black keys choose it (BD SD LT CP RS CB CH OH AC)
+ *   PLAY         runs the sequencer and the drums; held while they run: the sequence keeps its sound; held with OCT-, OCT+: its notes an octave away
  *   OCT- / OCT+  the keys' octave                   HOME       the first page (held: fm1-dock's menu)
  *   GLO          ASSIGN > GLOBAL > KEY MODE > LIGHTS (the screen's brightness, the buttons' glow, the keys' LEDs,
  *                dimming when nothing is touched) */
@@ -79,6 +80,7 @@ static const char *const N_SK[] = {"PLAY", "TRANSP"};
 static const char *const N_PM[] = {"BOTH", "DRUMS", "SEQ"};
 static const char *const N_KM[] = {"WHOLE", "SPLIT", "DUAL"};
 static const char *const N_DRI[] = {"BD", "SD", "LT", "CP", "RS", "CB", "CH", "OH", "AC"};
+static const char *const N_KIT[] = {"SOFT", "HARD"};
 static const char *const N_BTNLT[] = {"OFF", "GLOW", "FULL"};
 static const char *const N_KEYLT[] = {"OFF", "PLAYED", "STEPS", "GLOW", "ALL"};
 static const char *const N_DIM[] = {"NEVER", "1 MIN", "5 MIN", "15 MIN"};
@@ -122,7 +124,7 @@ static const jp_page_t PAGES[NPAGES] = {
                          {1, G_SEQKEY, 1, K_ENUM, "SEQ KEY", N_SK}, {1, G_SPREAD, 127, K_10, "SPREAD", 0}}},
     {"DRUM MACHINE", CO_ORANGE, {{1, G_PATTERN, 7, K_INT1, "PATTERN", 0}, {1, G_PLAYMODE, 2, K_ENUM, "PLAY", N_PM},
                                  {1, G_DRLEVEL, 127, K_10, "LEVEL", 0}, {1, G_ACCENT, 127, K_10, "ACCENT", 0}}},
-    {"DRUM KIT", CO_ORANGE, {{1, G_DRINST, 8, K_ENUM, "INST", N_DRI}, {2, 0, 127, K_10, "TUNE", 0},
+    {"DRUM KIT", CO_ORANGE, {{3, G_KIT, 1, K_ENUM, "KIT", N_KIT}, {2, 0, 127, K_10, "TUNE", 0},
                              {2, 1, 127, K_10, "DECAY", 0}, {2, 2, 127, K_10, "LEVEL", 0}}},
     {"KEY MODE", CO_WHITE, {{1, G_KEYMODE, 2, K_ENUM, "MODE", N_KM}, {1, G_LOWER, JP_PATCHES - 1, K_PATCH, "LOWER", 0},
                             {1, G_SPLIT, 127, K_NOTE, "SPLIT", 0}, {1, G_LOWOCT, 3, K_OCT, "LOW OCT", 0}}},
@@ -235,6 +237,7 @@ static uint8_t valget(const jp_knob_t *k)
 {
     if (env_knob(k) && jp_p[P_VCFE3]) return 3u;
     if (k->glob == 2u) return jp_g[G_DRINST] < DR_N ? jp_dk[k->idx][jp_g[G_DRINST]] : 0u;   /* the kit's chosen voice */
+    if (k->glob == 3u) return jp_hard;
     if (!k->glob && k->idx == P_PW2 && jp_p[P_PWM2] == PW2_VCO1) return jp_p[P_PW];     /* it follows: what is heard */
     if (!k->glob && k->idx >= P_A3 && k->idx <= P_R3 && !jp_p[P_A3]) return jp_p[k->idx - P_A3 + P_A1];
     return k->glob ? jp_g[k->idx] : jp_p[k->idx];
@@ -248,7 +251,7 @@ static void valset(const jp_knob_t *k, int32_t v)       /* (of ENV, in VCF MODUL
         if (jp_g[G_DRINST] < DR_N) jp_dk[k->idx][jp_g[G_DRINST]] = (uint8_t)v;
         settings_due = H->ms() + 2000u;
     } else if (k->glob) {
-        jp_g[k->idx] = (uint8_t)v;
+        jp_g[k->idx] = (uint8_t)(k->glob == 3u ? v + 1 : v);
         settings_due = H->ms() + 2000u;
     } else if (jp_p[k->idx] != (uint8_t)v) {
         jp_p[k->idx] = (uint8_t)v;
@@ -356,6 +359,76 @@ static void key_leds(void)                      /* held keys lit; on the sequenc
     key_glow_shown = glow;
 }
 
+/* PLAY held while the sequence plays: its sound is locked, and PRESETS and the knobs are the keys' alone, until PLAY is held again or the sequence
+ * stops. So a press that may become a hold stops only when it is let go; a start is at once. PLAY held and OCT-, OCT+: the sequence's notes an
+ * octave down or up, for good, and the press is then neither a lock nor a stop. */
+#define HOLD_MS 700u
+enum { PH_UP, PH_WAIT, PH_DONE, PH_LOCKED };    /* PLAY: not down; it may stop or lock; it has done what it does; it has locked or freed */
+static uint8_t play_hold, lock_told;            /* (PRESETS has said that it is locked) */
+static uint32_t play_t0, lock_no;               /* the locked sound's number, 0: one from the editor, in no slot */
+static uint8_t lock_p[NP];                      /* the locked sound (jp_p2 is LOWER's again when it is free) */
+static void lock_set(void)
+{
+    uint32_t j;
+    for (j = 0; j < NP; j++) jp_p2[j] = lock_p[j];
+    lock_told = 0;
+    jp_seqlock = 1;
+}
+static void seq_lock(void)
+{
+    uint32_t j;
+    play_hold = PH_DONE;
+    if (jp_g[G_KEYMODE] != KM_WHOLE) { say("NOT IN SPLIT OR DUAL", 2000); return; }    /* (both layers are taken) */
+    play_hold = PH_LOCKED;
+    if (jp_seqlock) { jp_seqlock = 0; say("SEQ FOLLOWS PRESETS", 2000); return; }
+    for (j = 0; j < NP; j++) lock_p[j] = jp_p[j];   /* as it sounds now, saved or not */
+    lock_no = ed_new ? 0u : cur + 1u;
+    lock_set();
+    say("SEQ SOUND LOCKED", 2000);
+}
+static char *put(char *b, const char *s);
+static char *put_note(char *b, uint32_t v);
+static void seq_octave(int32_t up)              /* both tracks, all of it or nothing: so the way back is always there */
+{
+    static char text[32];
+    volatile uint8_t *const T[2] = {jp_seq, jp_seq2};
+    uint32_t t, i, lo = 128, hi = 0;
+    char *e;
+    if (play_hold == PH_LOCKED) { if (jp_seqlock) jp_seqlock = 0; else lock_set(); }   /* PLAY was down long enough to lock: that was not meant */
+    play_hold = PH_DONE;
+    for (t = 0; t < 2u; t++) for (i = 0; i < JP_STEPS; i++) if (T[t][i] < 128u) { if (T[t][i] < lo) lo = T[t][i]; if (T[t][i] > hi) hi = T[t][i]; }
+    if (lo > 127u) { say("SEQ IS EMPTY", 1500); return; }
+    if (up ? hi > 115u : lo < 24u) { say(up ? "SEQ: NO HIGHER" : "SEQ: NO LOWER", 1500); return; }
+    for (t = 0; t < 2u; t++) for (i = 0; i < JP_STEPS; i++) if (T[t][i] < 128u) T[t][i] = (uint8_t)(up ? T[t][i] + 12u : T[t][i] - 12u);
+    e = put_note(put(text, up ? "SEQ UP: " : "SEQ DOWN: "), up ? lo + 12u : lo - 12u);
+    if (hi != lo) put_note(put(e, " TO "), up ? hi + 12u : hi - 12u);
+    say(text, 2000);
+    settings_due = H->ms() + 2000u;
+}
+static void play_down(void)
+{
+    if (jp_seq_play && jp_g[G_PLAYMODE] != PM_DRUMS) { play_hold = PH_WAIT; play_t0 = H->ms(); return; }
+    jp_seq_play = !jp_seq_play;
+    play_hold = PH_DONE;
+}
+static void play_up(void)
+{
+    if (play_hold == PH_WAIT) { if (H->ms() - play_t0 >= HOLD_MS) seq_lock(); else jp_seq_play = 0; }
+    play_hold = PH_UP;
+}
+static void lock_poll(uint32_t now)             /* (draw) */
+{
+    uint32_t i, busy = 0;
+    if (!jp_seq_play || jp_g[G_PLAYMODE] == PM_DRUMS) { jp_seqlock = 0; if (play_hold) play_hold = PH_DONE; }     /* stopped, by whatever it was */
+    if (jp_g[G_KEYMODE] != KM_WHOLE) jp_seqlock = 0;
+    if (play_hold == PH_WAIT && now - play_t0 >= HOLD_MS) seq_lock();
+    if (jp_g[G_KEYMODE] == KM_WHOLE) {          /* the locked sound stays till its last note is gone */
+        busy = jp_seqlock;
+        for (i = 0; i < JP_NV; i++) if ((jv[i].layer && jv[i].st2) || (jv[i].llayer && jv[i].lgate)) busy = 1;
+    }
+    if (!busy) for (i = 0; i < NP; i++) jp_p2[i] = slot_val(jp_g[G_LOWER] % JP_PATCHES, i);   /* the LOWER patch, as saved */
+}
+
 static void page_go(uint32_t p) { page = (uint8_t)(p % NPAGES); }
 
 static void rec_store(void)                     /* a track's recording ends: track 1 sets the length, track 2 may grow it */
@@ -418,7 +491,8 @@ static void button(uint32_t id)
     if (jp_seq_rec && id == HB_BTN_EDIT) { rec_write(SEQ_TIE); return; }
     switch (id) {
     case HB_BTN_EDIT: case HB_BTN_SEL: case HB_BTN_ENV: case HB_BTN_LFO: case HB_BTN_FX: case HB_BTN_GLO: case HB_BTN_SEQ: row_next(id); break;
-    case HB_BTN_HOME:                           /* home: the first page (held 1.5 s, the host opens its menu) */
+    case HB_BTN_HOME:                           /* home: the first page (held 1.5 s, the host opens its menu, and keeps PLAY's way up to itself) */
+        play_hold = PH_UP;
         if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); }
         page_go(PG_VCO1);
         if (!msg || H->ms() >= msg_until) say("HOME  (HOLD: MENU)", 1200);
@@ -429,8 +503,8 @@ static void button(uint32_t id)
         say(jp_arp_on ? "ARPEGGIO ON" : "ARPEGGIO OFF", 900);
         break;
     case HB_BTN_PLAY:
-        if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); }
-        jp_seq_play = !jp_seq_play;
+        if (jp_seq_rec) { rec_store(); jp_seq_rec = 0; say("SEQUENCE STORED", 1200); jp_seq_play = !jp_seq_play; play_hold = PH_DONE; }
+        else play_down();
         break;
     case HB_BTN_REC: seq_rec_toggle(); break;
     case HB_BTN_SAVE:
@@ -447,8 +521,8 @@ static void button(uint32_t id)
             settings_due = H->ms() + 500u;
         }
         break;
-    case HB_BTN_OCT_DOWN: if (octave > 0u) octave--; settings_due = H->ms() + 2000u; break;
-    case HB_BTN_OCT_UP: if (octave < 4u) octave++; settings_due = H->ms() + 2000u; break;
+    case HB_BTN_OCT_DOWN: if (play_hold) { seq_octave(0); break; } if (octave > 0u) octave--; settings_due = H->ms() + 2000u; break;
+    case HB_BTN_OCT_UP: if (play_hold) { seq_octave(1); break; } if (octave < 4u) octave++; settings_due = H->ms() + 2000u; break;
     default: break;
     }
 }
@@ -518,12 +592,13 @@ static int cc_in(uint32_t cc, uint32_t v)       /* 1: a patch value's CC */
 /* The web editor and the synth tell each other which sound is on, on one CC of their own:
  *   0, the letters (32..95), then 1 (a sound: its values came first) or 5 (the same sound, another name)
  *   3 from the editor every other second: it listens. Only then does the synth send: 2, all values, the name.
- *   4 from the editor: does the synth know what 1.1 brought? 6: yes, and 7: what 1.2 did too (an older one says nothing) */
+ *   4 from the editor: does the synth know what 1.1 brought? 6: yes, and 7: what 1.2 did too (an older one says nothing)
+ *   8, 9: KIT is SOFT, is HARD. From the editor it is set; the synth says it after 7, and to an editor that listens when it changes */
 #define CC_ED 119u
-enum { ED_BEGIN = 0, ED_SOUND = 1, ED_ALL = 2, ED_HERE = 3, ED_ASK = 4, ED_RENAME = 5, ED_YES = 6, ED_YES12 = 7 };
+enum { ED_BEGIN = 0, ED_SOUND = 1, ED_ALL = 2, ED_HERE = 3, ED_ASK = 4, ED_RENAME = 5, ED_YES = 6, ED_YES12 = 7, ED_SOFT = 8, ED_HARD = 9 };
 #define ED_IDLE 255u
 static char ed_buf[JP_NAME];
-static uint8_t ed_n = ED_IDLE, ed_on, ed_at = ED_IDLE, ed_asked;
+static uint8_t ed_n = ED_IDLE, ed_on, ed_at = ED_IDLE, ed_asked, ed_kit;      /* ed_kit: the kit that the editor knows of (8, 9), 0 none */
 static uint32_t ed_ms;
 
 static void ed_end(uint32_t sound)
@@ -551,6 +626,7 @@ static void ed_in(uint32_t v)
     uint32_t j;
     if (v == ED_HERE) { ed_on = 1; ed_ms = H->ms(); return; }
     if (v == ED_ASK) { ed_asked = 1; return; }
+    if (v == ED_SOFT || v == ED_HARD) { ed_kit = (uint8_t)v; if (v - ED_SOFT != jp_hard) valset(&PAGES[PG_KIT].k[0], (int32_t)(v - ED_SOFT)); return; }
     if (v == ED_BEGIN) { for (j = 0; j < JP_NAME; j++) ed_buf[j] = 0; ed_n = 0; ed_at = ED_IDLE; return; }
     if (ed_n == ED_IDLE) return;
     if (v >= 32u) {
@@ -564,9 +640,10 @@ static void ed_in(uint32_t v)
 
 static void ed_poll(uint32_t now)               /* a few messages a time: the host's queue takes 64 */
 {
-    uint32_t n;
-    if (ed_asked) { ed_asked = 0; H->midi_send(0xB0u, CC_ED, ED_YES); H->midi_send(0xB0u, CC_ED, ED_YES12); }
-    if (ed_on && now - ed_ms > 5000u) { ed_on = 0; ed_at = ED_IDLE; }
+    uint32_t n, asked = ed_asked, kit = ED_SOFT + jp_hard;
+    if (asked) { ed_asked = ed_kit = 0; H->midi_send(0xB0u, CC_ED, ED_YES); H->midi_send(0xB0u, CC_ED, ED_YES12); }
+    if (ed_on && now - ed_ms > 5000u) { ed_on = ed_kit = 0; ed_at = ED_IDLE; }
+    if (ed_kit != kit && (ed_on || asked)) { ed_kit = (uint8_t)kit; H->midi_send(0xB0u, CC_ED, kit); }
     if (!ed_on) return;
     if (ed_dirty) { ed_dirty = 0; ed_at = 0; H->midi_send(0xB0u, CC_ED, ED_ALL); }
     for (n = 0; n < 8u && ed_at != ED_IDLE; n++, ed_at++) {
@@ -659,10 +736,14 @@ static void ui(uint32_t ev, int32_t arg)
             int32_t step = arg * FAR[turn_speed(id, arg)];
             int32_t t = ((save_mode ? save_to : cur) + JP_PATCHES * 4 + step) % JP_PATCHES;
             if (save_mode) save_to = (uint8_t)t;
-            else patch_load((uint32_t)t);
+            else {
+                patch_load((uint32_t)t);
+                if (jp_seqlock && !lock_told) { lock_told = 1; say("SEQ LOCKED  HOLD PLAY: FREE", 3000); }
+            }
         }
         break;
     case HB_EV_BTN_DOWN: button(id); break;
+    case HB_EV_BTN_UP: if (id == HB_BTN_PLAY) play_up(); break;
     case HB_EV_KEY_DOWN:
         if (id < 27u && DRUM_PAGE && !jp_seq_rec) { drum_key(id); break; }
         if (id < 27u) {
@@ -755,7 +836,7 @@ static void render(int32_t *out, uint32_t n)
         jp_cores = (uint8_t)(took ? 2u : 1u);
         eng_out(out, m, 1);
         busy = (H->ticks() - t0) * 256u / (m * 544u);
-        eng_load(busy);
+        eng_load(busy, m);
         out += 2u * m;
         n -= m;
         t0 = H->ticks();
@@ -787,6 +868,12 @@ static char *put_u(char *b, uint32_t v)
     *b = 0;
     return b;
 }
+static char *put_note(char *b, uint32_t v)      /* C0 = 12 */
+{
+    static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    b = put(b, NN[v % 12u]);
+    return v >= 12u ? put_u(b, v / 12u - 1u) : b;
+}
 
 static void val_text(const jp_knob_t *k, uint8_t v, char *b)
 {
@@ -800,12 +887,7 @@ static void val_text(const jp_knob_t *k, uint8_t v, char *b)
     case K_INT1: put_u(b, v + 1u); break;
     case K_INT0: put_u(b, v); break;
     case K_PATCH: put_u(b, v + 1u); break;
-    case K_NOTE: {
-        static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-        b = put(b, NN[v % 12u]);
-        if (v >= 12u) put_u(b, v / 12u - 1u);
-        break;
-    }
+    case K_NOTE: put_note(b, v); break;
     case K_VDEPTH: {                            /* what VOICE DEPTH does in this KEY ASSIGN mode */
         uint32_t m = as_base(jp_p[P_ASSIGN]);
         if (m == AS_CHORD) { put(b, N_CHORD[(uint32_t)v * 14u / 128u]); break; }
@@ -929,8 +1011,9 @@ static void draw_patch(void)
         } else put(b, N_AS[jp_p[P_ASSIGN] <= AS_SOLO_TR ? jp_p[P_ASSIGN] : 0u]);
         D_cv_text(68, 20, 0, b, C_SOFT);
         if (jp_seq_rec) x = chip(x, jp_seq_rec == 1 ? "REC 1" : "REC 2");
-        if (jp_seq_play) x = chip(x, "SEQ");
-        if (jp_arp_on) chip(x, "ARP");
+        if (jp_seqlock) { e = put(b, "SEQ "); if (lock_no) put_u(e, lock_no); else put(e, "---"); }     /* whose sound it keeps */
+        if (jp_seq_play) x = chip(x, jp_seqlock ? b : "SEQ");
+        if (jp_arp_on && x >= 148) chip(x, "ARP");     /* (no room beside REC and a locked SEQ) */
     }
     H->cv_blit(0, 0);
     draw_batt();
@@ -1048,7 +1131,7 @@ static void draw(uint32_t full)
     if (jp_g[G_DIM] & 3u && now - touched > DIM_MS[jp_g[G_DIM] & 3u] && q > 32u) q = 32u;   /* idle: the lowest */
     if (q != dim_q) { dim_q = q; full = 1; }    /* every colour changes: all of it again */
     if (jp_g[G_BTNLT] != btnlt_shown) { btnlt_shown = jp_g[G_BTNLT]; leds(); }
-    for (j = 0; j < NP; j++) jp_p2[j] = slot_val(jp_g[G_LOWER] % JP_PATCHES, j);   /* the LOWER patch, as saved */
+    lock_poll(now);
     j = batt_avg < 0 ? 0u : batt_lvl + 1u;
     if (!full && j != batt_shown) draw_batt();
     batt_shown = (uint8_t)j;
@@ -1061,6 +1144,7 @@ static void draw(uint32_t full)
         | (uint32_t)jp_seq_play << 11 | (uint32_t)(jp_seq_rec ? 1u : 0u) << 12 | (uint32_t)(jp_p[P_ASSIGN] & 7u) << 13
         | (uint32_t)(jp_g[G_KEYMODE] & 3u) << 16 | (uint32_t)jp_g[G_LOWER] << 18
         | (ed_named ? 1u + ed_seq % 63u : 0u) << 26;
+    if (jp_seqlock) sig = mix(sig, lock_no + 1u);
     if (sig != sh_patch) { sh_patch = sig; draw_patch(); leds(); }
     if (page != sh_page) { sh_page = page; sh_vals = ~0u; pic_ms = now - 1000u; draw_page(); leds(); }
     j = hot < 4u && hot_page == page && now - hot_ms < 1500u ? hot : 4u;
@@ -1418,7 +1502,7 @@ static void release(void)
         jv[i].nev = 0;
     }
     LA[0].nstack = LA[1].nstack = 0;
-    jp_seq_play = jp_seq_rec = 0;
+    jp_seq_play = jp_seq_rec = jp_seqlock = play_hold = 0;
     for (i = 0; i < 27u; i++) key_note[i] = 0;
     after_v = 0.0f;
 }
@@ -1428,6 +1512,7 @@ static void release(void)
  * message to data() with a check on it, and the answer back: 0, or one byte. So it is read one byte at a time, all of it with a
  * check of its own ('k': a step may be changed here meanwhile), and written a pattern at a time or everything at once.
  *   the bytes: the patterns (rows of 16 bits, the low byte first), LENGTH, track 1, track 2, the kit's TUNE, DECAY, LEVEL
+ *              (128 more in the first of those: KIT is HARD)
  *   'r' at          the byte at `at`                       'k' i             byte i of their CRC-32, taken at 'k' 0
  *   'w' at bytes..  written, all of them or none           'p' n             pattern n is the chosen one
  * Errors: 1 what cannot be, 2 it is recording, 3 not a message of these. A byte that was asked for has 256 added to it. */
@@ -1442,9 +1527,9 @@ static uint8_t rh_get(uint32_t i)
     if (i < RH_LEN) return (uint8_t)(jp_pat[i / 2u / DR_ROWS][i / 2u % DR_ROWS] >> (i & 1u) * 8u);
     if (i == RH_LEN) return jp_g[G_SEQLEN];
     if (i < RH_KIT) return i < RH_SEQ + JP_STEPS ? jp_seq[i - RH_SEQ] : jp_seq2[i - RH_SEQ - JP_STEPS];
-    return jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N];
+    return (uint8_t)(jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N] | (i == RH_KIT && jp_hard ? 128u : 0u));
 }
-static int rh_can(uint32_t i, uint32_t v) { return i < RH_LEN || (i == RH_LEN ? v < JP_STEPS : i < RH_KIT ? v < 128u || v >= SEQ_TIE : i < RH_N && v < 128u); }
+static int rh_can(uint32_t i, uint32_t v) { return i < RH_LEN || (i == RH_LEN ? v < JP_STEPS : i < RH_KIT ? v < 128u || v >= SEQ_TIE : i == RH_KIT || (i < RH_N && v < 128u)); }
 static void rh_set(uint32_t i, uint32_t v)
 {
     if (i < RH_LEN) {
@@ -1453,7 +1538,10 @@ static void rh_set(uint32_t i, uint32_t v)
     } else if (i == RH_LEN) jp_g[G_SEQLEN] = (uint8_t)v;
     else if (i < RH_SEQ + JP_STEPS) jp_seq[i - RH_SEQ] = (uint8_t)v;
     else if (i < RH_KIT) jp_seq2[i - RH_SEQ - JP_STEPS] = (uint8_t)v;
-    else jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N] = (uint8_t)v;
+    else {
+        if (i == RH_KIT && (v >> 7) != jp_hard) jp_g[G_KIT] = (uint8_t)((v >> 7) + 1u);
+        jp_dk[(i - RH_KIT) / DR_N][(i - RH_KIT) % DR_N] = (uint8_t)(v & 127u);
+    }
 }
 static uint32_t rh_crc(void)
 {

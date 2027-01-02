@@ -1,4 +1,4 @@
-# the player (site/index.html): what is saved in it is still there the next time, also what 1.1 keeps beside the banks. Run by run.sh.
+# the player (site/index.html): what is saved in it is still there the next time, also what 1.1 keeps beside the banks; and the picture at start. Run by run.sh.
 import base64,http.server,threading,functools
 from playwright.sync_api import sync_playwright
 bad=[]; ck=lambda c,m:(print('ok  ' if c else 'FAIL',m),bad.append(m) if not c else None)
@@ -21,6 +21,11 @@ with sync_playwright() as p:
     ck(s and any(r(s,3)[:2]) and r(s,3)[3]==2,'rätt värde på rätt plats: %s'%(s and list(r(s,3)[2:6])))
     go(); g.keyboard.down('a'); w(600); g.keyboard.up('a'); wide(5,1); c=kept(); t=newest(c)     # (with the sound on: the synth now runs in the audio thread)
     ck(t!=s and int.from_bytes(t[4:8],'little')==int.from_bytes(s[4:8],'little')+1 and r(t,3)==r(s,3) and r(t,5)[3]==1,'efter en omladdning, med ljudet på: det förra finns kvar och ett till sparas')
+    # the picture at start: behind the button, a little while after it, and gone at a touch
+    P=lambda:g.locator('#splash').is_visible(); go(); w(2500); ck(P() and g.evaluate('document.getElementById("splash").naturalWidth')==240 and g.locator('#power').is_visible(),'startbilden ligger kvar tills man startar')
+    g.click('#power'); g.wait_for_selector('#power',state='hidden'); w(700); ck(P(),'och en stund till'); w(2000); ck(not P(),'sedan syns skärmen')
+    go(); g.click('#power'); g.wait_for_selector('#power',state='hidden'); g.evaluate('document.activeElement.blur()'); g.keyboard.down('a'); w(50); ck(not P(),'en tangent: borta direkt'); g.keyboard.up('a')
+    go(); turn('KNOB 1',1); ck(not P(),'en ratt före starten: borta också'); go(); g.select_option('#sound','4'); w(50); ck(not P(),'ett valt ljud likaså')
     g.click('#reset'); ck(not any(kept()),'rensa tar bort allt'); ck(not errs,'inga fel på sidan %s'%errs[:3])
     b.close()
 print("KLART" if not bad else "FEL: %s"%bad)

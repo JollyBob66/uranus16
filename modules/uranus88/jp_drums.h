@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* URANUS 16: an early-80s analog-style drum machine, beside the synth. Eight analog-style voices (bass drum, snare, low
  * tom, clap, rim shot, cowbell, closed and open hi-hat), each with TUNE, DECAY and LEVEL; eight patterns of 16
- * steps with an accent row, played by the same clock as the arpeggiator and the sequencer. Everything here runs
+ * steps with an accent row, played by the same clock as the arpeggiator and the sequencer. From 1.2 there is a second kit, HARD (jp_hard), in the
+ * manner of the digital-and-analog machines that came after: the same eight, the same knobs, each hit another sound. Everything here runs
  * in the render, on core 0; included by jp_engine.h. */
 #ifndef JP_DRUMS_H
 #define JP_DRUMS_H
@@ -11,8 +12,10 @@ static volatile uint8_t jp_dk[3][DR_N];                  /* [0] tune [1] decay [
 static volatile uint8_t jp_dr_step_shown = 255;
 
 typedef struct {
-    uint8_t on;
+    uint8_t on, hard;                           /* hard: the kit it was hit with */
     float env, k, env2, k2;                     /* the body and a second envelope (noise, click, bursts) */
+    float ph3, inc3, sweep, fall, kfall;        /* HARD's: one more oscillator, how far it falls, one more envelope, */
+    float bell, kbell, kkbell, lp2, bp2;        /* one that bends (dr_bell), one more filter */
     float ph, ph2, inc, inc2, drop, kdrop;      /* oscillators, a pitch drop */
     float lp, bp, f;                            /* a filter */
     float vel;
@@ -27,6 +30,7 @@ static uint32_t dr_nz = 0x2545F491u;
 static float dbufL[JP_MAXN], dbufR[JP_MAXN];
 
 static const float DR_PAN[DR_N] = {0.0f, 0.05f, -0.3f, 0.12f, 0.3f, -0.32f, 0.38f, -0.22f};
+static uint8_t hat_hard;                        /* the kit of the hat that was hit last */
 static const float HAT_F[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
 
 static inline float dr_noise(void)
@@ -50,6 +54,175 @@ static void dr_trigger(uint32_t i, float vel, uint32_t sb)   /* from the clock o
     dr_pvel[i] = vel;
 }
 
+/* ---- the HARD kit. Each sound is made up here from how such a drum is built, and then held against measurements of a real one (pitch, envelope and
+ * spectrum over time, at several places of its knobs). None of it is a recording */
+#define jp_hard (jp_g[G_KIT] == 2u)
+#define DR_MS(ms) ((uint32_t)((ms) * 44.1f))
+static const float HAT_H[6] = {3870.0f, 5010.0f, 5790.0f, 6690.0f, 7150.0f, 8030.0f};
+
+static void dr_bell(jp_drum_t *d, float a)      /* an envelope that bends downwards: -a dB at 1 ms, -100 a at 10 */
+{
+    float c = a * 0.3321928f / (44.1f * 44.1f);     /* (in octaves: 2^(-c/2 t^2)) */
+    d->bell = 1.0f; d->kbell = 1.0f; d->kkbell = 1.0f - 0.6931472f * c * (float)JP_SUB;    /* (too near 1 for jp_exp2) */
+}
+
+static void dr_start_hard(jp_drum_t *d, uint32_t i, float t, float dc, float dk)
+{
+    d->ph = d->ph2 = d->ph3 = d->lp = d->bp = d->lp2 = d->bp2 = 0.0f;
+    d->drop = d->fall = 1.0f;
+    d->kdrop = d->kfall = 0.0f;
+    d->bell = d->kbell = d->kkbell = 1.0f;
+    switch (i) {
+    case DR_BD:                                 /* always the same deep tone in the end; TUNE: how high it falls from, and how slowly */
+        d->inc = 49.5f / JP_SR;
+        d->sweep = 2.1f + 1.5f * t;
+        d->kdrop = dr_k(0.0075f * jp_exp2(2.0f * t)); d->kfall = dr_k(0.009f);
+        d->k = dr_k(0.013f * jp_exp2(dc * 3.6f));
+        d->k2 = dr_k(0.0014f);
+        break;
+    case DR_SD:                                 /* two tones that fall into place; noise that swells up behind them */
+        d->inc = 132.0f * jp_exp2(0.83f * t) / JP_SR; d->inc2 = d->inc * 1.435f;
+        d->k = dr_k(0.029f);
+        d->k2 = dr_k(0.0025f);
+        d->kdrop = dr_k(0.009f); d->kfall = dr_k(0.006f);
+        dr_bell(d, 1.45e-3f * jp_exp2(-2.6f * dc));
+        break;
+    case DR_LT:                                 /* a tone, its octave and its twelfth, and a stick */
+        d->inc = 64.0f * jp_exp2(t) / JP_SR;
+        d->sweep = 0.4f;
+        d->k = dr_k(0.078f * jp_exp2(1.4f * dc));
+        d->kdrop = dr_k(0.03f); d->kfall = dr_k(0.025f);
+        d->k2 = dr_k(0.004f);
+        break;
+    case DR_CP:
+        d->f = 6.2831853f * (800.0f + t * 530.0f) / JP_SR;
+        d->k = dr_k(0.0035f);
+        d->k2 = dr_k(0.024f * dk);
+        d->kfall = dr_k(0.145f * dk);
+        d->env2 = d->fall = 0.0f;
+        break;
+    case DR_RS:                                 /* three tones, overdriven while they are strong: a crack that ends as a tone */
+        d->inc = (180.0f + t * 80.0f) / JP_SR; d->inc2 = d->inc * 2.071f; d->inc3 = d->inc * 4.52f;
+        d->ph = 0.516f; d->ph2 = 0.772f; d->ph3 = 0.515f;
+        dk = jp_exp2(2.0f * (dc - 0.39f));
+        d->k = dr_k(0.0083f * dk); d->kfall = dr_k(0.0047f * dk); d->k2 = dr_k(0.0023f * dk);
+        d->kdrop = dr_k(0.0004f);
+        break;
+    case DR_CB:                                 /* a thinner, brighter bell */
+        d->inc = 587.0f * (0.8f + 0.4f * t) / JP_SR; d->inc2 = 879.0f * (0.8f + 0.4f * t) / JP_SR;
+        d->f = 6.2831853f * 3400.0f * (0.8f + 0.4f * t) / JP_SR;
+        d->k = dr_k(0.004f);
+        d->k2 = dr_k(0.065f * dk);
+        break;
+    case DR_CH:
+        d->k = dr_k(0.013f * jp_exp2(2.8f * dc)); d->k2 = dr_k(0.006f);
+        hat_hard = 1;
+        dr[DR_OH].k = dr_k(0.004f); dr[DR_OH].t = DR_MS(100);
+        break;
+    case DR_OH:
+        d->k = dr_k(0.06f * jp_exp2(1.7f * dc)); d->k2 = dr_k(0.006f);
+        hat_hard = 1;
+        break;
+    }
+}
+
+static inline float dr_wrap(float ph) { return ph >= 1.0f ? ph - 1.0f : ph; }
+static inline float dr_over(float ph, float n) { ph *= n; return dr_sin(ph - (float)(int32_t)ph); }     /* its n:th harmonic */
+
+static inline float dr_hard(jp_drum_t *d, uint32_t i)          /* one frame of it */
+{
+    float x, y = 0.0f, hp;
+    if (!(d->t % JP_SUB)) d->kbell *= d->kkbell;
+    d->bell *= d->kbell;
+    switch (i) {
+    case DR_BD:
+        d->ph = dr_wrap(d->ph + d->inc * (1.0f + d->sweep * d->drop));
+        if (d->t > DR_MS(5)) d->drop *= d->kdrop;
+        if (d->t > DR_MS(12)) d->fall *= d->kfall;
+        if (d->t < DR_MS(60)) d->env *= 0.99991f / d->k;       /* (the knob's decay begins after that) */
+        x = dr_noise();
+        d->lp += (x - d->lp) * 0.45f;
+        y = 1.08f * jp_clip((0.62f + 1.5f * d->fall) * (dr_sin(d->ph) - 0.13f * dr_over(d->ph, 3.0f)) * d->env) + 0.6f * d->lp * d->env2;
+        break;
+    case DR_SD:
+        x = 1.0f + 0.35f * d->drop;
+        d->ph = dr_wrap(d->ph + d->inc * x); d->ph2 = dr_wrap(d->ph2 + d->inc2 * x);
+        d->drop *= d->kdrop; d->fall *= d->kfall;
+        x = dr_noise();
+        d->lp += (x - d->lp) * 0.36f;           /* the snares: between ~3 and ~8 kHz */
+        d->bp += (x - d->lp - d->bp) * 0.66f;
+        d->lp2 += (d->bp - d->lp2) * 0.58f;
+        y = 0.62f * jp_clip((1.35f * dr_sin(d->ph) + 0.48f * dr_sin(d->ph2)) * d->env) + d->lp2 * d->bell * (1.0f - d->fall) * 0.88f + x * d->env2 * 0.35f;
+        break;
+    case DR_LT:
+        d->ph = dr_wrap(d->ph + d->inc * (1.0f + d->sweep * d->drop));
+        d->drop *= d->kdrop; d->fall *= d->kfall;
+        if (d->t < DR_MS(70)) d->env *= 0.99985f / d->k;
+        y = 0.9f * jp_clip(1.2f * (dr_sin(d->ph) + (0.06f + 0.5f * d->fall) * dr_over(d->ph, 2.0f) + (0.13f + 0.1f * d->fall) * dr_over(d->ph, 3.0f)) * d->env)
+          + dr_noise() * (d->env2 * 0.3f + d->env * 0.01f);
+        break;
+    case DR_CP:                                 /* three bursts and a longer one, and a room that darkens */
+        if (d->t == DR_MS(11) || d->t == DR_MS(23) || d->t == DR_MS(32)) d->env = 1.0f;
+        if (d->t == DR_MS(32)) { d->env2 = 0.5f; d->fall = 0.14f; }
+        x = dr_noise();
+        hp = x * (d->env + d->env2);
+        d->lp += d->f * d->bp;
+        hp = hp - d->lp - 0.9f * d->bp;
+        d->bp += d->f * hp;
+        d->lp2 += d->f * d->bp2;
+        d->bp2 += d->f * (x * d->fall - d->lp2 - 0.3f * d->bp2);
+        d->fall *= d->kfall;
+        y = 1.25f * (d->bp + hp * 0.03f + d->bp2);
+        break;
+    case DR_RS:
+        d->ph = dr_wrap(d->ph + d->inc); d->ph2 = dr_wrap(d->ph2 + d->inc2); d->ph3 = dr_wrap(d->ph3 + d->inc3);
+        x = 3.3f * dr_sin(d->ph) * d->env + 5.4f * dr_sin(d->ph2) * d->fall + 2.55f * dr_sin(d->ph3) * d->env2;
+        x = x > 0.0f ? jp_clip(x) : 0.685f * jp_clip(x * 1.46f);       /* (it gives way sooner downwards) */
+        x += dr_noise() * d->drop * 0.5f;
+        d->fall *= d->kfall; d->drop *= d->kdrop;
+        d->lp += (x - d->lp) * 0.0176f;         /* without what is under ~125 Hz */
+        y = (x - d->lp) * 0.66f;
+        break;
+    case DR_CB:
+        d->ph = dr_wrap(d->ph + d->inc); d->ph2 = dr_wrap(d->ph2 + d->inc2);
+        x = ((d->ph < 0.5f ? 1.0f : -1.0f) + (d->ph2 < 0.5f ? 1.0f : -1.0f)) * (0.6f * d->env + 0.4f * d->env2);
+        d->lp += d->f * d->bp;
+        hp = x - d->lp - 0.5f * d->bp;
+        d->bp += d->f * hp;
+        y = d->bp * 0.42f;
+        break;
+    }
+    return y;
+}
+
+/* its two hats, n frames: a cymbal, which is noise with some tones in it, between 4 and 10 kHz, dense (so clipped a little), and a clank when closed */
+static void dr_hats_hard(float *L, float *R, uint32_t n)
+{
+    static float h[4];
+    jp_drum_t *c = &dr[DR_CH], *o = &dr[DR_OH];
+    float ht = (float)jp_dk[0][c->on ? DR_CH : DR_OH] * (1.0f / 127.0f), hm = (0.8f + 0.4f * ht) / JP_SR;
+    uint32_t i, j;
+    for (j = 0; j < n; j++) {
+        float m = 0.0f, x, yc, yo;
+        for (i = 0; i < 6u; i++) {
+            hat_ph[i] = dr_wrap(hat_ph[i] + HAT_H[i] * hm);
+            m += hat_ph[i] < 0.5f ? 1.0f : -1.0f;
+        }
+        x = m * 0.16f + dr_noise() * 0.9f;
+        h[0] = 0.58f * (h[0] + x - h[1]); h[1] = x;
+        h[2] += (h[0] - h[2]) * 0.76f;
+        h[3] += (h[2] - h[3]) * 0.76f;
+        x = jp_clip(2.2f * h[3]) * 0.21f;
+        yc = c->on ? (x * c->env + 0.07f * dr_sin(c->ph) * c->env2) * c->vel : 0.0f;
+        yo = o->on ? x * o->env * o->vel : 0.0f;
+        c->ph = dr_wrap(c->ph + 330.0f / JP_SR);
+        c->env *= c->k; c->env2 *= c->k2;
+        o->env *= o->t++ < DR_MS(45) ? 0.9999f : o->k;
+        L[j] += yc * (1.0f - DR_PAN[DR_CH]) + yo * (1.0f - DR_PAN[DR_OH]);
+        R[j] += yc * (1.0f + DR_PAN[DR_CH]) + yo * (1.0f + DR_PAN[DR_OH]);
+    }
+}
+
 static void dr_start(uint32_t i)
 {
     jp_drum_t *d = &dr[i];
@@ -60,6 +233,9 @@ static void dr_start(uint32_t i)
     d->vel = dr_pvel[i] * lv * lv * 1.25f;
     d->env = 1.0f;
     d->env2 = 1.0f;
+    d->hard = jp_hard;
+    if (d->hard) { dr_start_hard(d, i, t, dc, dk); return; }
+    if (i == DR_CH || i == DR_OH) hat_hard = 0;
     switch (i) {
     case DR_BD:
         d->inc = (38.0f + t * 42.0f) / JP_SR;
@@ -122,7 +298,8 @@ static void drums_render(uint32_t n)
             float pl = 1.0f - DR_PAN[i], pr = 1.0f + DR_PAN[i], g = d->vel, y = 0.0f, x;
             if (!d->on || i == DR_CH || i == DR_OH) continue;
             for (j = 0; j < JP_SUB; j++) {
-                switch (i) {
+                if (d->hard) y = dr_hard(d, i);
+                else switch (i) {
                 case DR_BD:
                     d->ph += d->inc * (1.0f + 2.4f * d->drop);
                     if (d->ph >= 1.0f) d->ph -= 1.0f;
@@ -177,7 +354,7 @@ static void drums_render(uint32_t n)
                 L[j] += y * pl;
                 R[j] += y * pr;
             }
-            if (d->env < 0.0002f && d->env2 < 0.0002f) d->on = 0;
+            if (d->env < 0.0002f && d->env2 < 0.0002f && !(d->hard && ((i == DR_SD && d->bell > 0.0002f) || (i == DR_CP && d->fall > 0.0002f)))) d->on = 0;
         }
         /* the hats: six square waves, high-passed twice, under the closed and the open envelope */
         hats = dr[DR_CH].on | dr[DR_OH].on;
@@ -185,7 +362,8 @@ static void drums_render(uint32_t n)
             jp_drum_t *c = &dr[DR_CH], *o = &dr[DR_OH];
             float ht = (float)jp_dk[0][DR_CH] * (1.0f / 127.0f), hm = 0.85f + 0.35f * ht, inc[6];
             for (i = 0; i < 6; i++) inc[i] = HAT_F[i] * hm / JP_SR;
-            for (j = 0; j < JP_SUB; j++) {
+            if (hat_hard) dr_hats_hard(L, R, JP_SUB);
+            else for (j = 0; j < JP_SUB; j++) {
                 float m = 0.0f, h1, h2, yc, yo;
                 for (i = 0; i < 6; i++) {
                     hat_ph[i] += inc[i];

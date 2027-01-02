@@ -14,7 +14,8 @@ with sync_playwright() as p:
     g.goto('http://127.0.0.1:8125/editor.html'); g.wait_for_function('window.uranusEd&&window.fm'); w=lambda ms=450:g.wait_for_timeout(ms)
     shot=lambda n:open(f'build/editor/fm_{n}.png','wb').write(base64.b64decode(g.evaluate('shot()')))
     cur=lambda:g.evaluate('fm.jp_cur()'); st=lambda:g.inner_text('#st'); ENC=int(open('build/editor/enc').read()); SAVE=int(open('build/editor/save').read())
-    g.evaluate('fm.jp_sound(9)'); w(100); g.click('#midi'); w(); ck(cur()==48,'koppla in: synten väljer editorns ljud (plats %d)'%(cur()+1)); shot('1')
+    HARD=lambda:g.evaluate('fm.jp_rh_at(177)')>127; KIT=lambda:g.locator('#kit button[aria-pressed=true]').text_content(); g.evaluate('fm.jp_rh(177,fm.jp_rh_at(177)|128)'); ck(KIT()=='SOFT' and HARD(),'(FM-1 har HARD, editorn SOFT)')
+    g.evaluate('fm.jp_sound(9)'); w(100); g.click('#midi'); w(); ck(KIT()=='HARD' and HARD(),'ansluten: editorn visar det kit som FM-1 har'); ck(cur()==48,'koppla in: synten väljer editorns ljud (plats %d)'%(cur()+1)); shot('1')
     g.select_option('#sound','60'); w(); ck(cur()==60,'byt ljud i editorn: synten på plats %d'%(cur()+1)); shot('2')
     g.evaluate(f'fm.jp_ui({ENC},1)'); w(700); ck(g.evaluate('uranusEd.S.slot')==61 and g.input_value('#name')==g.evaluate('document.querySelector("#sound").selectedOptions[0].textContent').split('  ')[1],'PRESETS på synten: editorn visar '+g.input_value('#name')+' / '+st())
     ck(g.evaluate('''()=>{const E=uranusEd;return [...new Uint8Array(fm.memory.buffer,fm.jp_slot(61),E.PAR.length)].join()===E.S.v.join()}'''),'med exakt samma värden')
@@ -32,6 +33,9 @@ with sync_playwright() as p:
     # ENV-3 to the filter (1.2)
     g.select_option('#sound','4'); w(); g.evaluate('i=>uranusEd.turn(i,3)',P('VCFENV')); w(900); ck('needs version' not in st(),'synten kan 1.2: '+st()); g.fill('#name','FILTER TRE'); w(); g.evaluate(f'fm.jp_ui({SAVE},0)'); w(100); g.evaluate(f'fm.jp_ui({SAVE},0)'); w(); k=cur()
     ck(g.evaluate('([k,a])=>new Uint8Array(fm.memory.buffer,fm.jp_slot(k),99)[a]',[k,P('VCFE3')])==1,'ENV-3 till filtret sparat på synten (plats %d)'%(k+1)); g.evaluate(f'fm.jp_ui({ENC},-1)'); w(700); ck(g.evaluate('i=>uranusEd.S.v[i]',P('VCFE3'))==0,'ljudet före: utan'); g.evaluate(f'fm.jp_ui({ENC},1)'); w(700); ck(g.evaluate('i=>uranusEd.S.v[i]',P('VCFE3'))==1,'valt igen: med')
+    # the drum kit, both ways
+    tab=lambda n:g.locator('[role=tab]').filter(has_text=n).first.click(); tab('Rhythm'); g.click('#kit button:text-is("SOFT")'); w(); ck(not HARD() and KIT()=='SOFT','SOFT i editorn: också på FM-1'); g.click('#kit button:text-is("HARD")'); w(); ck(HARD() and KIT()=='HARD','HARD likaså'); g.screenshot(path='build/editor/kit.png')
+    g.evaluate('fm.jp_rh(177,fm.jp_rh_at(177)&127)'); w(700); ck(KIT()=='SOFT' and not HARD(),'vridet på FM-1: editorn följer'); w(2500); ck(KIT()=='SOFT' and not HARD(),'och det står kvar'); tab('Everything')
     # a value that follows another's, turned on the synth: the editor has what the synth has, also after undo and redo
     import json; ENV,EDIT,KNOB=json.load(open('build/editor/ev')); ui=lambda e,n=0:(g.evaluate('([e,n])=>fm.jp_ui(e,n)',[e,n]),w(60)); PANEL='()=>{const E=uranusEd,u=new Uint8Array(fm.memory.buffer,fm.t_now(),E.PAR.length);return E.PAR.map((p,i)=>[p.id,u[i],E.S.v[i]]).filter(([k,a,b])=>a!==b).join(" ")}'
     eq=lambda t:ck(g.evaluate(PANEL)=='',t+': lika på båda '+g.evaluate(PANEL))
