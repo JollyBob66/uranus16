@@ -35,6 +35,9 @@ static uint32_t f_master(void) { return 4096; }
 static int32_t f_text_w(uint32_t b, const char *s) { (void)b; return (int32_t)strlen(s) * 8; }
 static int f_bank_load(void *p, uint32_t n) { (void)p; (void)n; return -1; }
 static int f_bank_save(const void *p, uint32_t n) { (void)p; (void)n; return 0; }
+static int f_bank_load_n(uint32_t b, void *p, uint32_t n) { (void)b; (void)p; (void)n; return -1; }
+static int f_bank_save_n(uint32_t b, const void *p, uint32_t n) { (void)b; (void)p; (void)n; return -1; }
+static uint32_t f_bank_free(void) { return 0; }
 static int f_c1_run(void (*fn)(uint32_t), uint32_t a) { fn(a); return 1; }
 static int f_c1_wait(void) { return 0; }
 
@@ -51,7 +54,7 @@ int main(int argc, char **argv)
     h.fill = f_fill; h.text = f_text; h.cv_begin = f_cv_begin; h.cv_rect = f_cv_rect; h.cv_line = f_cv_line;
     h.cv_pixel = f_cv_pixel; h.cv_text = f_cv_text; h.cv_blit = f_cv_blit; h.led = f_led; h.rand = f_rand;
     h.load = f_load; h.save = f_save; h.midi_send = f_midi_send; h.master = f_master; h.text_w = f_text_w;
-    h.bank_load = f_bank_load; h.bank_save = f_bank_save; h.c1_run = f_c1_run; h.c1_wait = f_c1_wait;
+    h.bank_load = f_bank_load; h.bank_save = f_bank_save; h.bank_load_n = f_bank_load_n; h.bank_save_n = f_bank_save_n; h.bank_free = f_bank_free; h.c1_run = f_c1_run; h.c1_wait = f_c1_wait;
     hb_module.init(&h);
     jp_g[G_VOICES] = VO_8;
     while (fgets(line, sizeof line, stdin)) {
