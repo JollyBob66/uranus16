@@ -54,6 +54,22 @@ GPL-3.0. Projektet är inofficiellt och inte knutet till Roland eller M-VAVE. Du
 
 ## Ljuden
 
+Från version 1.2 har URANUS 16 100 nya ljud från 1980-talet, blandade så att du kan börja på 1 och gå uppåt: syntpop, italodisco, filmmusik, ballader, arkadspel, tidig house. Alla är programmerade för URANUS 16, utan samplingar. Namnen antyder en stämning eller en plats.
+
+**Tryck på PLAY**, så spelar ljudet en egen slinga. Välj ett annat ljud, så tar dess slinga över vid nästa takt. TEMPO bestämmer du, och trummorna spelar med som du har ställt in dem (DRUM MACHINE › PLAY). När du har spelat in en egen sekvens spelar PLAY den i stället.
+
+| Platser | Ljud |
+| --- | --- |
+| 1–25 | URANUS RISE, BASILDON SEQ, MONTREAL 83, FINAL FLIGHT, MANCHESTER, POCKET BLIP, MUNICH DISCO, TOKYO GLASS, UPSTAIRS, DUSSELDORF, OSLO RIFF, WIEN STRINGS, ENOUGH PLUCK, JUMP START, LEATHER BASS, MERSEY CHOIR, MIAMI NIGHTS, LYON LASER, HAMBURG NITE, ROBOT CHOIR, BEVERLY LEAD, CAR STRINGS, BERLIN METAL, POWER BALLAD, BLADE CITY |
+| 26–50 | RIMINI BASS, SHEFFIELD LD, ALPINE PAD, FOUNDRY HIT, TOY PARADE, STADIUM SOLO, ROLLER DISCO, ACID CELLAR, CANDLE LIGHT, HIGH SCORE, MARINA DRIVE, DINER ORGAN, GRID LINES, FRETLESS 86, CRYSTAL RAIN, DETROIT CHRD, PYRO BRASS, SAUCER, BRONX ROCK, SATIN STRGS, RAVE SIREN, ATTIC LIGHTS, ROOFTOP SAX, COIN DROP, LAST DANCE |
+| 51–75 | SPEEDBOAT, SKINNY TIE, OFFWORLD, CHICAGO ORG, WINTER TRAIN, SLAP TALK, MUSIC BOX 82, SOHO STAB, PAN PIPE 85, BOSS LEVEL, PROM NIGHT, MODEM LOVE, CRYPT ORGAN, TURBO LEAD, IBIZA SUNSET, TALKING BOX, GHENT STOMP, ICE SKATER, PASTEL POLY, HARBOR HARP, POPLOCK, DEEP TRENCH, JACK BASS, STOCKHOLM 84, CABIN KNIFE |
+| 76–100 | HAIRSPRAY, NIGHT PATROL, SILICON KID, RHEIN PAD, BIG HIT 86, COLOGNE SEQ, CRACKED PNO, BAT WINGS, VIDEO DATE, BOOMBOX SUB, NEWSROOM 6, DESERT MOON, EYELINER, QUIZ SHOW, MILANO NITE, SUNSET STRIP, PAPER DOLLS, ZAP ATTACK, RAIN GUITAR, PARIS METRO, LAUNCH PAD, PICK ME UP, FOG MACHINE, GALAXY HALL, LAST TRAIN |
+| 101–256 | dina egna (börjar som INIT) |
+
+**Har du redan sparade ljud på din FM-1?** Då flyttas inget när du uppdaterar: dina ljud och de äldre fabriksljuden ligger kvar där de är, och de 100 nya läggs på tomma platser från 86 och uppåt. Vill du ha den nya listan från 1 ansluter du FM-1 med USB och trycker på **Get the 100 new sounds** i editorns **Library**. Den gör först en fil av FM-1 som den är. Dina egna ljud behålls, och de som är i vägen flyttas till en plats efter 100.
+
+<details><summary>Den äldre listan, från version 1.0 och 1.1</summary>
+
 Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de ljudtyper som originalet från 1981 levererades med, justerade genom att mäta klangens ljushet, filterrörelse och attack mot inspelningar av instrumentet. Inga av tillverkarens egna inställningar används, och ljuden har ingen chorus eftersom originalet saknade det.
 
 | Platser | Grupp | Ljud |
@@ -67,8 +83,11 @@ Alla fabriksljud är programmerade för URANUS 16. 1–48 är imitationer av de 
 | 69–72 | Arpeggio | ARP PLUCK, ARP BLIP, RANDOM BLIPS, SEQ OCTAVE |
 | 73–76 | Atmosfär | DEEP SPACE, DARK DRONE, OCEAN, MOVIE TITLES |
 | 77–81 | 80-tal | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD, EYES BASS |
-| 82–85 | Flanger och phaser | JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS (nya i 1.2; har du redan ett eget ljud på platsen ligger ditt kvar) |
-| 86–256 | USER | dina egna (börjar som INIT) |
+| 82–85 | Flanger och phaser | JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS |
+
+Du kan ha dem även på en FM-1 med den nya listan: ladda ner [older-sounds.uranus16](https://jollybob66.github.io/uranus16/older-sounds.uranus16) och öppna den i editorn (**More**, **Open file**).
+
+</details>
 
 En uppdatering skriver aldrig över dina egna ljud: ett nytt fabriksljud läggs bara på en plats som fortfarande är tom.
 
@@ -136,7 +155,7 @@ Skärmen, uppifrån och ner:
 | GLO | KEY ASSIGN › GLOBAL (röster, stämning, sekvenserns tangentläge, stereobredd) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER-ljud, splitpunkt, oktav) › LIGHTS (skärm, knappar, tangenter, dimning) |
 | ARP | arpeggiatorn på/av |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. På trumsidorna är de 16 vita tangenterna steg och de svarta tangenterna väljer instrument (BD SD LT CP RS CB CH OH AC). |
-| PLAY | startar/stoppar trummaskinen och sekvensern; hålls den in medan sekvensen spelar låser den sekvensens ljud, eller släpper det; hålls den in med OCT− eller OCT+ flyttas sekvensen en oktav (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
+| PLAY | startar/stoppar trummaskinen och ljudets egen slinga, eller sekvensen som du har spelat in; hålls den in medan sekvensen spelar låser den sekvensens ljud, eller släpper det; hålls den in med OCT− eller OCT+ flyttas sekvensen en oktav (DRUM MACHINE › PLAY väljer BOTH, DRUMS eller SEQ) |
 | REC | stegsinspelning av spår 1, REC igen spår 2, REC igen sparar: tangenterna skriver steg, SEL ger en paus och EDIT en bindning |
 | SAVE | tryck SAVE, välj plats med PRESETS och tryck SAVE igen. Andra knappar avbryter. Ett nytt ljud från editorn börjar på den första lediga platsen. |
 | OCT− / OCT+ | oktav |

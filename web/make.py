@@ -51,6 +51,7 @@ for t, after in (("PULSE WIDTH", "VCO-2"), ("ENV-3", "ENV-2 (VCA)"), ("FLANGER",
 # a value without a knob of its own: ENV in VCF MODULATION has it for its fourth choice
 m = re.search(r"jp_knob_t K_VCFE3 = \{0, P_VCFE3, 1, K_ENUM, \"(\w+)\", (N_\w+)\};", C); i = params.index("P_VCFE3"); par[i] = {"id": "VCFE3", "cc": cc[i], "max": 1, "kind": "K_ENUM", "label": m[1], "names": names[m[2]], "neu": neu(i), "hid": 1}
 assert sorted(par) == list(range(len(params))), "a value without a knob"
+(R / "site/older-sounds.uranus16").write_bytes((R / "web/older-sounds.uranus16").read_bytes())      # the factory sounds of 1.0 and 1.1, for the library (Open file)
 bank = (R / "web/fm1bank.js").read_text()
 assert all(re.search(rf"#define {m} (0x\w+)u", C)[1] in bank for m in ("LIB_MAGIC", "ST_MAGIC")), "fm1bank.js: KINDS lacks a bank the firmware saves"
 # the drums and the sequence as the FM-1 has them from the start

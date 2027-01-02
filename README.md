@@ -54,6 +54,22 @@ GPL-3.0. An unofficial project, not affiliated with Roland or M-VAVE. You instal
 
 ## The sounds
 
+From version 1.2 URANUS 16 comes with 100 new sounds from the 1980s, mixed so that you can start at 1 and go up: synth pop, Italo disco, film music, ballads, arcade games, early house. Every one was programmed for URANUS 16, without samples. The names hint at a mood or a place.
+
+**Press PLAY**, and the sound plays a phrase of its own. Choose another sound, and its phrase takes over at the next bar. TEMPO is yours, and the drums play along as you have set them (DRUM MACHINE › PLAY). When you have recorded a sequence of your own, PLAY plays that instead.
+
+| Slots | Sounds |
+| --- | --- |
+| 1–25 | URANUS RISE, BASILDON SEQ, MONTREAL 83, FINAL FLIGHT, MANCHESTER, POCKET BLIP, MUNICH DISCO, TOKYO GLASS, UPSTAIRS, DUSSELDORF, OSLO RIFF, WIEN STRINGS, ENOUGH PLUCK, JUMP START, LEATHER BASS, MERSEY CHOIR, MIAMI NIGHTS, LYON LASER, HAMBURG NITE, ROBOT CHOIR, BEVERLY LEAD, CAR STRINGS, BERLIN METAL, POWER BALLAD, BLADE CITY |
+| 26–50 | RIMINI BASS, SHEFFIELD LD, ALPINE PAD, FOUNDRY HIT, TOY PARADE, STADIUM SOLO, ROLLER DISCO, ACID CELLAR, CANDLE LIGHT, HIGH SCORE, MARINA DRIVE, DINER ORGAN, GRID LINES, FRETLESS 86, CRYSTAL RAIN, DETROIT CHRD, PYRO BRASS, SAUCER, BRONX ROCK, SATIN STRGS, RAVE SIREN, ATTIC LIGHTS, ROOFTOP SAX, COIN DROP, LAST DANCE |
+| 51–75 | SPEEDBOAT, SKINNY TIE, OFFWORLD, CHICAGO ORG, WINTER TRAIN, SLAP TALK, MUSIC BOX 82, SOHO STAB, PAN PIPE 85, BOSS LEVEL, PROM NIGHT, MODEM LOVE, CRYPT ORGAN, TURBO LEAD, IBIZA SUNSET, TALKING BOX, GHENT STOMP, ICE SKATER, PASTEL POLY, HARBOR HARP, POPLOCK, DEEP TRENCH, JACK BASS, STOCKHOLM 84, CABIN KNIFE |
+| 76–100 | HAIRSPRAY, NIGHT PATROL, SILICON KID, RHEIN PAD, BIG HIT 86, COLOGNE SEQ, CRACKED PNO, BAT WINGS, VIDEO DATE, BOOMBOX SUB, NEWSROOM 6, DESERT MOON, EYELINER, QUIZ SHOW, MILANO NITE, SUNSET STRIP, PAPER DOLLS, ZAP ATTACK, RAIN GUITAR, PARIS METRO, LAUNCH PAD, PICK ME UP, FOG MACHINE, GALAXY HALL, LAST TRAIN |
+| 101–256 | your own (start as INIT) |
+
+**Already have sounds saved on your FM-1?** Then nothing moves when you update: your sounds and the older factory sounds stay where they are, and the 100 new ones go into empty slots from 86 on. If you want the new list from 1, connect the FM-1 by USB and press **Get the 100 new sounds** in the editor's **Library**. It first makes a file of the FM-1 as it is. Your own sounds are kept, and those that are in the way move to a slot after 100.
+
+<details><summary>The older list, from version 1.0 and 1.1</summary>
+
 Every factory sound was programmed for URANUS 16. 1–48 are imitations of the kinds of sound the 1981 original shipped with, tuned by measuring brightness, filter movement and attack against recordings of the instrument; none of the maker's own settings are used, and they have no chorus, as the original had none.
 
 | Slots | Group | Sounds |
@@ -67,8 +83,11 @@ Every factory sound was programmed for URANUS 16. 1–48 are imitations of the k
 | 69–72 | Arpeggio | ARP PLUCK, ARP BLIP, RANDOM BLIPS, SEQ OCTAVE |
 | 73–76 | Atmosphere | DEEP SPACE, DARK DRONE, OCEAN, MOVIE TITLES |
 | 77–81 | 80s | HERO BRASS, ITALO BASS, NEW ROMANTIC, POP SAW LEAD, EYES BASS |
-| 82–85 | Flanger & phaser | JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS (new in 1.2; in a slot where you already have a sound of your own, yours stays) |
-| 86–256 | USER | your own (start as INIT) |
+| 82–85 | Flanger & phaser | JET STRINGS, RIPPER LEAD, PHASE PIANO, METAL BASS |
+
+On an FM-1 with the new list you can still have them: download [older-sounds.uranus16](https://jollybob66.github.io/uranus16/older-sounds.uranus16) and open it in the editor (**More**, **Open file**).
+
+</details>
 
 Updating never overwrites sounds of your own: a new factory sound only goes into a slot that is still empty.
 
@@ -136,7 +155,7 @@ The screen, from the top:
 | GLO | KEY ASSIGN › GLOBAL (voices, tuning, the sequencer's key mode, stereo width) › KEY MODE (WHOLE / SPLIT / DUAL, LOWER sound, split point, octave) › LIGHTS (screen, buttons, keys, dimming) |
 | ARP | arpeggiator on/off |
 | SEQ | SEQUENCER › DRUM MACHINE › DRUM KIT. On the drum pages the 16 white keys are steps and the black keys choose the instrument (BD SD LT CP RS CB CH OH AC). |
-| PLAY | starts/stops the drum machine and sequencer; held while the sequence runs, it locks the sequence's sound, or frees it; held with OCT− or OCT+, it moves the sequence an octave (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
+| PLAY | starts/stops the drum machine and the sound's own phrase, or the sequence you recorded; held while the sequence runs, it locks the sequence's sound, or frees it; held with OCT− or OCT+, it moves the sequence an octave (DRUM MACHINE › PLAY chooses BOTH, DRUMS or SEQ) |
 | REC | step recording of track 1, REC again track 2, REC again stores: the keys write steps, SEL a rest, EDIT a tie |
 | SAVE | press SAVE, choose a slot with PRESETS, press SAVE again. Any other button cancels. A new sound from the editor starts at the first free slot. |
 | OCT− / OCT+ | octave |

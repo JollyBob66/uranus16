@@ -42,11 +42,7 @@ for btn, l in WAY:
         rows += f'<tr class="{c}{" first" if not i else ""}">' + (f'<th class="btn" rowspan="{len(l)}"><kbd>{btn}</kbd></th>' if not i else "") + f"<th>{e(p.replace('  ', ' '))}</th>" + "".join(cell(k) for k in ks) + "</tr>"
 fac = [m[1] for m in re.finditer(r'\}, "([^"]+)"\},', S)]
 snd = [fac[int(i)] for i in re.findall(r"\d+", re.search(r"LIST\[JP_LIST\] = \{(.*?)\};", S, re.S)[1])]; NF = len(snd)     # the list of an FM-1 without saved sounds
-grp = [(int(a), {"80S": "80s"}.get(n, n.capitalize())) for a, n in (g.split(" ", 1) for g in re.search(r"new list: (.*?) \*/", S)[1].split(", "))]
-sounds = ""
-for i, (a, n) in enumerate(grp):
-    z = grp[i + 1][0] if i + 1 < len(grp) else NF + 1
-    sounds += f'<div class="g{" big" if z - a > 10 else ""}"><h3>{e(n)}</h3><ol start="{a}">' + "".join(f'<li value="{j}">{e(snd[j - 1])}</li>' for j in range(a, z)) + "</ol></div>"
+sounds = '<ol>' + "".join(f'<li value="{j}">{e(n)}</li>' for j, n in enumerate(snd, 1)) + "</ol>"
 DR = names["N_DRI"]; FULL = dict(BD="bass drum", SD="snare", LT="low tom", CP="clap", RS="rim shot", CB="cowbell", CH="closed hat", OH="open hat", AC="accent")
 W = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}; BK = [int(x) for x in re.search(r"BLACK_KEY\[DR_ROWS\] = \{([^}]*)\}", C)[1].split(",")]
 kb, w = "", 0
@@ -79,7 +75,7 @@ tbody th, td {{ padding: .65mm 1.2mm; vertical-align: top; }} tbody th:not(.btn)
 td i {{ font-style: normal; color: #fff; background: #55585c; border-radius: .5mm; padding: 0 1mm; margin-left: 1.2mm; font-size: 9.2pt; }}
 td small {{ font-size: 9.7pt; margin-left: 1.6mm; color: #3d3f42; }} td small span:not(:last-child)::after {{ content: " ·"; }}
 .cols {{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 4mm; }}
-.sounds {{ display: grid; grid-template-columns: repeat(9, 1fr); gap: .5mm 3mm; margin-top: 2mm; }} .big {{ grid-column: span 4; grid-row: span 2; }} .big ol {{ columns: 4; column-gap: 4mm; }}
+.sounds {{ margin-top: 2.5mm; }} .sounds ol {{ columns: 10; column-gap: 2mm; }}
 ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1.2; }} li {{ white-space: nowrap; }} li::before {{ content: attr(value) " "; color: #77797c; }}
 .kb {{ position: relative; height: 23mm; margin: 1.5mm 0 1.5mm; }} .kb div {{ position: absolute; text-align: center; font-weight: 600; }}
 .w {{ width: 6.25%; top: 0; bottom: 0; border: .25mm solid #17181a; border-radius: 0 0 1mm 1mm; padding-top: 13.9mm; background: linear-gradient(#fff 84%, var(--c) 84%); }}
@@ -87,7 +83,7 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 .b {{ width: 4.2%; height: 13.5mm; background: #17181a; color: #fff; z-index: 2; padding-top: 7.5mm; font-size: 10pt; border-radius: 0 0 .7mm .7mm; }}
 .two {{ break-before: page; }} footer {{ margin-top: 2.5mm; font-size: 9.5pt; color: #55585c; }} a {{ color: inherit; }}
 @media screen {{ body {{ background: #d9dadb; padding: 14px; }} section {{ background: #fff; padding: 9mm 10mm; margin-bottom: 14px; max-width: 297mm; overflow-x: auto; }} }}
-@media screen and (max-width: 900px) {{ section {{ padding: 14px; }} .cols {{ grid-template-columns: 1fr; }} .sounds {{ grid-template-columns: repeat(2, 1fr); }} .big {{ grid-column: 1 / -1; }} .big ol {{ columns: 2; }} table {{ min-width: 760px; }} .kb {{ min-width: 560px; }} header {{ flex-wrap: wrap; }} }}
+@media screen and (max-width: 900px) {{ section {{ padding: 14px; }} .cols {{ grid-template-columns: 1fr; }} .sounds ol {{ columns: 3; }} table {{ min-width: 760px; }} .kb {{ min-width: 560px; }} header {{ flex-wrap: wrap; }} }}
 </style></head><body>
 <section><header><h1>URANUS 16</h1><p>Every page and knob. The button on the left opens its first page; press again for the next. Squares on the screen show which.</p></header>
 <table><thead><tr><th>Button</th><th>Page</th><th style="width:22%">Knob 1</th><th style="width:25%">Knob 2</th><th style="width:21%">Knob 3</th><th style="width:18%">Knob 4</th></tr></thead><tbody>{rows}</tbody></table>
@@ -95,13 +91,13 @@ ol {{ margin: 0; padding: 0; list-style: none; font-size: 10.3pt; line-height: 1
 <section class="two"><header><h1>URANUS 16</h1><p>Sounds, drums and everyday moves</p></header>
 <div class="sounds">{sounds}</div>
 <div class="cols"><div><h2>Sounds</h2>
-<p><b>PRESETS</b> picks a sound, 1–256. Slots {NF + 1}–256 are free for your own.</p>
+<p><b>PRESETS</b> picks a sound, 1–256. Slots {NF + 1}–256 are free for your own. An FM-1 where you saved sounds before 1.2 keeps its older list.</p>
 <p><b>Save:</b> <kbd>SAVE</kbd>, turn PRESETS to a slot, <kbd>SAVE</kbd> again. Any other button cancels.</p>
 <p><b>ALGORITHM</b> is the filter cutoff on every page.</p>
 <p><kbd>OCT −</kbd> <kbd>OCT +</kbd> move the keys. <kbd>HOME</kbd> goes to VCO-1; hold it for the FM-1's menu.</p>
 <p>Press harder for louder and brighter (the two lower key rows). Top right on the screen: the battery.</p></div>
 <div><h2>Playing and recording</h2>
-<p><kbd>ARP</kbd>: the arpeggiator. <kbd>PLAY</kbd>: the sequencer and the drums. <b>Hold PLAY</b> while they run to lock the sequence's sound or free it. PLAY + <kbd>OCT −</kbd> <kbd>OCT +</kbd> moves its notes.</p>
+<p><kbd>ARP</kbd>: the arpeggiator. <kbd>PLAY</kbd>: the drums and the sound's own phrase, or the sequence you recorded. <b>Hold PLAY</b> while they run to lock the sequence's sound or free it. PLAY + <kbd>OCT −</kbd> <kbd>OCT +</kbd> moves its notes.</p>
 <p><kbd>REC</kbd> records track 1: a key is a step, <kbd>SEL</kbd> a rest, <kbd>EDIT</kbd> a tie. <kbd>REC</kbd> again: track 2 (the LOWER sound), then done.</p>
 <p><b>VOICE DEPTH</b> (<kbd>GLO</kbd>, knob 2) fattens the sound. POLY: a 2nd, then a 3rd detuned voice. SOLO: sub octaves. UNISON: wider. CHORD: 14 chords. (TR modes: every key attacks.)</p>
 <p><b>Two sounds:</b> KEY MODE, SPLIT or DUAL, eight voices each.</p></div>

@@ -1,6 +1,8 @@
 <!-- The text for the release v1.2.0 on GitHub, title "URANUS 16 v1.2.0". Nothing reads this file. -->
-**New: a screen that shows what the knobs do, an editor in tabs with a Rhythm page, and four new sounds.**
+**New: a screen that shows what the knobs do, an editor in tabs with a Rhythm page, and 100 new sounds.**
 
+- **100 new sounds from the 1980s**, mixed so that you can start at 1 and go up. **Press PLAY**, and each of them plays a phrase of its own. A sequence you have recorded plays instead of it.
+- **Your own sounds stay where they are.** On an FM-1 with saved sounds the older list stays too, and the new sounds go into empty slots from 86 on. To get the new list from 1: connect by USB, open **Library** in the [sound editor](https://jollybob66.github.io/uranus16/editor.html) and press **Get the 100 new sounds**. It makes a file of the FM-1 first, and keeps every sound of your own.
 - **The screen**: every page has a picture of what it does, such as the wave, the filter's curve or the envelope, and it moves as you turn. The four values are larger, and small squares show where you are among a button's pages. The CPU figure is on the GLOBAL page and stands still: it is the highest of the last two seconds.
 - **The [sound editor](https://jollybob66.github.io/uranus16/editor.html)** has tabs in the order a sound is built, with the same pictures. **Everything** still shows the whole panel.
 - **Rhythm**, a new tab in the editor: make drum patterns and a 16-step sequence, hear them in the browser or on the FM-1, and send them to it. **Put back** brings back what the FM-1 had.
@@ -9,7 +11,7 @@
 - **Lock the sequence's sound**: hold PLAY for a second while the sequence runs, and it keeps its sound, with its own reverb, delay and chorus, while you choose and play another. Hold PLAY again, or stop, and it follows PRESETS as before. PLAY therefore stops a running sequence when you let go of the button, not when you press it.
 - **Move the sequence an octave**: hold PLAY and press OCT− or OCT+.
 - **ENV-3 can move the filter**: the last choice of ENV on the VCF MOD page.
-- **Four new sounds**, 82 to 85: JET STRINGS, RIPPER LEAD, PHASE PIANO and METAL BASS. They only go into slots that are still empty.
+- The sounds of 1.0 and 1.1 are still there for everyone, as [a file for the editor](https://jollybob66.github.io/uranus16/older-sounds.uranus16).
 
 **One change you may hear:** in the flanger and phaser, F.BACK below 0 is now as clear as above it. In 1.1 the effect almost went away at about -50. A sound you saved with F.BACK below 0 will sound different. Every other sound is as it was.
 

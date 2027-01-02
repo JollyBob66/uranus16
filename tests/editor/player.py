@@ -19,8 +19,8 @@ with sync_playwright() as p:
     go(); ck(not any(kept()),'(inget sparat från början)')
     wide(3,2); a=kept(); s=newest(a); r=lambda s,no:s[8+31*(no-1):8+31*no]; ck(len(a[1])==7940 and s is not None,'SAVE i spelaren: ljudet och dess nya värden sparas i webbläsaren (%s)'%[len(x) for x in a])
     ck(s and any(r(s,3)[:2]) and r(s,3)[3]==2,'rätt värde på rätt plats: %s'%(s and list(r(s,3)[2:6])))
-    go(); g.keyboard.down('a'); w(600); g.keyboard.up('a'); wide(5,1); c=kept(); t=newest(c)     # (with the sound on: the synth now runs in the audio thread)
-    ck(t!=s and int.from_bytes(t[4:8],'little')==int.from_bytes(s[4:8],'little')+1 and r(t,3)==r(s,3) and r(t,5)[3]==1,'efter en omladdning, med ljudet på: det förra finns kvar och ett till sparas')
+    go(); g.keyboard.down('a'); w(600); g.keyboard.up('a'); wide(4,1); c=kept(); t=newest(c)     # (with the sound on: the synth now runs in the audio thread)
+    ck(t!=s and int.from_bytes(t[4:8],'little')==int.from_bytes(s[4:8],'little')+1 and r(t,3)==r(s,3) and r(t,4)[3]==1,'efter en omladdning, med ljudet på: det förra finns kvar och ett till sparas')
     # the picture at start: behind the button, a little while after it, and gone at a touch
     P=lambda:g.locator('#splash').is_visible(); go(); w(2500); ck(P() and g.evaluate('document.getElementById("splash").naturalWidth')==240 and g.locator('#power').is_visible(),'startbilden ligger kvar tills man startar')
     g.click('#power'); g.wait_for_selector('#power',state='hidden'); w(700); ck(P(),'och en stund till'); w(2000); ck(not P(),'sedan syns skärmen')
