@@ -80,7 +80,7 @@ static uint8_t ledstate[64];
 static void f_led(uint32_t id, uint32_t on) { if (id < 64) ledstate[id] = (uint8_t)on; }
 static uint32_t f_rand(void) { return (uint32_t)rand(); }
 static uint8_t ld_buf[240]; static int32_t ld_len = -1;   /* a stored settings record, for the migration test */
-static int f_load(void *p, uint32_t n) { if ((int32_t)n != ld_len) return -1; memcpy(p, ld_buf, n); return 0; }
+static int f_load(void *p, uint32_t n) { if ((int32_t)n != ld_len || n > sizeof ld_buf) return -1; memcpy(p, ld_buf, n); return 0; }
 static int saves;                               /* how many settings writes */
 static void f_save(const void *p, uint32_t n) { (void)p; saves++; fprintf(stderr, "settings saved (%u B)\n", n); }
 static uint32_t out_st, out_d1, out_d2, out_n;  /* the last message the module sent */
@@ -132,6 +132,18 @@ static hb_host_t HOST = {
     .bank_save = f_bank_save, .c1_run = f_c1_run, .c1_wait = f_c1_wait,
     .bank_load_n = f_bank_load_n, .bank_save_n = f_bank_save_n, .bank_free = f_bank_free,
 };
+
+/* A start. Most tests are about the sounds that 1.1 had, in the slots it had them: where nothing was ever saved they get that list (the new one: host.c list) */
+static int start(void)
+{
+    int r = hb_module.init(&HOST);
+#ifdef JP_LIST_1_2
+    if (list_new && !lib_have) {
+        library_defaults(0); defaults(); cur = 0; settings_load(); patch_load(cur); settings_due = 0; settings_build(&set_last);
+    }
+#endif
+    return r;
+}
 
 /* ---- audio out */
 static int16_t *wav; static size_t wav_n, wav_cap;

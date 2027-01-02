@@ -11,7 +11,7 @@ int main(int argc, char **argv)
 {
     char path[512];
     if (argc < 2) return 1;
-    hb_module.init(&HOST);
+    start();
 #ifdef JP_SPLASH
     #define NOSPLASH() (splash_on = 0)          /* the tests start at the pages */
 #else
@@ -270,7 +270,7 @@ int main(int argc, char **argv)
         drums_defaults();
         /* turned on the page, stored in the pause, there after a start; sent to the computer and back */
         valset(KK, 0); PAUSE(); saves = 0; page = PG_KIT; hb_module.ui(HB_EV_ENC | HB_ENC_KNOB1, 1); CHECK(valget(KK) == 1, "KNOB 1: HARD"); PAUSE(); CHECK(saves == 1, "stored once (%d)", saves);
-        memcpy(ld_buf, &set_last, sizeof set_last); ld_len = (int32_t)sizeof set_last; hb_module.init(&HOST); NOSPLASH(); ld_len = -1; CHECK(valget(KK) == 1, "HARD after a start");
+        memcpy(ld_buf, &set_last, sizeof set_last); ld_len = (int32_t)sizeof set_last; start(); NOSPLASH(); ld_len = -1; CHECK(valget(KK) == 1, "HARD after a start");
         m[0] = 'r'; m[1] = 177; CHECK(hb_module.data(m, 2) == 256 + 128 + jp_dk[0][0], "the computer is told");
         m[0] = 'w'; m[2] = 20; CHECK(!hb_module.data(m, 3) && valget(KK) == 0 && jp_dk[0][0] == 20, "SOFT and its TUNE from the computer");
         m[2] = 128 + 30; CHECK(!hb_module.data(m, 3) && valget(KK) == 1 && jp_dk[0][0] == 30, "HARD and its TUNE");
@@ -280,7 +280,7 @@ int main(int argc, char **argv)
         int fails = 0;
         static uint8_t snap[4][HB_BANK_MAX]; static int32_t snap_len[4];
         static jp_patch_t was[JP_PATCHES], X, Z, W;
-        #define BOOT() do { fbank_cut = -1; hb_module.init(&HOST); NOSPLASH(); } while (0)
+        #define BOOT() do { fbank_cut = -1; start(); NOSPLASH(); } while (0)
         #define EMPTY() do { for (int b_ = 0; b_ < 4; b_++) { fbank_len[b_] = -1; fbank_writes[b_] = 0; } fbank_room = 9; BOOT(); } while (0)
         #define KEEP() do { memcpy(snap, fbank, sizeof snap); memcpy(snap_len, fbank_len, sizeof snap_len); } while (0)
         #define BACK() do { memcpy(fbank, snap, sizeof snap); memcpy(fbank_len, snap_len, sizeof snap_len); } while (0)
@@ -383,8 +383,8 @@ int main(int argc, char **argv)
         /* the factory sounds that have something new, from 82 on: it is theirs without a word in the store, and only while they are untouched */
         #define OWN(i) (!memcmp(&lib[i], &FACTORY[i], sizeof X) && !memcmp(libx[i], FACTORY_X[(i) - JP_LIST_1_1], NX))
         #define ALL4() (OWN(81) && OWN(82) && OWN(83) && OWN(84))
-        EMPTY(); CHECK(ALL4() && !slot_free(81) && slot_free(85), "82 to 85 as they come");
-        { int fl = 1; for (int i_ = 81; i_ < 85; i_++) if (!slot_val((uint32_t)i_, P_FLMODE)) fl = 0; CHECK(fl && JP_FACTORY == 85u && NX == sizeof FACTORY_X[0], "each with FLANGER or PHASER on"); }
+        EMPTY(); CHECK(ALL4() && !slot_free(81) && slot_free(JP_FACTORY), "82 to 85 as they come");
+        { int fl = 1; for (int i_ = 81; i_ < 85; i_++) if (!slot_val((uint32_t)i_, P_FLMODE)) fl = 0; CHECK(fl && JP_LIST_1_2 == 85u && NX == sizeof FACTORY_X[0], "each with FLANGER or PHASER on"); }
         for (uint32_t i_ = 0; i_ < JP_LIST_1_1; i_++) if (memcmp(libx[i_], NEW0, NX)) CHECK(0, "sound %u has something new", i_ + 1u);
         patch_load(4); SAVE(100); BOOT(); CHECK(ALL4() && fbank_len[2] < 0, "another sound saved in their bank: they keep their flanger, and no store is needed");
         patch_load(81); SAVE(81); BOOT(); CHECK(ALL4() && fbank_len[2] < 0, "saved where it was, as it was: the same");
@@ -411,6 +411,71 @@ int main(int argc, char **argv)
 
         for (int i = 0; i < 4; i++) fbank_len[i] = -1;
         printf("%s\n", fails ? "STORE TESTS FAILED" : "all store tests ok");
+        return fails ? 1 : 0;
+    } else if (!strcmp(argv[1], "list")) {      /* the two lists of factory sounds: who has which, and that nobody's own sound is lost */
+        int fails = 0;
+        static jp_patch_t was[JP_PATCHES]; static struct { uint32_t magic; jp_patch_t p[128]; } b;
+        #define REAL() do { fbank_cut = -1; hb_module.init(&HOST); NOSPLASH(); } while (0)
+        #define NONE() do { for (int b_ = 0; b_ < 4; b_++) { fbank_len[b_] = -1; fbank_writes[b_] = 0; } fbank_room = 9; ld_len = -1; REAL(); } while (0)
+        #define PUT(slot) do { hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); save_to = (uint8_t)(slot); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); } while (0)
+        /* every slot but one is the list's, with its flanger, or free */
+        #define ISNEW(but) ({ int ok_ = list_new; for (uint32_t i_ = 0; i_ < JP_PATCHES; i_++) if ((int)i_ != (but)) { \
+            if (i_ >= JP_LIST) ok_ &= slot_free(i_); \
+            else ok_ &= !memcmp(&lib[i_], &FACTORY[LIST[i_]], sizeof lib[0]) && !memcmp(libx[i_], LIST[i_] >= JP_LIST_1_1 ? FACTORY_X[LIST[i_] - JP_LIST_1_1] : NEW0, NX); } ok_; })
+        #define ISOLD(from, to) ({ int ok_ = !list_new; for (uint32_t i_ = (from); i_ < (to); i_++) ok_ &= !memcmp(&lib[i_], &FACTORY[i_], sizeof lib[0]) \
+            && !memcmp(libx[i_], i_ >= JP_LIST_1_1 ? FACTORY_X[i_ - JP_LIST_1_1] : NEW0, NX); ok_; })
+        #define BANK11(k) do { b.magic = LIB_MAGIC; for (uint32_t i_ = 0; i_ < 128u; i_++) { uint32_t n_ = (k) * 128u + i_; if (n_ < JP_LIST_1_1) b.p[i_] = FACTORY[n_]; else user_patch(&b.p[i_], n_); } } while (0)
+        #define INTO(k) do { memcpy(fbank[k], &b, sizeof b); fbank_len[k] = (int32_t)sizeof b; } while (0)
+        for (uint32_t i = 0; i < JP_FACTORY; i++) for (uint32_t j = 0; j < i; j++)
+            if (!memcmp(FACTORY[i].name, FACTORY[j].name, 12) || !memcmp(FACTORY[i].p, FACTORY[j].p, NS)) CHECK(0, "%.12s and %.12s are the same", FACTORY[i].name, FACTORY[j].name);
+        NONE(); CHECK(ISNEW(-1) && cur == 0 && !lib_have && jp_g[G_LOWER] == JP_LOWER1 && has(lib[JP_LOWER1].name, "BASS"), "nothing was ever saved: the new list, from its first sound");
+        for (int i = 0; i < 2; i++) {           /* its first SAVE, in either half */
+            int at = i ? 200 : 5;
+            NONE(); patch_load(2); jp_p[P_CUTOFF] = 7; PUT(at); REAL();
+            CHECK(ISNEW(at) && lib[at].p[P_CUTOFF] == 7 && fbank_writes[0] == 1 && fbank_writes[1] == i, "a first SAVE in %d: the same list at the next start", at + 1);
+            patch_load(3); jp_p[P_CUTOFF] = 8; PUT(at ^ 1); REAL(); CHECK(list_new && lib[at].p[P_CUTOFF] == 7 && lib[at ^ 1].p[P_CUTOFF] == 8 && fbank_writes[0] == (i ? 1 : 2), "and one more");
+        }
+        { int ok = 1;                           /* the power goes, before or in the middle of any write of that first SAVE above 128 */
+          for (int cut = 0; cut < 4; cut++) for (int mid = 0; mid < 2; mid++) {
+              NONE(); patch_load(2); jp_p[P_CUTOFF] = 7; jp_p[P_PW2] = 33; jp_p[P_PWM2] = 1; fbank_cut = cut + 1000 * mid; PUT(200); REAL();
+              if (!ISNEW(200) || !(slot_free(200) || (lib[200].p[P_CUTOFF] == 7 && slot_val(200, P_PW2) == 33))) { ok = 0; printf("cut %d %d: new %d\n", cut, mid, list_new); }
+              patch_load(2); jp_p[P_CUTOFF] = 9; PUT(200); REAL(); if (!ISNEW(200) || lib[200].p[P_CUTOFF] != 9) ok = 0;
+          }
+          CHECK(ok, "a power cut anywhere in it: the new list still, and the sound whole or not there"); }
+        NONE(); fbank_room = 1; patch_load(2); jp_p[P_CUTOFF] = 7; PUT(200); CHECK(msg && !strcmp(msg, "NOT SAVED: NO ROOM") && ISNEW(-1) && fbank_room == 1, "no room for both halves: refused");
+        PUT(20); REAL(); CHECK(ISNEW(20) && lib[20].p[P_CUTOFF] == 7, "but in 1 to 128 there is");
+
+        /* memories that 1.1 left */
+        NONE(); BANK11(0); b.p[9].p[P_CUTOFF] = 3; b.p[100] = b.p[9]; INTO(0); REAL();
+        CHECK(ISOLD(0, 9) && ISOLD(10, 100) && lib[9].p[P_CUTOFF] == 3 && lib[100].p[P_CUTOFF] == 3 && ISOLD(101, JP_FACTORY) && slot_free(JP_FACTORY), "1.1 with two sounds saved: its list, all in place, and what is new in free slots");
+        memcpy(was, lib, sizeof was); patch_load(90); PUT(JP_FACTORY); REAL(); CHECK(!list_new && !memcmp(was, lib, JP_FACTORY * sizeof was[0]) && !memcmp(libx[JP_FACTORY], libx[90], NX), "and after a SAVE as well");
+        NONE(); BANK11(1); b.p[72] = FACTORY[9]; b.p[72].p[P_CUTOFF] = 3; INTO(1); REAL();
+        CHECK(ISOLD(0, JP_FACTORY) && lib[200].p[P_CUTOFF] == 3, "1.1 with one sound saved, in 201: its list");
+        patch_load(200); jp_p[P_CUTOFF] = 4; PUT(200); REAL(); CHECK(ISOLD(0, JP_FACTORY) && lib[200].p[P_CUTOFF] == 4, "and after a SAVE");
+        NONE(); for (uint32_t k = 0; k < 2u; k++) { BANK11(k); for (int i = 0; i < 128; i++) { b.p[i].p[P_CUTOFF] = (uint8_t)(i % 100 + 1); memcpy(b.p[i].name, "MINE\0\0\0\0\0\0\0", 12); } INTO(k); memcpy(&was[k * 128u], b.p, sizeof b.p); }
+        REAL(); CHECK(!list_new && !memcmp(was, lib, sizeof was), "all 256 somebody's own: every one as it was");
+        NONE(); patch_load(2); PUT(5); { static jp_patch_t q; q = lib[7]; for (int i = 0; i < (int)JP_LIST - 1; i++) { jp_patch_t *d = (jp_patch_t *)(void *)(fbank[0] + 4) + i; *d = q; memcpy(d->name, "MINE\0\0\0\0\0\0\0", 12); } }
+        REAL(); CHECK(list_new && slot_free(JP_LIST) && slot_free(127), "the new list with one of its sounds left: nothing is put in free slots");
+
+        /* from long before 1.0: every sound edited and most slots used; the ones under the list have to go somewhere */
+        NONE(); { static struct { uint32_t magic; uint8_t p[128][61]; } o; uint32_t n = 0, full = JP_PATCHES - 55u > JP_FACTORY ? JP_PATCHES - 55u : JP_FACTORY;
+          o.magic = LIB_MAGIC_171;
+          for (uint32_t k = 0; k < 2u; k++) {
+              for (uint32_t i = 0; i < 128u; i++) { uint32_t at = k * 128u + i; jp_patch_t q; user_patch(&q, at); if (at < JP_LIST_1_1 || (at >= JP_FACTORY && at < full)) { q.p[P_CUTOFF] = 77; q.p[P_RES] = (uint8_t)(at & 63u); q.p[P_LEVEL] = (uint8_t)(at >> 6); } memcpy(o.p[i], q.p, 49); memcpy(o.p[i] + 49, q.name, 12); }
+              memcpy(fbank[k], &o, sizeof o); fbank_len[k] = (int32_t)sizeof o; }
+          REAL();
+          static uint8_t seen[JP_PATCHES]; memset(seen, 0, sizeof seen);
+          for (uint32_t i = 0; i < JP_PATCHES; i++) if (lib[i].p[P_CUTOFF] == 77) seen[lib[i].p[P_LEVEL] * 64u + lib[i].p[P_RES]] = 1;
+          for (uint32_t i = 0; i < JP_PATCHES; i++) n += seen[i];
+          CHECK(!list_new && n == JP_LIST_1_1 + full - JP_FACTORY && !memcmp(&lib[0], &FACTORY[0], JP_LIST_1_1 * sizeof lib[0]), "a full memory from before 1.0: all %u there, none lost", n); }
+
+        /* the settings: the sound chosen, by its number */
+        { uint32_t k = 0, to; static jp_settings_t o; while (k < JP_LIST_1_2 && list_slot(k, 255) == 255u) k++; to = k < JP_LIST_1_2 ? list_slot(k, 0) : 0u;
+          NONE(); settings_build(&o); CHECK(o.g[G_KIT] & KIT_12, "what 1.2 stores says so"); o.g[G_KIT] = 1; o.cur = (uint8_t)k; o.g[G_LOWER] = JP_LOWER0; memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o; REAL();
+          CHECK(ISNEW(-1) && cur == to && jp_g[G_LOWER] == list_slot(JP_LOWER0, JP_LOWER1) && jp_g[G_KIT] == 1, "1.1 with settings and no sound saved: the same sounds where they are now, or the first and a bass");
+          patch_load(17); jp_g[G_LOWER] = 12; settings_build(&o); memcpy(ld_buf, &o, sizeof o); REAL(); CHECK(cur == 17 && jp_g[G_LOWER] == 12 && !(jp_g[G_KIT] & KIT_12), "1.2's own: as they are");
+          jp_p[P_CUTOFF] ^= 1; PUT(17); o.g[G_KIT] = 0; memcpy(ld_buf, &o, sizeof o); REAL(); CHECK(list_new && cur == 17 && jp_g[G_LOWER] == 12, "and with the new list saved, also when a 1.1 has been there in between"); ld_len = -1; }
+        printf("%s\n", fails ? "LIST TESTS FAILED" : "all list tests ok");
         return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "pw")) {        /* PULSE WIDTH: VCO-2's own */
         int fails = 0;
@@ -655,21 +720,21 @@ int main(int argc, char **argv)
                 if (kind) memcpy(fbank[bk], &ob, sizeof ob); else memcpy(fbank[bk], &nb, sizeof nb);
                 fbank_len[bk] = (int32_t)(kind ? sizeof ob : sizeof nb);
             }
-            hb_module.init(&HOST);
+            start();
             int same = 1;
-            for (uint32_t i = 0; i < JP_FACTORY; i++) if (memcmp(&lib[i], &FACTORY[i], sizeof(jp_patch_t))) same = 0;
+            for (uint32_t i = 0; i < JP_FACTORY; i++) if (i != 99 && memcmp(&lib[i], &FACTORY[i], sizeof(jp_patch_t))) same = 0;
             CHECK(same, "old banks (%s): the new list on 1..%u", kind ? "60 B" : "61 B", JP_FACTORY);
             CHECK(lib[JP_FACTORY].p[P_CUTOFF] == 7 && !memcmp(lib[JP_FACTORY].name, OLD_LIST[9].name, 12), "the edited sound 10 moved to %u (%.12s)", JP_FACTORY + 1u, lib[JP_FACTORY].name);
             CHECK(lib[99].p[P_CUTOFF] == 8 && lib[199].p[P_CUTOFF] == 9, "the user's 100 and 200 where they were");
-            CHECK(slot_free(JP_FACTORY + 1u) && slot_free(150) && slot_free(255), "the rest free (%.12s)", lib[150].name);
+            CHECK(slot_free(JP_FACTORY + 1u) && slot_free(240) && slot_free(255), "the rest free (%.12s)", lib[240].name);
             fbank_writes[0] = fbank_writes[1] = 0;
             patch_load(199); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
             CHECK(fbank_writes[0] == 1 && fbank_writes[1] == 1, "the first save writes both banks anew");
-            hb_module.init(&HOST);
+            start();
             CHECK(!lib_old && lib[JP_FACTORY].p[P_CUTOFF] == 7 && lib[199].p[P_CUTOFF] == 9, "and they come back");
             fbank_len[0] = fbank_len[1] = -1;
         }
-        hb_module.init(&HOST);
+        start();
         /* the settings from before REVERB: kept, the reverb at its defaults */
         {
             static jp_settings_prev_t o;
@@ -679,7 +744,7 @@ int main(int argc, char **argv)
             o.g[G_TEMPO] = 133; o.cur = 7; o.octave = 3;
             memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o;
             jp_g[G_REVTYPE] = RV_OFF;
-            hb_module.init(&HOST);
+            start();
             CHECK(jp_g[G_TEMPO] == 133 && cur == 0 && octave == 3, "old settings: kept, but sound 1 (tempo %u, sound %u)", jp_g[G_TEMPO], cur + 1u);
             CHECK(jp_g[G_REVTYPE] == RV_HALL && jp_g[G_REVTIME] == 80, "and the reverb at HALL (%u)", jp_g[G_REVTYPE]);
             ld_len = -1;
@@ -693,11 +758,11 @@ int main(int argc, char **argv)
             o.g[G_TEMPO] = 91; o.g[G_REVTYPE] = RV_PLATE; o.cur = 52; o.octave = 1; o.seq[3] = 44; o.dk[2][7] = 33;
             memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o;
             jp_g[G_LOWC] = 99; jp_g[G_LOWCDR] = 0;
-            hb_module.init(&HOST);
+            start();
             CHECK(jp_g[G_TEMPO] == 91 && jp_g[G_REVTYPE] == RV_PLATE && cur == 52 && octave == 1 && jp_seq[3] == 44
                   && jp_dk[2][7] == 33, "the settings before LOW COMP: all kept (sound %u)", cur + 1u);
             CHECK(jp_g[G_LOWC] == 0 && jp_g[G_LOWCDR] == 1, "and LOW COMP off");
-            ld_len = -1; hb_module.init(&HOST);
+            ld_len = -1; start();
         }
         /* LOW COMP */
         {
@@ -749,14 +814,14 @@ int main(int argc, char **argv)
     } else if (!strcmp(argv[1], "splash")) {    /* splash DIR: the picture at start, gone after its time or at a touch */
         int fails = 0; static uint16_t pic[240 * 240];
 #ifdef JP_SPLASH
-        hb_module.init(&HOST); run_ms(100); hb_module.draw(1); memcpy(pic, fb, sizeof pic);
+        start(); run_ms(100); hb_module.draw(1); memcpy(pic, fb, sizeof pic);
         snprintf(path, sizeof path, "%s/splash.ppm", argv[2]); ppm(path);
         CHECK(splash_on == 2, "the picture at start");
         { int bad = 0; for (int i = 0; i < 240 * 240; i++) if (pic[i] != SPLASH_PAL[SPLASH[i]]) bad++; CHECK(!bad, "every pixel of it (%d wrong)", bad); }
         run_ms(1500); hb_module.draw(0); CHECK(!memcmp(pic, fb, sizeof pic), "still there after 1.6 s");
         run_ms(900); hb_module.draw(0); CHECK(!splash_on && memcmp(pic, fb, sizeof pic), "then the first page"); memcpy(pic, fb, sizeof pic);
         hb_module.draw(1); CHECK(!memcmp(pic, fb, sizeof pic), "all of it");
-        hb_module.init(&HOST); run_ms(50); hb_module.draw(1); size_t a = wav_n; on(60, 100); run_ms(100); hb_module.draw(0);
+        start(); run_ms(50); hb_module.draw(1); size_t a = wav_n; on(60, 100); run_ms(100); hb_module.draw(0);
         float pk = 0; for (size_t i = a; i < wav_n; i++) if (abs(wav[i]) > pk) pk = (float)abs(wav[i]);
         CHECK(!splash_on && pk > 300, "a key at once: it sounds (%.0f) and the picture goes", pk);
 #else
@@ -935,53 +1000,53 @@ int main(int argc, char **argv)
                 }
                 memcpy(fbank[bk], &b, sizeof b); fbank_len[bk] = (int32_t)sizeof b;
             }
-            hb_module.init(&HOST);
-            int same = 1; for (uint32_t i = 0; i < JP_FACTORY; i++) if (i != 68 && memcmp(&lib[i], &FACTORY[i], sizeof(jp_patch_t))) same = 0;
+            start();
+            int same = 1; for (uint32_t i = 0; i < JP_FACTORY; i++) if (i != 68 && i != 90 && memcmp(&lib[i], &FACTORY[i], sizeof(jp_patch_t))) same = 0;
             CHECK(same && lib[69].p[P_DLYSEND] > 0, "banks before DELAY: the factory sounds, with their delay (%u)", lib[69].p[P_DLYSEND]);
             CHECK(lib[68].p[P_CUTOFF] == 7 && lib[68].p[P_DLYSEND] == 0, "an edited one where it was, no delay");
             CHECK(lib[90].p[P_CUTOFF] == 9 && lib[200].p[P_CUTOFF] == 9 && !memcmp(lib[200].name, "MINE", 5) && slot_free(255), "the user's own too");
             patch_load(200); fbank_writes[0] = fbank_writes[1] = 0;
             hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
             CHECK(fbank_writes[0] == 1 && fbank_writes[1] == 1, "the first save writes both banks anew");
-            hb_module.init(&HOST); CHECK(!lib_old && lib[68].p[P_CUTOFF] == 7 && lib[200].p[P_CUTOFF] == 9, "and they come back");
+            start(); CHECK(!lib_old && lib[68].p[P_CUTOFF] == 7 && lib[200].p[P_CUTOFF] == 9, "and they come back");
             fbank_len[0] = fbank_len[1] = -1;
         }
         {   /* a bank of this version saved before ITALO BASS was corrected: the corrected one; an edited one stays */
             static struct { uint32_t magic; jp_patch_t p[128]; } b; static const uint8_t IT[NS] = {1,2,0,0,1,1,65,0,0,0,1,0,110,110,0,127,58,50,0,70,0,0,80,50,0,50,0,36,0,60,70,30,64,0,0,0,0,80,64,70,40,0,0,50,1,0,2,50,0,0};
-            hb_module.init(&HOST); b.magic = LIB_MAGIC; for (int i = 0; i < 128; i++) b.p[i] = lib[i];
+            start(); b.magic = LIB_MAGIC; for (int i = 0; i < 128; i++) b.p[i] = lib[i];
             memcpy(b.p[77].p, IT, NS); memcpy(b.p[57].p, FACTORY[57].p, NS); b.p[57].p[P_CUTOFF] = 9;
-            memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
+            memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; start();
             CHECK(!memcmp(&lib[77], &FACTORY[77], sizeof(jp_patch_t)) && lib[77].p[P_D1] != IT[P_D1] && lib[57].p[P_CUTOFF] == 9, "a saved ITALO BASS: corrected; an edited lead: kept");
             {   /* one saved before the VELOCITY was raised follows, with its own reverb; an edited one stays */
                 static const uint8_t ES[NS] = {1, 3, 0, 0, 1, 7, 64, 1, 0, 0, 1, 0, 59, 102, 13, 113, 103, 84, 0, 24, 2, 0, 64, 0, 0, 107, 0, 90, 13, 90, 112, 84, 64, 0, 0, 0, 0, 80, 64, 70, 30, 0, 0, 50, 0, 0, 2, 50, 77, 5};
-                hb_module.init(&HOST); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
-                memcpy(b.p[0].p, ES, NS); memcpy(b.p[1].p, ES, NS); memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
+                start(); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
+                memcpy(b.p[0].p, ES, NS); memcpy(b.p[1].p, ES, NS); memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; start();
                 CHECK(lib[0].p[P_VCAVEL] == FACTORY[0].p[P_VCAVEL] && lib[0].p[P_VCAVEL] != 30 && lib[0].p[P_REVSEND] == 77 && lib[0].p[P_DLYSEND] == 5 && !memcmp(lib[1].p, ES, NS), "a saved NEG SYNC gets the new velocity and keeps its reverb; an edited sound: kept");
             }
             {   /* 1.0's UNISON sounds, saved untouched: the new level, their own delay; an edited one stays */
-                hb_module.init(&HOST); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
+                start(); for (int i = 0; i < 128; i++) b.p[i] = lib[i];
                 b.p[62].p[P_ASSIGN] = b.p[79].p[P_ASSIGN] = AS_SOLO; b.p[62].p[P_DLYSEND] = 7;
                 b.p[3].p[P_LEVEL] = b.p[56].p[P_LEVEL] = 80; b.p[56].p[P_DLYSEND] = 9;
-                memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; hb_module.init(&HOST);
+                memcpy(fbank[0], &b, sizeof b); fbank_len[0] = (int32_t)sizeof b; start();
                 CHECK(lib[3].p[P_LEVEL] == FACTORY[3].p[P_LEVEL] && lib[56].p[P_LEVEL] == FACTORY[56].p[P_LEVEL] && lib[56].p[P_LEVEL] != 80 && lib[56].p[P_DLYSEND] == 9, "1.0's saved UNISON LEAD: the new level, its own delay");
                 CHECK(lib[62].p[P_ASSIGN] == AS_SOLO_TR && lib[62].p[P_DLYSEND] == 7 && lib[79].p[P_ASSIGN] == AS_SOLO_TR, "1.0's saved ACID URANUS and POP SAW LEAD: SOLO TR");
                 /* a library from before 81 was filled: the new sounds come in where nothing was, and only there */
                 for (int i = 80; i < 128; i++) user_patch(&b.p[i], (uint32_t)i);
                 b.p[81] = FACTORY[10]; memcpy(b.p[81].name, "MY OWN\0\0\0\0\0", 12); b.p[82].p[P_CUTOFF] = 33;
-                jp_patch_t mine[128]; memcpy(mine, b.p, sizeof mine); memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                jp_patch_t mine[128]; memcpy(mine, b.p, sizeof mine); memcpy(fbank[0], &b, sizeof b); start();
                 CHECK(!memcmp(&lib[80], &FACTORY[80], sizeof lib[0]) && !memcmp(&lib[81], &mine[81], sizeof lib[0]) && !memcmp(&lib[82], &mine[82], sizeof lib[0])
-                      && !memcmp(&lib[83], &FACTORY[83], 2 * sizeof lib[0]) && !memcmp(&lib[85], &mine[85], 43 * sizeof lib[0]), "a saved library: the new sounds into the free 81, 84 and 85, the user's own 82 and 83 kept, 86.. untouched");
+                      && !memcmp(&lib[83], &FACTORY[83], ((JP_FACTORY < 128u ? JP_FACTORY : 128u) - 83u) * sizeof lib[0]) && slot_free(JP_FACTORY), "a saved library: the new sounds into the free 81, 84 and on, the user's own 82 and 83 kept");
                 {   /* the two sounds only a test build had: free again, but not one that was changed */
                     static const jp_patch_t HIT = {{1, 2, 0, 0, 1, 3, 69, 0, 0, 0, 1, 0, 85, 85, 26, 127, 62, 6, 0, 39, 0, 0, 80, 70, 22, 80, 33, 36, 36, 88, 37, 61, 19, 0, 0, 0, 0, 80, 64, 70, 60, 0, 0, 127, 0, 0, 2, 50, 0, 0}, "EYES HIT"}, BLIP = {{0, 3, 0, 100, 0, 4, 99, 0, 0, 0, 1, 0, 100, 56, 0, 127, 54, 50, 0, 50, 0, 0, 90, 50, 0, 74, 0, 64, 0, 74, 0, 50, 64, 0, 0, 0, 0, 80, 64, 60, 55, 0, 0, 50, 0, 0, 2, 50, 26, 0}, "EYES BLIP"};
-                    b.p[81] = HIT; b.p[82] = BLIP; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                    b.p[81] = HIT; b.p[82] = BLIP; memcpy(fbank[0], &b, sizeof b); start();
                     CHECK(!memcmp(&lib[81], &FACTORY[81], 2 * sizeof lib[0]) && slot_val(81, P_FLMODE) && slot_val(82, P_FLMODE), "a test build's EYES HIT and EYES BLIP: gone, the new sounds there");
-                    b.p[81].p[P_CUTOFF] = 5; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                    b.p[81].p[P_CUTOFF] = 5; memcpy(fbank[0], &b, sizeof b); start();
                     CHECK(lib[81].p[P_CUTOFF] == 5 && !slot_val(81, P_FLMODE) && !memcmp(&lib[82], &FACTORY[82], sizeof lib[0]), "a changed one: kept");
                 }
-                b.p[56].p[P_CUTOFF] = 9; memcpy(fbank[0], &b, sizeof b); hb_module.init(&HOST);
+                b.p[56].p[P_CUTOFF] = 9; memcpy(fbank[0], &b, sizeof b); start();
                 CHECK(lib[56].p[P_LEVEL] == 80 && lib[56].p[P_CUTOFF] == 9, "an edited one: kept");
             }
-            fbank_len[0] = -1; hb_module.init(&HOST);
+            fbank_len[0] = -1; start();
         }
         {   /* quick low notes start clean and alike */
             float hi = 0;                       /* the steepest step in a note's first 2 ms, from its first sample */
@@ -999,16 +1064,16 @@ int main(int argc, char **argv)
         }
         {
             static jp_settings_lc_t o;
-            hb_module.init(&HOST);
+            start();
             o.magic = 0x4A50383Fu; for (int i = 0; i < 30; i++) o.g[i] = jp_g[i];
             o.g[G_TEMPO] = 77; o.g[G_LOWC] = 66; o.cur = 200; o.octave = 1; o.page = 20; o.seq[5] = 41; o.seq2[15] = 42; o.pat[7][8] = 0xA5C3; o.pat[0][0] = 0x1234; o.dk[2][7] = 33; o.dk[0][0] = 11;
             memcpy(ld_buf, &o, sizeof o); ld_len = (int32_t)sizeof o;
-            jp_g[G_DLYFB] = 1; hb_module.init(&HOST);
+            jp_g[G_DLYFB] = 1; start();
             CHECK(jp_g[G_TEMPO] == 77 && jp_g[G_LOWC] == 66 && cur == 200 && octave == 1 && page == 20 && jp_seq[5] == 41 && jp_seq2[15] == 42
                   && jp_pat[7][8] == 0xA5C3 && jp_pat[0][0] == 0x1234 && jp_dk[2][7] == 33 && jp_dk[0][0] == 11, "the settings before DELAY: all kept");
             CHECK(jp_g[G_DLYTIME] == 6 && jp_g[G_DLYFB] == 70 && jp_g[G_DLYMODE] == DL_PONG, "and the delay at its defaults");
             settings_build(&set_now); memcpy(ld_buf, &set_now, sizeof set_now); ld_len = (int32_t)sizeof set_now;
-            jp_g[G_TEMPO] = 1; hb_module.init(&HOST); CHECK(jp_g[G_TEMPO] == 77 && jp_pat[7][8] == 0xA5C3 && jp_dk[2][7] == 33 && cur == 200, "the new record, there and back");
+            jp_g[G_TEMPO] = 1; start(); CHECK(jp_g[G_TEMPO] == 77 && jp_pat[7][8] == 0xA5C3 && jp_dk[2][7] == 33 && cur == 200, "the new record, there and back");
             ld_len = -1;
         }
         printf("%s\n", fails ? "DELAY TESTS FAILED" : "all delay tests ok");
@@ -1331,7 +1396,7 @@ int main(int argc, char **argv)
         CHECK(fbank_writes[0] == 0 && fbank_writes[1] == 1, "SAVE to 200: only bank 2 written (%d, %d)", fbank_writes[0], fbank_writes[1]);
         patch_load(5); jp_p[P_CUTOFF] = 44; hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0); hb_module.ui(HB_EV_BTN_DOWN | HB_BTN_SAVE, 0);
         CHECK(fbank_writes[0] == 1 && fbank_writes[1] == 1, "SAVE to 6: only bank 1 written (%d, %d)", fbank_writes[0], fbank_writes[1]);
-        hb_module.init(&HOST);
+        start();
         CHECK(lib[199].p[P_CUTOFF] == 33 && lib[5].p[P_CUTOFF] == 44, "both banks back after a restart (%u, %u)", lib[199].p[P_CUTOFF], lib[5].p[P_CUTOFF]);
         hb_module.midi(0xB0, 0, 1); hb_module.midi(0xC0, 71, 0);
         CHECK(cur == 199, "bank select 1 + program 71: slot %u (200)", cur + 1u);

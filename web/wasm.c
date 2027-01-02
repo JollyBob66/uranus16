@@ -176,7 +176,7 @@ static void demo_off(void) { uint32_t i; for (i = 0; i < demo_n; i++) key_push(K
 static uint8_t demo_sound(const char *name)
 {
     uint32_t i, k;
-    for (i = 0; i < JP_FACTORY; i++) {
+    for (i = 0; i < JP_PATCHES; i++) {
         for (k = 0; k < JP_NAME && lib[i].name[k] == name[k]; k++) if (!name[k]) return (uint8_t)i;
         if (k == JP_NAME) return (uint8_t)i;
     }
@@ -194,9 +194,9 @@ EXPORT void jp_demo(uint32_t d)
     for (i = 0; i < NG; i++) demo_g[i] = jp_g[i];
     demo = (uint8_t)d; demo_step = 0; demo_at = frames; jp_seq_rec = 0; jp_g[G_KEYMODE] = KM_WHOLE;
     jp_g[G_DLYTIME] = 6; jp_g[G_DLYFB] = 70; jp_g[G_DLYMODE] = DL_PONG; jp_g[G_REVTYPE] = RV_HALL; jp_g[G_REVTIME] = 80;
-    if (d == 1u) { patch_load(demo_sound("ARP PLUCK")); jp_g[G_TEMPO] = 72; jp_g[G_ARPMODE] = AR_UPDOWN; jp_g[G_ARPRANGE] = 1; jp_g[G_HOLD] = 0; jp_arp_on = 1; page = PG_DELAY; }
-    if (d == 2u) { patch_load(demo_sound("SPACE STRING")); page = PG_VCF; }
-    if (d == 3u) { patch_load(demo_sound("ITALO BASS")); jp_g[G_TEMPO] = 78; jp_g[G_PLAYMODE] = PM_BOTH; jp_g[G_PATTERN] = 0; jp_seq_play = 1; page = PG_SEQ; }
+    if (d == 1u) { patch_load(demo_sound("MIAMI NIGHTS")); jp_g[G_TEMPO] = 72; jp_g[G_ARPMODE] = AR_UPDOWN; jp_g[G_ARPRANGE] = 1; jp_g[G_HOLD] = 0; jp_arp_on = 1; page = PG_DELAY; }
+    if (d == 2u) { patch_load(demo_sound("WIEN STRINGS")); page = PG_VCF; }
+    if (d == 3u) { patch_load(demo_sound("MUNICH DISCO")); jp_g[G_TEMPO] = 78; jp_g[G_PLAYMODE] = PM_BOTH; jp_g[G_PATTERN] = 0; jp_seq_play = 1; page = PG_SEQ; }
 }
 EXPORT uint32_t jp_demo_on(void) { return demo; }
 static void demo_tick(void)
@@ -266,12 +266,12 @@ EXPORT uint32_t jp_merge(void)
     static uint16_t ck[JP_PATCHES], left[JP_PATCHES];
     uint32_t i, j, next, n;
     jp_init();                                  /* (the host) */
-    library_defaults(); banks_load(); store_load();
+    banks_load(); store_load();
     next = st_next; n = st_n + 1u;
     for (i = 0; i < JP_PATCHES; i++) { ck[i] = (uint16_t)(libr[i] & R_FITS ? sound_check(i) : 0u); left[i] = 0; for (j = 0; j < NX; j++) v[i][j] = libx[i][j]; }
     if (st_have >> (next ^ 1u) & 1u && store_read(next ^ 1u))
         for (i = 0; i < JP_PATCHES; i++) left[i] = (uint16_t)(libbank.x.s[i].ck[0] | libbank.x.s[i].ck[1] << 8);
-    from = 1; library_defaults(); banks_load(); store_load(); from = 0;
+    from = 1; banks_load(); store_load(); from = 0;
     for (i = 0; i < JP_PATCHES; i++) {
         uint32_t c = sound_check(i);
         if (!store_bank_n[1][i / LIB_BANK]) continue;                   /* that half is not in the file */
@@ -287,6 +287,51 @@ EXPORT uint32_t jp_merge(void)
     }
     f_bank_save_n(2u + next, &libbank.x, sizeof libbank.x);
     return 2u + next;
+}
+/* An FM-1's banks (1..4) with the old list: what they are with the new one, as a file's (5 to 7). A factory sound as it came, in its own slot, gives way.
+ * Every other sound is somebody's and is kept: where it is, or, where the list is now, in the first free slot after it. Returns 512 * how many were moved
+ * + how many were kept; or 0xFFFFFF when there is no room for them all, 0xFFFFFE when nothing is saved and 0xFFFFFD when it has the new list */
+EXPORT uint32_t jp_relist(void)
+{
+    static jp_patch_t was[JP_PATCHES];
+    static uint8_t wasx[JP_PATCHES][NX], own[JP_PATCHES];
+    uint32_t i, j, k, to = JP_LIST, moved = 0, kept = 0;
+    jp_init();
+    if (!lib_have) return 0xFFFFFEu;
+    if (list_new) return 0xFFFFFDu;
+    for (i = 0; i < JP_PATCHES; i++) {
+        was[i] = lib[i]; own[i] = !slot_free(i);
+        for (j = 0; j < NX; j++) wasx[i][j] = libx[i][j];
+        if (i < JP_FACTORY && patch_eq(&lib[i], &FACTORY[i])) {
+            const uint8_t *x = plain_x(i, &lib[i]);
+            for (j = 0; j < NX && libx[i][j] == x[j]; j++) { }
+            if (j == NX) own[i] = 0;
+        }
+    }
+    library_defaults(1);
+    for (i = JP_LIST; i < JP_PATCHES; i++) if (own[i]) { lib[i] = was[i]; for (j = 0; j < NX; j++) libx[i][j] = wasx[i][j]; kept++; }
+    for (i = 0; i < JP_LIST; i++) if (own[i]) {
+        while (to < JP_PATCHES && own[to]) to++;
+        if (to >= JP_PATCHES) return 0xFFFFFFu;
+        lib[to] = was[i]; for (j = 0; j < NX; j++) libx[to][j] = wasx[i][j];
+        to++; moved++; kept++;
+    }
+    for (k = 0; k < 2u; k++) {
+        libbank.n.magic = LIB_MAGIC;
+        for (j = 0; j < LIB_BANK; j++) libbank.n.p[j] = lib[k * LIB_BANK + j];
+        for (j = 0; j < sizeof libbank.n; j++) store_bank[1][k][j] = ((const uint8_t *)&libbank.n)[j];
+        store_bank_n[1][k] = sizeof libbank.n;
+    }
+    libbank.x.magic = ST_MAGIC; libbank.x.n = 1;
+    for (i = 0; i < JP_PATCHES; i++) {
+        uint32_t c = 0;
+        for (j = 0; j < NX; j++) if (libx[i][j] != NEW0[j]) c = sound_check(i);
+        libbank.x.s[i].ck[0] = (uint8_t)c; libbank.x.s[i].ck[1] = (uint8_t)(c >> 8);
+        for (j = 0; j < ST_VALS; j++) libbank.x.s[i].v[j] = c && j < NX ? libx[i][j] : 0u;
+    }
+    for (j = 0; j < sizeof libbank.x; j++) store_bank[1][2][j] = ((const uint8_t *)&libbank.x)[j];
+    store_bank_n[1][2] = sizeof libbank.x;
+    return moved << 9 | kept;
 }
 EXPORT const char *jp_name(uint32_t i) { return lib[i % JP_PATCHES].name; }   /* up to 12 characters */
 EXPORT void jp_sound(uint32_t i) { if (demo) jp_demo(0); save_mode = 0; if (DRUM_PAGE) page = PG_VCO1; patch_load(i); }   /* the keys play again */

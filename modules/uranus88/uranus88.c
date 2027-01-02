@@ -217,6 +217,7 @@ typedef struct {
     uint16_t pat[DR_PATTERNS][DR_ROWS];
     uint8_t dk[3][DR_N];
 } jp_settings_t;                                /* the host's 240 bytes, all of them */
+#define KIT_12 0x40u                            /* in the record's G_KIT, which no version before 1.2 looks at: cur and G_LOWER were written by one that knows LIST */
 typedef char jp_settings_fits[sizeof(jp_settings_t) <= 240u ? 1 : -1];
 static union {
     struct { uint32_t magic; jp_patch_t p[LIB_BANK]; } n;   /* 7940 B: one flash bank (8176 at most) */
@@ -278,6 +279,7 @@ static void settings_build(jp_settings_t *ps)
     uint32_t i;
     s.magic = SET_MAGIC;
     for (i = 0; i < NG; i++) s.g[i] = jp_g[i];
+    s.g[G_KIT] |= KIT_12;
     for (i = 0; i < JP_STEPS; i++) { s.seq[i] = jp_seq[i]; s.seq2[i] = jp_seq2[i]; }
     s.cur = cur; s.octave = octave; s.page = page;
     for (i = 0; i < DR_PATTERNS * DR_ROWS; i++) s.pat[i / DR_ROWS][i % DR_ROWS] = jp_pat[i / DR_ROWS][i % DR_ROWS];
@@ -1202,10 +1204,23 @@ static int patch_eq(const jp_patch_t *a, const jp_patch_t *b)
     return 1;
 }
 
-/* what slot i has from P_PW2 on when no record in the store says it: the factory's own, for an untouched factory sound that has some */
+/* There are two lists of factory sounds. An FM-1 that has no sounds saved has the new one, LIST (from 1.2). One that had some saved before keeps the
+ * old one, FACTORY's first 85 in their order, with what has come since in slots still free: nothing of it may move. Which one it is, the banks alone say:
+ * none, the new; bank 1 alone, the old (a first SAVE with the new list writes bank 0 too: lib_save); else the one that bank 0 has most of (list_is_new). */
+static uint8_t list_new;
+static uint32_t list_slot(uint32_t k, uint32_t none)    /* where the new list has what the old one has in slot k; none: where it has not */
+{
+    uint32_t i;
+    for (i = 0; i < JP_LIST; i++) if (LIST[i] == k) return i;
+    return none;
+}
+
+/* what slot i has from P_PW2 on when no record in the store says it: the factory's own, for an untouched factory sound that has some, in
+ * the slot that the one or the other order has it in */
 static const uint8_t *plain_x(uint32_t i, const jp_patch_t *q)
 {
-    return i >= JP_LIST_1_1 && i < JP_FACTORY && patch_eq(q, &FACTORY[i]) ? FACTORY_X[i - JP_LIST_1_1] : NEW0;
+    if (i >= JP_LIST_1_1 && i < JP_FACTORY && patch_eq(q, &FACTORY[i])) return FACTORY_X[i - JP_LIST_1_1];
+    return i < JP_LIST && LIST[i] >= JP_LIST_1_1 && patch_eq(q, &FACTORY[LIST[i]]) ? FACTORY_X[LIST[i] - JP_LIST_1_1] : NEW0;
 }
 
 /* the library in flash: bank 0 (the module's first bank) 1..128, bank 1 129..256; a save writes only its bank */
@@ -1222,6 +1237,10 @@ static int bank_write(uint32_t b)               /* 1: saved */
 static int lib_save(uint32_t b)                 /* the bank asked for last: until it is written its slots are as they were */
 {
     if (lib_old && !bank_write(b ^ 1u)) return 0;
+    if (b && list_new && !(lib_have & 1u)) {    /* the first SAVE, above 128: bank 1 alone would mean the old order. Bank 0 first: a cut in between changes nothing */
+        if (!bank_write(0)) return 0;
+        lib_have |= 1u;
+    }
     if (!bank_write(b)) return 0;
     lib_have |= (uint8_t)(lib_old ? 3u : 1u << b);
     lib_old = 0;
@@ -1240,14 +1259,16 @@ static uint32_t sound_hash(const uint8_t *v, const uint8_t *name)   /* as jp_old
     return (h ^ h >> 16) & 0xFFFFu;
 }
 /* an older version's slot i (61 bytes, or 60 from before REVERB AMOUNT: rev < 0): its factory sounds, untouched, give
- * way to the new list; the user's own stay in their slots, or move to the first free one where the list now is */
+ * way to the new list; the user's own stay in their slots, or move to the first free one where the list now is (none left: in the place of
+ * the last of the sounds that are new since 1.1, which nobody has had yet) */
 static void old_slot(uint32_t i, const uint8_t *v, int32_t rev, const uint8_t *name)
 {
     uint32_t k, h = sound_hash(v, name), to = i;
     if (i < OLD_FACTORY && h == OLD_HASH[i] && (rev < 0 || rev == OLD_REV[i])) return;
     if (i < JP_LIST_1_1) for (to = JP_FACTORY; to < JP_PATCHES && !slot_free(to); to++) { }
-    if (to >= JP_PATCHES) return;
+    if (to >= JP_PATCHES) for (to = JP_FACTORY - 1u; to >= JP_LIST_1_1 && !slot_free(to) && !patch_eq(&lib[to], &FACTORY[to]); to--) { }
     for (k = 0; k < NP_PREV; k++) lib[to].p[k] = v[k];
+    for (k = 0; k < NX; k++) libx[to][k] = NEW0[k];
     lib[to].p[P_REVSEND] = (uint8_t)(rev < 0 ? 0 : rev);
     lib[to].p[P_DLYSEND] = 0;
     for (k = 0; k < JP_NAME; k++) lib[to].name[k] = (char)name[k];
@@ -1266,6 +1287,7 @@ static int old_rules(uint32_t j, jp_patch_t *q)
 {
     const jp_patch_t was = *q;
     uint32_t k;
+    if (list_new) return 0;                     /* (no older version has written these) */
     for (k = 0; k < sizeof FIXED / sizeof FIXED[0]; k++)     /* a factory sound saved as it first was: the corrected one */
         if (FIXED[k].slot == j && sound_hash(q->p, (const uint8_t *)q->name) == FIXED[k].hash) *q = FACTORY[j];
     if (j < JP_LIST_1_1 && sound_hash(q->p, (const uint8_t *)q->name) == BEFORE_VEL[j]) {   /* and one from before the VELOCITY was */
@@ -1345,10 +1367,30 @@ static int store_write(uint32_t second)         /* 1: a copy of all that libx ha
 }
 static void store_done(void) { st_n++; st_next = (uint8_t)(st_at ^ 1u); }     /* the slot's bank is kept too: that copy is the one in use */
 
-static void banks_load(void)                    /* the banks 0 and 1, of this or an older kind, just as they are */
+static void library_defaults(uint32_t anew);
+static int name_eq(const char *a, const char *b) { uint32_t k; for (k = 0; k < JP_NAME; k++) if (a[k] != b[k]) return 0; return 1; }
+static int list_is_new(void)                    /* by the names that bank 0 still has where the one and the other list have them */
+{
+    uint32_t i, b, old = 0, anew = 0;
+    if (bank_read(0, &libbank.n, sizeof libbank.n) && libbank.n.magic == LIB_MAGIC) {
+        for (i = 0; i < LIB_BANK; i++) {
+            if (i < JP_LIST && name_eq(libbank.n.p[i].name, FACTORY[LIST[i]].name)) anew++;
+            if (i < JP_LIST_1_2 && name_eq(libbank.n.p[i].name, FACTORY[i].name)) old++;
+        }
+        return anew > old;
+    }
+    for (b = 0; b < 2u; b++) {
+        if (bank_read(b, &libbank.n, sizeof libbank.n) && libbank.n.magic == LIB_MAGIC) return 0;
+        if (bank_read(b, &libbank.r, sizeof libbank.r) && (libbank.r.magic == LIB_MAGIC_80 || libbank.r.magic == LIB_MAGIC_171)) return 0;
+        if (bank_read(b, &libbank.o, sizeof libbank.o) && libbank.o.magic == LIB_MAGIC_PREV) return 0;
+    }
+    return 1;
+}
+static void banks_load(void)                    /* the banks 0 and 1, of this or an older kind, just as they are; what they do not say is the factory's */
 {
     uint32_t pass, b, j;
     lib_old = lib_have = 0;
+    library_defaults((uint32_t)list_is_new());
     for (pass = 0; pass < 2u; pass++)            /* old banks: the slots after the list first, then those under it */
         for (b = 0; b < JP_PATCHES / LIB_BANK; b++) {
             int kind = 0;
@@ -1402,6 +1444,7 @@ static int lib_put(uint32_t i, const volatile uint8_t *v, const char *name)
     store = neu || wasr || old_rules(i, &q);    /* (one that would be taken for an old factory sound at the next start: it is the user's) */
     if (lib_old) for (j = 0; j < 2u; j++) if (!(lib_have >> j & 1u)) need++;
     room = HB_HOST_HAS(H, bank_free) ? H->bank_free() : 9u;
+    if (b && list_new && !(lib_have & 1u) && room < ++need) { bad = -1; goto no; }     /* (lib_save: bank 0 too) */
     if (store && !st_have && room < need + 1u) { if (neu) { bad = -1; goto no; } store = 0; }
     if (store) {
         libr[i] = R_ANY | R_FITS;
@@ -1421,12 +1464,13 @@ no:
     return bad;
 }
 
-static void library_defaults(void)
+static void library_defaults(uint32_t anew)     /* 1: the new list */
 {
     uint32_t i;
+    list_new = (uint8_t)anew;
     for (i = 0; i < JP_PATCHES; i++) {
         uint32_t k;
-        if (i < JP_FACTORY) lib[i] = FACTORY[i];
+        if (i < (anew ? JP_LIST : JP_FACTORY)) lib[i] = FACTORY[anew ? LIST[i] : i];
         else user_patch(&lib[i], i);
         for (k = 0; k < NX; k++) libx[i][k] = plain_x(i, &lib[i])[k];
         libr[i] = 0;
@@ -1454,7 +1498,7 @@ static void settings_old(const uint8_t *r, uint32_t ng, uint32_t renumbered)
 static void settings_load(void)
 {
     static union { jp_settings_t s; uint8_t b[240]; } u;
-    uint32_t i;
+    uint32_t i, is = 0;
     if (H->load(&u.s, sizeof u.s) == 0) {
         if (u.s.magic == SET_MAGIC) {
             for (i = 0; i < NG; i++) jp_g[i] = u.s.g[i];
@@ -1462,10 +1506,16 @@ static void settings_load(void)
             for (i = 0; i < DR_PATTERNS * DR_ROWS; i++) jp_pat[i / DR_ROWS][i % DR_ROWS] = u.s.pat[i / DR_ROWS][i % DR_ROWS];
             for (i = 0; i < 3u * DR_N; i++) jp_dk[i / DR_N][i % DR_N] = u.s.dk[i / DR_N][i % DR_N];
             cur = u.s.cur; octave = u.s.octave; page = u.s.page;
-        } else if (u.s.magic == SET_MAGIC_LC) settings_old(u.b, NG_LC, 0);
+            is = jp_g[G_KIT] & KIT_12 ? 2u : 1u; jp_g[G_KIT] &= (uint8_t)~KIT_12;
+        } else if (u.s.magic == SET_MAGIC_LC) { settings_old(u.b, NG_LC, 0); is = 1; }
     } else if (H->load(u.b, 236u) == 0) {       /* both of the older records are 236 bytes */
+        is = 1;
         if (u.s.magic == SET_MAGIC_80 || u.s.magic == SET_MAGIC_171) settings_old(u.b, NG_80, u.s.magic == SET_MAGIC_171);
         else if (u.s.magic == SET_MAGIC_PREV) settings_old(u.b, NG_PREV, 1);
+    }
+    if (list_new && (!is || (!lib_have && is < 2u))) {     /* the numbers are the old list's: the same sounds where they are now, or the first */
+        if (is) cur = (uint8_t)list_slot(cur, 0);
+        jp_g[G_LOWER] = (uint8_t)list_slot(jp_g[G_LOWER], JP_LOWER1);
     }
     if (octave > 4u) octave = 2;
     if (page >= NPAGES) page = 0;
@@ -1476,7 +1526,6 @@ static int init(const hb_host_t *h)
     H = h;
     eng_init();
     defaults();
-    library_defaults();
     lib_load();
     cur = 0;
     settings_load();

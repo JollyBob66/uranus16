@@ -95,7 +95,7 @@ int main(int argc, char **argv)
     char path[512]; int fails = 0;
     if (argc < 2) return 1;
     HOST.cv_text = t_cv_text;
-    hb_module.init(&HOST);
+    start();
 #ifdef JP_SPLASH
     splash_on = 0;
 #endif

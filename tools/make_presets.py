@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from classic_sounds import CLASSIC, FIT, LEVELS
+from new_sounds import ORDER as LIST, SHOW
 
 ORDER = """V1WAVE V1RANGE XMOD PW V2WAVE V2RANGE V2FINE SYNC LFOVCO ENVVCO MODDEST PWMSRC MIX1 MIX2 HPF LEVEL
 CUTOFF RES SLOPE ENVMOD VCFENV VCFLFO KEYFLW VCFVEL A1 D1 S1 R1 A2 D2 S2 R2 LFORATE LFODELAY LFOWAVE TREM
@@ -662,8 +663,15 @@ LIST_1_1 = len(P)                              # as many as 1.0.3 and 1.1 had
 assert LIST_1_1 == 81, LIST_1_1
 GROUP_AT.append((LIST_1_1 + 1, "FLANGER & PHASER"))
 P += MOVING
+OLD_LIST = len(P)                              # this far it is the order that 1.0 to 1.1 had, and whoever has saved a sound keeps it: never another
+assert OLD_LIST == 85, OLD_LIST
+GROUP_AT.append((OLD_LIST + 1, "NEW IN 1.2"))
+P += SHOW.items()
 NF = len(P)
-assert NF == 85, NF
+AT = {n: i for i, (n, _) in enumerate(P)}
+SLOTS = [AT[n] for _, names in LIST for n in names]     # the list as a new FM-1 has it: which of P is in each slot
+assert len(set(SLOTS)) == len(SLOTS) <= 128 and all(i != x for i, x in enumerate(SLOTS))
+LIST_AT = [(1 + sum(len(x) for _, x in LIST[:i]), g) for i, (g, _) in enumerate(LIST)]
 # (old_rules clears two sounds of a test build out of the slots 82 and 83 by these hashes)
 assert not {0x6F2A, 0xB53D} & {old_hash(n, {k: x for k, x in d.items() if k in INIT}) for n, d in MOVING}
 assert not DELAYS, DELAYS
@@ -692,9 +700,13 @@ def main():
            "#ifndef JP_PRESETS_H", "#define JP_PRESETS_H", '#include "jp_params.h"', "",
            "#define JP_LIST_1_0 80u                        /* as many as 1.0 to 1.0.2 had */",
            f"#define JP_LIST_1_1 {LIST_1_1}u                        /* 1.0.3 and 1.1 */",
-           f"#define JP_FACTORY {NF}u                         /* {NF + 1}..256: USER */",
-           "/* " + ", ".join(f"{a} {g}" for a, g in GROUP_AT) + " */",
+           f"#define JP_LIST_1_2 {OLD_LIST}u                        /* and with the four that 1.2's first test builds had: the old list */",
+           f"#define JP_FACTORY {NF}u                        /* all of them: the old list, and after it what is new */",
+           f"#define JP_LIST {len(SLOTS)}u                           /* the new list; {len(SLOTS) + 1}..256: USER */",
+           "/* the order in FACTORY, which is that of an FM-1 that had sounds saved before 1.2. old list: " + ", ".join(f"{a} {g}" for a, g in GROUP_AT) + " */",
+           "/* and as an FM-1 without any has it (LIST). new list: " + ", ".join(f"{a} {g}" for a, g in LIST_AT) + " */",
            f"#define JP_LOWER0 {[n for n, _ in P].index('BASS EIGHT')}u                          /* the LOWER sound to start with: BASS EIGHT */",
+           f"#define JP_LOWER1 {SLOTS.index(AT['LEATHER BASS'])}u                          /* and in the new list: LEATHER BASS */",
            "static const jp_patch_t FACTORY[JP_FACTORY] = {"]
     for i, (n, d) in enumerate(P):
         for a, g in GROUP_AT:
@@ -704,6 +716,8 @@ def main():
     out += ["};", f"/* what the sounds from {LIST_1_1 + 1} on have of the values from P_PW2 on; those before them have none of it (NEW0) */",
             f"typedef char jp_factory_x_fits[NX == {len(XORDER)}u ? 1 : -1];      /* (a new value: tools/make_presets.py first) */",
             "static const uint8_t FACTORY_X[JP_FACTORY - JP_LIST_1_1][NX] = {"] + [xrow(n, d) for n, d in P[LIST_1_1:]]
+    out += ["};", "", "/* the new list: slot -> which of FACTORY. It only ever gets longer once it is released: the slots are what SAVE and a DAW know */",
+            "static const uint8_t LIST[JP_LIST] = {"] + ["    " + ", ".join(map(str, SLOTS[i:i + 24])) + "," for i in range(0, len(SLOTS), 24)]
     out += ["};", "", "/* the first list's sounds as they were before their VELOCITY was raised, as hashes: a saved library's untouched ones follow */",
             "static const uint16_t BEFORE_VEL[JP_LIST_1_1] = {"]
     hs = [f"0x{old_hash(n, d):04X}" for n, d in BEFORE]

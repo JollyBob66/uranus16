@@ -24,7 +24,7 @@ static void notes(void)
 int main(int argc, char **argv)
 {
     FILE *f = fopen(argc > 1 ? argv[1] : "/dev/stdout", "w");
-    hb_module.init(&HOST);
+    start();
     for (uint32_t i = 0; i < 81u; i++) { fresh(); patch_load(i); notes(); fprintf(f, "%.12s %016llx\n", FACTORY[i].name, (unsigned long long)hash); }
     for (uint32_t i = 0; i < 300; i++) {
         for (uint32_t j = 0; j < sizeof lib[200].p; j++) lib[200].p[j] = (uint8_t)rnd(knob_of(j)->max + 1u);
