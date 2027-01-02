@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""SHOW: a proposal of new factory sounds, and a phrase for each, played by the module's own engine. Nothing here is in the firmware yet.
+"""A phrase for each of the sounds in new_sounds.py, played by the module's own engine, to listen to.
   cc -O2 -Itests -Imodules/uranus88 tests/song.c -o build/song -lm
-  python3 tools/show_sounds.py OUTDIR [NAME ...]     a .wav for each, and a file for the editor's library"""
+  python3 tools/show_sounds.py OUTDIR [level] [NAME ...]     a .wav for each, and a file for the editor's library; level: sets their LEVEL too"""
 import json, subprocess, sys
 from pathlib import Path
 import numpy as np
@@ -12,49 +12,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.dont_write_bytecode = True
 import make_presets as mp
 
-SR, TRI, SAW, PULSE, SQR, SIN, NOISE = 44100, 0, 1, 2, 3, 0, 3
-R32, R16, R8, R4, R2, UP5 = 1, 2, 3, 4, 5, 7
-DUO = mp.DUO
+from new_sounds import SHOW
 
-SHOW = {
-    # a slow filter that opens over a wide, detuned chord: what a big polysynth is for
-    "URANUS RISE": dict(DUO, V2FINE=73, HPF=14, CUTOFF=34, RES=46, ENVMOD=84, A1=99, D1=108, S1=46, R1=100, A2=58, D2=90, S2=124, R2=101,
-                        LFOVCO=12, LFORATE=84, LFODELAY=84, VCFLFO=8, CHMODE=3, CHMIX=92, VCAVEL=45, VCFVEL=20, ANALOG=72, REVSEND=62, DLYSEND=30),
-    # two voices a key, bright and wide
-    "SUPER SAWS": dict(DUO, V2FINE=75, VDEPTH=70, HPF=30, CUTOFF=106, RES=10, ENVMOD=26, D1=82, S1=50, R1=66, A2=4, D2=80, S2=118, R2=72,
-                       CHMODE=1, CHMIX=70, VCAVEL=70, VCFVEL=40, KEYFLW=80, ANALOG=80, REVSEND=42, DLYSEND=34),
-    # ENV-3 scoops the pitch into the note, as a brass section does
-    "SKYLINE BRS": dict(DUO, V2RANGE=R8, V2FINE=72, CUTOFF=56, RES=14, ENVMOD=60, A1=46, D1=88, S1=58, R1=68, A2=18, D2=80, S2=118, R2=70,
-                        ENVVCO=18, MODDEST=2, A3=1, D3=64, S3=0, R3=50, CHMODE=1, CHMIX=72, VCAVEL=90, VCFVEL=75, KEYFLW=70, ANALOG=70, REVSEND=44),
-    "TITAN BASS": dict(V1WAVE=SAW, V1RANGE=R16, V2WAVE=PULSE, V2RANGE=R16, V2FINE=70, PW=36, MIX1=112, MIX2=104, CUTOFF=58, RES=34, ENVMOD=52,
-                       D1=74, S1=22, R1=44, D2=80, S2=110, R2=44, ASSIGN=6, VDEPTH=54, KEYFLW=70, VCAVEL=60, VCFVEL=70, ANALOG=60),
-    "NEON RUNNER": dict(V1WAVE=SAW, V1RANGE=R16, V2WAVE=SAW, V2RANGE=R16, V2FINE=70, MIX1=127, MIX2=116, CUTOFF=58, RES=50, ENVMOD=58, D1=66,
-                        S1=8, R1=46, D2=74, S2=62, R2=46, KEYFLW=84, VCAVEL=70, VCFVEL=75, ANALOG=50, CHMODE=1, CHMIX=34, DLYSEND=30),
-    # ENV-3 narrows the pulse while the note rings
-    "GLASS CITY": dict(V1WAVE=TRI, V2WAVE=SIN, V2RANGE=R2, V2FINE=67, XMOD=50, MIX1=104, MIX2=58, HPF=34, CUTOFF=104, RES=10, ENVMOD=16,
-                       D1=88, S1=0, R1=84, D2=101, S2=0, R2=98, ENVKF=50, KEYFLW=80, CHMODE=3, CHMIX=80, VCAVEL=105, VCFVEL=55, REVSEND=62,
-                       DLYSEND=66),
-    "DREAM KEYS": dict(V1WAVE=PULSE, V2WAVE=SIN, V2RANGE=R4, V2FINE=66, PW=74, PWMSRC=1, LFORATE=50, MIX1=96, MIX2=78, HPF=12, CUTOFF=72,
-                       RES=12, ENVMOD=40, D1=88, S1=16, R1=78, D2=101, S2=34, R2=80, ENVKF=40, KEYFLW=80, CHMODE=2, CHMIX=82, VCAVEL=105,
-                       VCFVEL=80, ANALOG=60, REVSEND=46),
-    "STARGAZER": dict(V1WAVE=SAW, V2WAVE=PULSE, PW=46, V2RANGE=R8, V2FINE=71, MIX1=108, MIX2=78, CUTOFF=72, RES=30, ENVMOD=34, A1=20, D1=88,
-                      S1=48, R1=70, A2=12, D2=80, S2=120, R2=70, ASSIGN=3, VDEPTH=26, PORTA=44, LFOVCO=28, LFODELAY=86, LFORATE=95, WHEEL=70,
-                      VCAVEL=75, VCFVEL=55, KEYFLW=80, REVSEND=54, DLYSEND=78),
-    # the string machine through a PHASER
-    "SILVER STRGS": dict(DUO, V2RANGE=R4, V2FINE=69, MIX1=106, MIX2=74, HPF=46, CUTOFF=90, RES=4, ENVMOD=8, A1=70, D1=90, S1=90, R1=90,
-                         A2=66, D2=90, S2=122, R2=92, CHMODE=3, CHMIX=78, VCAVEL=50, VCFVEL=20, ANALOG=70, REVSEND=54, FLMODE=2, FLRATE=22,
-                         FLDEPTH=100, FLFB=98),
-    # a resonant, hollow choir: both pulses move, each its own way
-    "HEAVEN CHOIR": dict(V1WAVE=PULSE, V2WAVE=PULSE, PW=78, PWMSRC=1, PWM2=1, PW2=96, V2FINE=72, LFORATE=58, MIX1=96, MIX2=96, HPF=58,
-                         CUTOFF=68, RES=82, ENVMOD=12, KEYFLW=26, A1=84, D1=96, S1=80, R1=96, A2=80, D2=90, S2=122, R2=99, LFOVCO=8,
-                         LFODELAY=60, CHMODE=3, CHMIX=92, VCAVEL=40, VCFVEL=15, ANALOG=90, REVSEND=74),
-    "ORBIT PLUCK": dict(V1WAVE=PULSE, PW=40, V2WAVE=SAW, V2RANGE=R4, V2FINE=67, MIX1=104, MIX2=72, HPF=18, CUTOFF=44, RES=50, ENVMOD=64,
-                        D1=72, S1=0, R1=68, D2=84, S2=0, R2=80, KEYFLW=90, CHMODE=1, CHMIX=62, VCAVEL=85, VCFVEL=75, REVSEND=42, DLYSEND=84),
-    # one key: the film trailer's low brass
-    "DARK TITAN": dict(DUO, V1RANGE=R16, V2RANGE=R8, V2FINE=68, MIX1=112, MIX2=84, ASSIGN=2, VDEPTH=52, CUTOFF=44, RES=24, ENVMOD=54,
-                       A1=72, D1=100, S1=40, R1=90, A2=30, D2=94, S2=112, R2=94, LFORATE=90, KEYFLW=50, VCAVEL=70, VCFVEL=75, ANALOG=100,
-                       REVSEND=66),
-}
+SR = 44100
 
 # ---- a phrase each (120 BPM, a beat = 0.5 s): (beat, length, notes, velocity). Our own.
 def chords(rows, v=92):
@@ -90,16 +50,22 @@ PHRASE = {
     "ORBIT PLUCK": line("57 64 69! 72 76 72 69! 64 53 60 65! 69 72 69 65! 60 55 62 67! 71 74 71 67! 62 57 64 69! 72 76_4", .25, .7, 94) +
                    line("57 64 69! 72 76 72 69! 64 53 60 65! 69 72 69 65! 60 55 62 67! 71 74 71 67! 79 81_4", .25, .7, 94, 8),
     "DARK TITAN": chords([(0, 3.4, [50]), (4, 3.4, [46]), (8, 5.5, [48])], 120),
+    "CONVEYOR": line("45! . 45 57 . 45 52! . 45 . 45 57 55! . 52 . 41! . 41 53 . 41 48! . 43 . 43 55 50! . 47 .", .25, .7, 98) + line("45! . 45 57 . 45 52! . 45 . 45 57 55! . 60 . 41! . 41 53 . 41 48! . 43 . 43 55 50! . 59 . 57_2", .25, .7, 98, 8),
+    "TIN PLUCK": line("69! 76 81 76 72! 76 84 76 67! 74 79 74 71! 74 83 74 65! 72 77 72 69! 72 81 72 64! 71 76 71 68! 71 80 83 81_4", .25, .7, 96) +
+                 chords([(0, .2, [57]), (1, .2, [57]), (2, .2, [55]), (3, .2, [55]), (4, .2, [53]), (5, .2, [53]), (6, .2, [52]), (7, .2, [52])], 90),
+    "MOTORIK BASS": line("48 48 48 55! 48 48 46 43! 48 48 48 55! 58 55 51 50! 44 44 44 51! 44 44 48 51! 46 46 46 53! 46 50 53 47! 48_4", .5, .55, 100),
+    "VOX CIRCUIT": chords([(0, .9, [57, 64]), (1, .4, [57, 64]), (1.5, 1.3, [60, 67]), (3, .9, [59, 66]), (4, .9, [53, 60]), (5, .4, [53, 60]),
+                           (5.5, 1.3, [57, 64]), (7, .9, [55, 62]), (8, .9, [57, 64, 69]), (9, .4, [57, 64, 69]), (9.5, 1.3, [60, 67, 72]), (11, 3, [57, 64, 69])], 104),
+    "COLD WAVE": chords([(0, 3.9, [57, 60, 64, 76]), (4, 1.9, [53, 57, 60, 77]), (6, 1.9, [53, 57, 60, 76]), (8, 3.9, [55, 59, 62, 74]), (12, 1.9, [52, 55, 59, 71]), (14, 3, [57, 60, 64, 72])], 92),
+    "NOVA LEAD": line("69! 69 72 76! . 74 72 74! . 71 67 71_2! . 69! 69 72 76! . 79 77 76! . 74 72 71 72 74 69_6", .5, .8, 100),
+    "TOY SQUARE": line("72! 76 79 76 77! . 74 . 71! 74 79 74 76! . 72 . 69! 72 77 72 74! . 71 . 67! 71 74 77 76_3", .25, .75, 96) + line("72! 76 79 76 77! . 74 . 71! 74 79 74 76! . 84 83 81! . 77 . 79! 77 74 71 72_4", .25, .75, 96, 8),
+    "VELVET ROOM": chords([(0, 1.3, [53, 57, 60, 64]), (1.5, .4, [53, 57, 60, 64]), (2, 1.9, [55, 59, 62, 67]), (4, 1.3, [52, 55, 59, 62]), (5.5, .4, [52, 55, 59, 62]), (6, 1.9, [57, 60, 64, 67]),
+                           (8, 1.3, [50, 57, 60, 65]), (9.5, .4, [50, 57, 60, 65]), (10, 1.9, [55, 59, 62, 65]), (12, 4, [48, 55, 59, 64])], 92),
+    "SNAP CHORD": chords([(b + o, .2, c) for o, c in ((0, [57, 60, 64]), (4, [53, 57, 60]), (8, [60, 64, 67]), (12, [55, 59, 62])) for b in (0, .75, 1.5, 2.5, 3.25)], 104),
+    "PLASTIC LEAD": line("64! . 64 67 69! . 67 64 62! . 62 64 60_3! . 64! . 64 67 69! . 72 71 69! 67 64 62 64_6", .5, .8, 100),
+    "PUSH BUTTON": line("76! . 76 79 81! . 79 . 76 . 72 74 76_2! . 74! . 74 77 79! . 77 . 74 . 71 72 74_2! . 72! 76 79 84 83! 79 76 72 71! 74 79 83 81_4!", .25, .6, 96),
+    "METRO BELL": line("69! 72 76 . 74! 71 . 67 65! 69 72 . 71! 67 . 74 72! 76 81 . 79! 76 . 72 69_6!", .5, .9, 98),
 }
-
-
-# ---- the proposed list: whoever turns PRESETS from 1 and up hears another kind of sound each time. The rest after them, by kind.
-FRONT = """URANUS RISE|NEON RUNNER|GLASS CITY|SKYLINE BRS|STARGAZER|ORBIT PLUCK|SILVER STRGS|TITAN BASS
-SUPER SAWS|DREAM KEYS|SYNC LEAD|HEAVEN CHOIR|ITALO BASS|ARP PLUCK|HERO BRASS|DARK TITAN
-POLY SWEEP|ACID URANUS|MELLOW EP|FAT FIFTHS|RIPPER LEAD|CHIME|JET STRINGS|BASS EIGHT
-NEW ROMANTIC|PHASE PIANO|ARENA BRASS|FUSION LEAD|RESO PLUCK|MOVIE TITLES|METAL BASS|DRAWBAR ORG""".replace("\n", "|").split("|")
-REST = [n for n, _ in mp.P if n not in FRONT]
-assert len(set(FRONT)) == 32 and sorted(FRONT + REST) == sorted([n for n, _ in mp.P] + list(SHOW))
 
 
 def render(name, d, phrase, tmp, patch=None, bpm=120):
@@ -133,14 +99,15 @@ def wav(path, x):
 
 if __name__ == "__main__":
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-    todo = sys.argv[2:] or list(SHOW)
+    todo = [n for n in sys.argv[2:] if n != "level"] or list(SHOW)
     for n in todo:
-        d = dict(SHOW[n])
-        assert len(n) <= 12 and n not in {k for k, _ in mp.P}, n
+        d = {"LEVEL": 100, **SHOW[n]}
+        assert len(n) <= 12, n
         assert all(k in mp.INIT or k in mp.XORDER for k in d), n
         want = -17.5 if d.get("S2", 110) <= 40 else -15.0 if "BASS" in n or d.get("ASSIGN") else -14.0
-        for _ in range(3):                       # as level_new.py: only LEVEL, towards the other sounds' loudness
+        for _ in range(4 if "level" in sys.argv else 1):                       # as level_new.py: only LEVEL, towards the other sounds' loudness
             x = render(n, d, PHRASE[n], out / "x.raw"); l, pk = level(x)
+            if "level" not in sys.argv: break
             need = min(want - l, -1.5 - pk)
             if abs(need) < .5: break
             d["LEVEL"] = int(max(30, min(127, round(d.get("LEVEL", 100) * 10 ** (need / 40)))))
@@ -158,3 +125,7 @@ if __name__ == "__main__":
     (out / "show.json").write_text(json.dumps({n: full(SHOW[n]) for n in todo}, indent=1))
     (out / "URANUS 16 nya ljud.uranus16").write_text(json.dumps({"format": "uranus16-library", "version": 1, "sounds": [
         {"name": n, "values": full(SHOW[n])} for n in todo]}, indent=1))
+    if "level" in sys.argv and todo == list(SHOW):
+        p = ROOT / "tools/new_sounds.py"; t = p.read_text(); a = t.index("LEVEL = {"); b = t.index("}", a) + 1
+        import textwrap
+        p.write_text(t[:a] + "LEVEL = {" + "\n         ".join(textwrap.wrap(", ".join(f'"{n}": {SHOW[n]["LEVEL"]}' for n in SHOW), 130)) + "}" + t[b:])
