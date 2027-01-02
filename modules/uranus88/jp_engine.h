@@ -1397,13 +1397,21 @@ static uint32_t eng_prologue(uint32_t n)
     return nsb;
 }
 
-/* the voices' load: AUTO voices follow it (busy is the block's time over its budget, x 256) */
-static void eng_load(uint32_t busy)
+/* the voices' load: AUTO voices follow it (busy is the time that a block of n samples took over its budget, x 256). Every block takes something
+ * else, and a figure that shows each one flickers: GLOBAL has the most there was in the last two seconds, looked at twice a second */
+static void eng_load(uint32_t busy, uint32_t n)
 {
-    uint32_t i, act = 0;
+    static uint8_t most[4], at;                 /* of each half second; the one that is going on */
+    static uint32_t gone;
+    uint32_t i, act = 0, pc = busy * 100u >> 8;
     for (i = 0; i < JP_NV; i++) if (jv[i].st2) act++;
     jp_active = (uint8_t)act;
-    jp_cpu = (uint8_t)(busy * 100u >> 8 > 255u ? 255u : busy * 100u >> 8);
+    if (pc > most[at]) most[at] = (uint8_t)(pc > 255u ? 255u : pc);
+    if ((gone += n) >= 22050u) {
+        for (gone = pc = i = 0; i < 4u; i++) if (most[i] > pc) pc = most[i];
+        jp_cpu = (uint8_t)pc;
+        at = (at + 1u) & 3u; most[at] = 0;
+    }
     if (busy > 230u) {                          /* over 90 %: one voice less, now */
         if (eng_nv > 6u) eng_nv--;
         eng_under = 0;

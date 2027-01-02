@@ -1104,6 +1104,20 @@ int main(int argc, char **argv)
         return fails ? 1 : 0;
     } else if (!strcmp(argv[1], "voices")) {    /* 16 voices: a 16-note chord, split 8 + 8, DUO / TRIO, unison level */
         int fails = 0;
+        /* the CPU figure: calm, and never less than the most there was. Every block takes something else, 30 to 40 % */
+        { uint32_t was, changes = 0, k, seed = 1; uint8_t nv = (uint8_t)eng_nv;
+          #define LOAD(pc) eng_load(((pc) * 256u + 99u) / 100u, 256)
+          for (k = 0; k < 400; k++) LOAD(40u);
+          was = jp_cpu; CHECK(was == 40, "a steady load is shown as it is (%u)", was);
+          for (k = 0; k < 1723; k++) { seed = seed * 1103515245u + 12345u; LOAD(30u + (seed >> 16) % 11u); if (jp_cpu != was) { changes++; was = jp_cpu; } }
+          CHECK(!changes && was == 40, "ten seconds of 30 to 40 %%: the figure stands still (%u changes, %u)", changes, was);
+          LOAD(77u); for (k = 0; k < 87; k++) LOAD(30u);
+          CHECK(jp_cpu == 77, "one block of 77 %%: shown within half a second (%u)", jp_cpu);
+          for (k = 0; k < 172; k++) LOAD(30u);
+          CHECK(jp_cpu == 77, "and still there a second later (%u)", jp_cpu);
+          for (k = 0; k < 172; k++) LOAD(30u);
+          CHECK(jp_cpu == 30, "then what is there now (%u)", jp_cpu);
+          eng_nv = nv; }
         patch_load(pn("SPACE STRING"));                         /* SPACE STRING (62) */
         jp_g[G_VOICES] = VO_16;
         for (int k = 0; k < 16; k++) on(40 + k * 3, 100);

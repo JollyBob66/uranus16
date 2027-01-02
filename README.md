@@ -166,7 +166,7 @@ The browser version and the cheat sheet are built from the same source by `.gith
 
 ## Status
 
-Tested on a real FM-1: version 1.2 peaked at about 60 % CPU with the sequence, the drums and as many keys as possible at once (the GLOBAL page shows the load). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. The package also starts and plays in fm1-emu with both flash chips the FM-1 comes with. The real unit has the older one: if yours is from late 2026 or later, please tell how it goes.
+Tested on a real FM-1: version 1.2 peaked at about 60 % CPU with the sequence, the drums and as many keys as possible at once (the GLOBAL page shows the load: the highest of the last two seconds). With VOICES AUTO the firmware drops voices if it can't keep up. The sound engine, screen, MIDI clock and CCs are also tested on a computer under AddressSanitizer and UBSan. The package also starts and plays in fm1-emu with both flash chips the FM-1 comes with. The real unit has the older one: if yours is from late 2026 or later, please tell how it goes.
 
 ## Thanks
 

@@ -166,7 +166,7 @@ Webbversionen och fusklappen byggs ur samma källkod av `.github/workflows/pages
 
 ## Status
 
-Testad på en riktig FM-1: version 1.2 toppade på omkring 60 % CPU med sekvensen, trummorna och så många tangenter som möjligt på en gång (belastningen syns på GLOBAL-sidan). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Paketet startar och spelar också i fm1-emu med båda flashchippen som finns i FM-1. Den riktiga har det äldre: är din från slutet av 2026 eller senare får du gärna berätta hur det går.
+Testad på en riktig FM-1: version 1.2 toppade på omkring 60 % CPU med sekvensen, trummorna och så många tangenter som möjligt på en gång (belastningen syns på GLOBAL-sidan: den högsta under de senaste två sekunderna). Med VOICES AUTO tar firmwaren bort röster om den inte hinner med. Ljudmotorn, skärmen, MIDI-klockan och CC:erna testas också på en dator med AddressSanitizer och UBSan. Paketet startar och spelar också i fm1-emu med båda flashchippen som finns i FM-1. Den riktiga har det äldre: är din från slutet av 2026 eller senare får du gärna berätta hur det går.
 
 ## Tack
 

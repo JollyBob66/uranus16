@@ -836,7 +836,7 @@ static void render(int32_t *out, uint32_t n)
         jp_cores = (uint8_t)(took ? 2u : 1u);
         eng_out(out, m, 1);
         busy = (H->ticks() - t0) * 256u / (m * 544u);
-        eng_load(busy);
+        eng_load(busy, m);
         out += 2u * m;
         n -= m;
         t0 = H->ticks();
